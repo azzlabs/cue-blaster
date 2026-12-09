@@ -52,6 +52,8 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - Misura BS.1770-4 (integrato e true peak) con test EBU Tech 3341.
 - Analisi in background con avanzamento e cache nel file di show.
 - Comando "Livella…" su selezione/collezione/show, target nelle impostazioni.
+- Finestra **Impostazioni dello show** (target, fade di panico, fade proposti alle nuove cue) e target di default per i nuovi show nelle impostazioni dell'app.
+- Nota: senza limiter master (M6) il livellamento limita sempre il guadagno sul true peak.
 
 ## M6 — Dinamica
 

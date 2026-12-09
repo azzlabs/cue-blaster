@@ -13,19 +13,24 @@ L'ordine nella catena di una voce è: `file → guadagno (volume + livellamento)
 
 - Misura secondo **ITU-R BS.1770-4**: filtro K-weighting, blocchi da 400 ms con sovrapposizione del 75 %, gate assoluto a −70 LUFS e gate relativo a −10 LU → **loudness integrato** (LUFS).
 - **True peak** (dBTP) con sovracampionamento 4×.
-- L'analisi gira in background (un worker per CPU, max 4), legge il file con lo stesso decoder della riproduzione e misura solo l'intervallo `start`–`end`.
-- Partenza: automatica all'aggiunta delle cue (disattivabile) e da menu **Strumenti → Analizza loudness** (selezione, collezione, show).
-- Risultato salvato in `cue.analysis` con dimensione e data del file: se il file o l'intervallo cambiano, la misura è segnata come vecchia.
-- Verifica dell'implementazione con i segnali di **EBU Tech 3341** (generati nei test): tolleranza ±0,1 LU.
+- L'analisi gira in background (un worker per CPU, max 4), legge il file con lo stesso decoder della riproduzione, alla frequenza del file, e misura solo l'intervallo `start`–`end`.
+- Si misura il segnale **come lo suona l'app**: il decoder porta tutto in stereo e un file mono va su L e R a −3 dB, quindi il loudness di un mono resta quello del canale singolo e il true peak è quello delle due uscite (3 dB sotto il picco del file).
+- Filtro K ricavato dai parametri analogici (come libebur128), così vale a ogni frequenza. True peak con filtro polifase (Kaiser, 16 coefficienti per fase): 4× sotto i 96 kHz, 2× fino a 192 kHz, oltre nessun sovracampionamento.
+- Partenza: automatica (disattivabile) quando si aggiungono cue o ne cambiano file, inizio o fine; da menu **Strumenti → Analizza loudness** (selezione, collezione, show) e dal pulsante **Analizza** dell'inspector, che rimisurano anche le cue già misurate.
+- Risultato salvato in `cue.analysis` con dimensione e data del file: se il file cambia la misura sparisce; se cambia l'intervallo resta, segnata come vecchia. Come la forma d'onda è una cache: non rende lo show "modificato".
+- Verifica dell'implementazione con i segnali di **EBU Tech 3341** (generati nei test, test 1–5 a 44,1 / 48 / 96 kHz): tolleranza ±0,1 LU. Sui file di prova i valori coincidono con il filtro `ebur128` di ffmpeg entro 0,1 LU.
 
 ## Livellamento automatico
 
 **Strumenti → Livella…** su selezione, collezione o show:
 
-1. analizza le cue senza misura valida;
+1. analizza le cue senza misura valida, e applica il livellamento quando tutte le misure sono pronte (le cue silenziose, più corte di 400 ms o illeggibili restano fuori e vengono elencate);
 2. per ogni cue calcola `level_gain_db = target − integrated_lufs`;
 3. **limita** il guadagno in modo che `true_peak + level_gain_db ≤ −1 dBTP`, a meno che la cue non abbia un compressore o che sia attivo il limiter master (in quel caso il guadagno è applicato pieno e il limiter fa da rete di sicurezza); il limite viene segnalato;
-4. guadagno massimo applicabile: +12 dB.
+4. guadagno massimo applicabile: +12 dB;
+5. il guadagno si arrotonda a 0,1 dB; tutte le cue livellate insieme sono un solo passo di annulla.
+
+Il limiter master arriva con M6: fino ad allora il guadagno si limita **sempre** sul true peak (tranne le cue con compressore attivo, che arriva con M6 anche lui).
 
 - Il livellamento **non tocca** `volume_db`: il volume manuale resta una regolazione artistica relativa ("questa traccia la voglio 3 dB sotto le altre").
 - Nell'inspector: loudness misurato, guadagno di livellamento, pulsante per azzerarlo.

@@ -122,7 +122,7 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 | `channels`          | int     |                                                                    |
 | `integrated_lufs`   | float   | Misurato tra `start` ed `end` al momento dell'analisi              |
 | `true_peak_dbtp`    | float   |                                                                    |
-| `measured_range`    | [2]float | `start`/`end` usati per la misura: se cambiano, la misura è vecchia |
+| `measured_range`    | [2]float | `start`/`end` usati per la misura (`end` 0 = fine del file): se cambiano, la misura è vecchia. `null` = non misurato. Con `integrated_lufs` `null` e `measured_range` presente la cue è stata misurata ma è silenziosa o più corta di 400 ms. Come la forma d'onda, la misura è una cache e non rende lo show "modificato" |
 | `waveform`          | string  | Riepilogo della forma d'onda per la UI: base64 di coppie (min, max) in int8 (−127…127) su tutti i canali, fino a 1000 blocchi (almeno 256 frame per blocco). Calcolato in background dopo la preparazione; è una cache, non rende lo show "modificato" |
 
 ## File di show

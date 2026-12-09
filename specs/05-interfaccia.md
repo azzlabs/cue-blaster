@@ -39,7 +39,7 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 
 ### Lista delle cue
 
-- Colonne: stato/▶, tipo (icona audio / immagine / video / immagine+audio), numero, nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume, fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
+- Colonne: stato/▶, tipo (icona audio / immagine / video / immagine+audio), numero, nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume (quello manuale: il livellamento si vede nell'inspector), fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
 - La riga del **playhead** è evidenziata con un indicatore ▸ e bordo marcato; la riga **selezionata** (per l'inspector) è distinta dal playhead.
 - Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
 - Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive; trascinare un'immagine **sopra** una cue audio (o viceversa) le unisce in una cue immagine + audio.
@@ -60,6 +60,15 @@ Modifica della cue selezionata: nome, numero, note, file (sostituisci), volume, 
 - I campi si applicano con `Invio` o uscendo dal campo; i tempi accettano `m:ss.mmm`, `h:mm:ss.mmm` o secondi, con virgola o punto. Un valore non valido torna a quello precedente con un avviso nella barra di stato.
 - Volume, loop e fine valgono subito anche sulla cue in riproduzione; il cursore del volume va da −∞ (in fondo, −60 dB) a +12 dB.
 - La forma d'onda è scalata sul picco del file, così anche i brani bassi restano leggibili. Il punto di riproduzione si muove sopra.
+- Sezione **Loudness** (anche con più cue): misura (`−14,2 LUFS · picco −1,3 dBTP`, oppure "non misurato", "in analisi…", "vecchia" se inizio o fine sono cambiati; con più cue "N di M misurate"), guadagno di livellamento ("non livellata", "+2,1 dB"), pulsanti **Analizza** (rimisura), **Livella** (al target dello show) e **Azzera** (toglie il livellamento). Livella e Azzera sono bloccati in modalità scena.
+
+Menu legati al loudness (M5):
+
+- **Strumenti → Analizza loudness** › cue selezionate / collezione / tutto lo show (rimisura anche quelle già misurate).
+- **Strumenti → Livella…** (`Cmd/Ctrl+Shift+L`): sceglie l'ambito (selezione, collezione attiva, show) e ricorda target e limiti. Il risultato ("livellate N cue…", cue limitate o senza misura) va nella barra di stato.
+- **Strumenti → Analizza automaticamente le cue aggiunte**: spunta, impostazione dell'app (default attiva). Vale per le cue aggiunte e per quelle a cui cambiano file, inizio o fine; all'apertura di uno show non si analizza nulla da solo.
+- **Show → Impostazioni dello show…** (`Cmd/Ctrl+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
+- Durante le analisi la barra di stato mostra "Analisi loudness 3/12".
 
 Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
 
@@ -94,6 +103,8 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
 | `Cmd/Ctrl+1…9`     | Passa alla collezione N                        |
 | `Shift+Invio`      | Playhead sulla cue selezionata                 |
 | `Cmd/Ctrl+S`, `O`, `N` | Salva, apri, nuovo show                    |
+| `Cmd/Ctrl+,`       | Impostazioni dello show                        |
+| `Cmd/Ctrl+Shift+L` | Livella…                                       |
 | `Cmd/Ctrl+Z` / `Shift+Z` | Annulla / ripeti modifiche al modello   |
 | `Cmd/Ctrl+X` / `C` / `V` / `A` | Taglia / copia / incolla / seleziona tutte le cue |
 

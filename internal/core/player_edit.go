@@ -43,7 +43,7 @@ func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
 	if !active || p.mixer == nil {
 		return
 	}
-	if f.VolumeDB != nil {
+	if f.VolumeDB != nil || f.LevelGainDB != nil || f.ClearLevelGain {
 		p.mixer.SetGain(vid, q.GainDB())
 	}
 	if f.Loop != nil {

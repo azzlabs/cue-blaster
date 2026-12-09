@@ -14,6 +14,22 @@ type Command interface{ commandName() string }
 type NewShow struct {
 	Name            string `json:"name"`
 	FirstCollection string `json:"first_collection"`
+	// LoudnessTargetLUFS è il target di livellamento (0 = −16 LUFS).
+	LoudnessTargetLUFS float64 `json:"loudness_target_lufs,omitempty"`
+}
+
+// ShowSettingsFields sono le impostazioni dello show modificabili: nil = non cambia.
+type ShowSettingsFields struct {
+	LoudnessTargetLUFS *float64 `json:"loudness_target_lufs,omitempty"`
+	PanicFade          *float64 `json:"panic_fade,omitempty"`
+	DefaultFadeIn      *float64 `json:"default_fade_in,omitempty"`
+	DefaultFadeOut     *float64 `json:"default_fade_out,omitempty"`
+}
+
+// UpdateShowSettings modifica le impostazioni dello show. Cambiare il target
+// non rilivella le cue: lo fa chi lo chiede con LevelCues.
+type UpdateShowSettings struct {
+	Fields ShowSettingsFields `json:"fields"`
 }
 
 // OpenShow apre uno show da file. Con Recover apre invece il salvataggio di
@@ -99,6 +115,10 @@ type CueFields struct {
 	End           *float64 `json:"end,omitempty"` // 0 = fine del file
 	Follow        *string  `json:"follow,omitempty"`
 	FollowOverlap *float64 `json:"follow_overlap,omitempty"`
+	// LevelGainDB imposta il guadagno di livellamento; ClearLevelGain lo
+	// toglie (la cue torna "non livellata").
+	LevelGainDB    *float64 `json:"level_gain_db,omitempty"`
+	ClearLevelGain bool     `json:"clear_level_gain,omitempty"`
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
@@ -131,6 +151,23 @@ type SetCuePointHere struct {
 type AuditionCue struct {
 	ID  string `json:"id"`
 	End bool   `json:"end"`
+}
+
+// --- loudness
+
+// AnalyzeLoudness mette in coda la misura del loudness delle cue (in
+// background, vedi EvAnalysis). Senza Force salta quelle con una misura valida.
+type AnalyzeLoudness struct {
+	IDs   []string `json:"ids"`
+	Force bool     `json:"force"`
+}
+
+// LevelCues livella le cue al target dello show. Quelle senza misura valida
+// vengono prima analizzate: il livellamento si applica, in un solo passo di
+// annulla, quando le misure sono pronte (il risultato arriva come EvInfo o
+// EvWarning).
+type LevelCues struct {
+	IDs []string `json:"ids"`
 }
 
 // --- annulla/ripeti
@@ -250,3 +287,8 @@ func (SetMasterVolume) commandName() string  { return "set_master_volume" }
 func (SetOutputDevice) commandName() string  { return "set_output_device" }
 func (SetBufferFrames) commandName() string  { return "set_buffer_frames" }
 func (SetTestTone) commandName() string      { return "set_test_tone" }
+func (AnalyzeLoudness) commandName() string  { return "analyze_loudness" }
+func (LevelCues) commandName() string        { return "level_cues" }
+func (UpdateShowSettings) commandName() string {
+	return "update_show_settings"
+}

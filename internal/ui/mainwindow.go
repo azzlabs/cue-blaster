@@ -147,6 +147,8 @@ func (m *MainWindow) listen(events <-chan core.Event) {
 			switch ev.Kind {
 			case core.EvWarning:
 				fyne.Do(func() { m.showWarning(ev.Message) })
+			case core.EvInfo:
+				fyne.Do(func() { m.showInfo(ev.Message) })
 			case core.EvShowLoaded:
 				fyne.Do(func() { m.refresh(true) })
 			default:
@@ -517,7 +519,11 @@ func (m *MainWindow) refreshStatus() {
 		m.status.SetText(i18n.T("status.no_device"))
 		return
 	}
-	text := i18n.T("status.device", name, rate, buf)
+	text := ""
+	if pr := m.snap.Analysis; pr.Total > 0 {
+		text = i18n.T("status.analysis", pr.Done, pr.Total) + " · "
+	}
+	text += i18n.T("status.device", name, rate, buf)
 	text += " · " + i18n.T("status.voices", len(m.live))
 	if s, ok := m.audio.Stats(); ok {
 		text += " · " + i18n.T("status.driver", s.Late, float64(s.MaxInterval)/float64(time.Millisecond))

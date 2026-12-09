@@ -33,6 +33,7 @@ type menuRefs struct {
 	pauseCue                                               *fyne.MenuItem
 	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
 	scene                                                  *fyne.MenuItem
+	autoAnalyze, level, settings                           *fyne.MenuItem
 	newShow, open, recentItem, addFiles, addFolder, newCol *fyne.MenuItem
 	edits                                                  []*fyne.MenuItem // disattivate in modalità scena
 }
@@ -65,7 +66,10 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.save.Shortcut = shortcut(fyne.KeyS, cmd)
 	saveAs := item(i18n.T("menu.show.save_as"), func() { m.saveAs(nil) })
 	saveAs.Shortcut = shortcut(fyne.KeyS, cmd|fyne.KeyModifierShift)
-	showMenu := fyne.NewMenu(i18n.T("menu.show"), newShow, open, recent, fyne.NewMenuItemSeparator(), refs.save, saveAs)
+	refs.settings = item(i18n.T("menu.show.settings"), m.showSettingsDialog)
+	refs.settings.Shortcut = shortcut(fyne.KeyComma, cmd)
+	showMenu := fyne.NewMenu(i18n.T("menu.show"), newShow, open, recent, fyne.NewMenuItemSeparator(), refs.save, saveAs,
+		fyne.NewMenuItemSeparator(), refs.settings)
 
 	refs.undo = item(i18n.T("menu.edit.undo"), m.undo)
 	refs.undo.Shortcut = &fyne.ShortcutUndo{}
@@ -129,7 +133,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	)
 	refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol = newShow, open, recent, addFiles, addFolder, newCol
 	refs.edits = []*fyne.MenuItem{newShow, open, recent, refs.undo, refs.redo, refs.cut, refs.paste,
-		addFiles, addFolder, refs.remove, refs.moveUp, refs.moveDown, newCol, refs.renameCol}
+		addFiles, addFolder, refs.remove, refs.moveUp, refs.moveDown, newCol, refs.renameCol, refs.level}
 
 	refs.device = fyne.NewMenu("")
 	device := item(i18n.T("menu.audio.device"), nil)
@@ -143,7 +147,16 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	audio := fyne.NewMenu(i18n.T("menu.audio"), device, buffer, fyne.NewMenuItemSeparator(), refs.tone)
 
 	video := fyne.NewMenu(i18n.T("menu.video"), disabled(i18n.T("menu.video.outputs")))
-	tools := fyne.NewMenu(i18n.T("menu.tools"), disabled(i18n.T("menu.tools.loudness")))
+	analyze := item(i18n.T("menu.tools.loudness"), nil)
+	analyze.ChildMenu = fyne.NewMenu("",
+		item(i18n.T("menu.tools.scope_selection"), func() { m.analyze(scopeSelection) }),
+		item(i18n.T("menu.tools.scope_collection"), func() { m.analyze(scopeCollection) }),
+		item(i18n.T("menu.tools.scope_show"), func() { m.analyze(scopeShow) }),
+	)
+	refs.level = item(i18n.T("menu.tools.level"), m.levelDialog)
+	refs.level.Shortcut = shortcut(fyne.KeyL, cmd|fyne.KeyModifierShift)
+	refs.autoAnalyze = item(i18n.T("menu.tools.auto_analyze"), m.toggleAutoAnalyze)
+	tools := fyne.NewMenu(i18n.T("menu.tools"), analyze, refs.level, fyne.NewMenuItemSeparator(), refs.autoAnalyze)
 	help := fyne.NewMenu(i18n.T("menu.help"), item(i18n.T("menu.help.about"), func() {
 		dialog.ShowInformation(i18n.T("app.title"), i18n.T("app.about", m.version), m.win)
 	}))
@@ -166,12 +179,13 @@ func (m *MainWindow) refreshMenu() {
 	refs.undo.Disabled = !m.snap.CanUndo
 	refs.redo.Disabled = !m.snap.CanRedo
 	refs.scene.Checked = m.snap.SceneMode
+	refs.autoAnalyze.Checked = m.app.Preferences().BoolWithFallback(PrefLoudnessAuto, true)
 	if m.snap.SceneMode {
 		for _, it := range refs.edits {
 			it.Disabled = true
 		}
 	} else {
-		for _, it := range []*fyne.MenuItem{refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol} {
+		for _, it := range []*fyne.MenuItem{refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol, refs.level} {
 			it.Disabled = false
 		}
 	}

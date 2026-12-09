@@ -64,6 +64,8 @@ type inspectorPanel struct {
 	loop      *widget.Check
 	follow    *widget.Check
 	overlap   *fieldEntry
+	loudInfo  *widget.Label
+	levelInfo *widget.Label
 	swatches  []*swatch
 	entries   []*fieldEntry
 	inputs    []fyne.Disableable // da disattivare in modalità scena
@@ -180,6 +182,28 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	checks := container.NewVBox(p.atEnd, p.loop, p.follow,
 		widget.NewForm(widget.NewFormItem(i18n.T("inspector.overlap"), p.overlap)))
 
+	// --- loudness (comune)
+	p.loudInfo = widget.NewLabel("")
+	p.loudInfo.Wrapping = fyne.TextWrapWord
+	p.levelInfo = widget.NewLabel("")
+	analyze := widget.NewButtonWithIcon(i18n.T("loudness.analyze"), theme.SearchIcon(), func() {
+		m.exec(core.AnalyzeLoudness{IDs: p.ids, Force: true})
+	})
+	level := widget.NewButtonWithIcon(i18n.T("loudness.level"), theme.VolumeUpIcon(), func() {
+		m.exec(core.LevelCues{IDs: p.ids})
+	})
+	clearLevel := widget.NewButtonWithIcon(i18n.T("loudness.clear"), theme.ContentClearIcon(), func() {
+		p.update(p.ids, core.CueFields{ClearLevelGain: true})
+	})
+	loud := container.NewVBox(
+		sectionTitle(i18n.T("inspector.loudness")),
+		widget.NewForm(
+			widget.NewFormItem(i18n.T("inspector.loudness_measure"), p.loudInfo),
+			widget.NewFormItem(i18n.T("inspector.level_gain"), p.levelInfo),
+		),
+		container.NewGridWithColumns(3, analyze, level, clearLevel),
+	)
+
 	// --- taglio rapido (cue singola)
 	p.wave = newWaveView()
 	p.start = p.timeEntry(false)
@@ -241,7 +265,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		e.onEscape = esc
 	}
 	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
-	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace}
+	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace, level, clearLevel}
 	for _, e := range p.entries {
 		p.inputs = append(p.inputs, e)
 	}
@@ -250,6 +274,8 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		p.single,
 		widget.NewSeparator(),
 		common, checks,
+		widget.NewSeparator(),
+		loud,
 		p.trim,
 		widget.NewSeparator(),
 		sectionTitle(i18n.T("inspector.color")), swatchRow,
@@ -394,6 +420,8 @@ func (p *inspectorPanel) refresh() {
 	bindCheck(p.loop, cues, func(q *show.Cue) bool { return q.Loop })
 	bindCheck(p.follow, cues, func(q *show.Cue) bool { return q.Follow == show.FollowAfter })
 	bindNumber(p.overlap, func(q *show.Cue) float64 { return q.FollowOverlap })
+	p.loudInfo.SetText(p.m.loudnessText(cues))
+	p.levelInfo.SetText(p.m.levelText(cues))
 	p.setLocked(p.m.snap.SceneMode)
 	col, same := common(cues, func(q *show.Cue) string { return q.Color })
 	for _, s := range p.swatches {

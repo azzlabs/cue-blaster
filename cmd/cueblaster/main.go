@@ -41,6 +41,11 @@ func main() {
 
 	c := core.New(audio, i18n.T("show.untitled"), i18n.T("collection.default_name", 1))
 	defer c.Close()
+	c.SetAutoAnalyze(a.Preferences().BoolWithFallback(ui.PrefLoudnessAuto, true))
+	if t := ui.DefaultTarget(a.Preferences()); t != core.DefaultTargetLUFS {
+		_ = c.Execute(core.NewShow{Name: i18n.T("show.untitled"), FirstCollection: i18n.T("collection.default_name", 1),
+			LoudnessTargetLUFS: t})
+	}
 	if root := a.Storage().RootURI(); root != nil {
 		if err := os.MkdirAll(root.Path(), 0o755); err == nil {
 			c.SetUntitledAutosave(filepath.Join(root.Path(), "untitled.cueshow"+core.AutosaveSuffix))
@@ -64,6 +69,9 @@ func main() {
 	}
 	if os.Getenv("CUEBLASTER_SELECT") != "" {
 		go func() { time.Sleep(1500 * time.Millisecond); w.DevSelectFirst() }()
+	}
+	if os.Getenv("CUEBLASTER_LEVEL") != "" {
+		go devLevel(c)
 	}
 	if os.Getenv("CUEBLASTER_AUTOPLAY") != "" {
 		go devAutoplay(c)
@@ -107,5 +115,19 @@ func devAutoplay(c *core.Core) {
 		if err := c.Execute(core.ToggleCue{ID: q.ID}); err != nil {
 			slog.Warn("autoplay", "err", err)
 		}
+	}
+}
+
+// devLevel livella tutte le cue dello show dopo 1 s (sviluppo).
+func devLevel(c *core.Core) {
+	time.Sleep(time.Second)
+	var ids []string
+	for _, col := range c.Snapshot().Show.Collections {
+		for _, q := range col.Cues {
+			ids = append(ids, q.ID)
+		}
+	}
+	if err := c.Execute(core.LevelCues{IDs: ids}); err != nil {
+		slog.Warn("livellamento", "err", err)
 	}
 }

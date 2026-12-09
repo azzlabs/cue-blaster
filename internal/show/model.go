@@ -249,6 +249,13 @@ func (q *Cue) EndSeconds() float64 {
 	return *q.End
 }
 
+// LoudnessMeasured dice se la cue ha una misura di loudness valida per il
+// tratto attuale (inizio e fine uguali a quelli misurati).
+func (q *Cue) LoudnessMeasured() bool {
+	a := q.Analysis
+	return a != nil && a.MeasuredRange != nil && a.MeasuredRange[0] == q.Start && a.MeasuredRange[1] == q.EndSeconds()
+}
+
 // Duration restituisce la durata tagliata, se la durata del file è nota.
 func (q *Cue) Duration() (float64, bool) {
 	if q.Analysis == nil || q.Analysis.Duration <= 0 {

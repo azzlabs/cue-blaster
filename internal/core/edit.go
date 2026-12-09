@@ -143,6 +143,9 @@ func validateFields(f CueFields) error {
 	if f.Color != nil && !slices.Contains(show.CueColors, *f.Color) {
 		return bad("colore")
 	}
+	if f.LevelGainDB != nil && (math.IsNaN(*f.LevelGainDB) || math.Abs(*f.LevelGainDB) > 60) {
+		return bad("guadagno di livellamento")
+	}
 	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
 		return bad("il nome non può essere vuoto")
 	}
@@ -214,8 +217,24 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	}
 	inv.Follow = swapField(&q.Follow, f.Follow)
 	inv.FollowOverlap = swapField(&q.FollowOverlap, f.FollowOverlap)
+	if f.LevelGainDB != nil || f.ClearLevelGain {
+		if q.LevelGainDB != nil {
+			old := *q.LevelGainDB
+			inv.LevelGainDB = &old
+		} else {
+			inv.ClearLevelGain = true
+		}
+		q.LevelGainDB = nil
+		if f.LevelGainDB != nil {
+			g := *f.LevelGainDB
+			q.LevelGainDB = &g
+		}
+	}
 
 	c.play.cueEditedLocked(q, f)
+	if f.AudioFile != nil || f.Start != nil || f.End != nil {
+		c.play.loud.autoLocked(q)
+	}
 	return opSetCue{id: o.id, f: inv}, nil
 }
 
@@ -234,6 +253,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"fin", f.FadeIn != nil}, {"fout", f.FadeOut != nil}, {"curve", f.FadeCurve != nil},
 		{"atend", f.FadeOutAtEnd != nil}, {"loop", f.Loop != nil}, {"start", f.Start != nil},
 		{"end", f.End != nil}, {"follow", f.Follow != nil}, {"overlap", f.FollowOverlap != nil},
+		{"level", f.LevelGainDB != nil || f.ClearLevelGain},
 	} {
 		if x.set {
 			b.WriteString(x.name)
@@ -287,6 +307,7 @@ func (o opInsertCues) apply(c *Core) (op, error) {
 	col.Cues = slices.Insert(col.Cues, at, added...)
 	for _, q := range added {
 		c.play.prepareLocked(q)
+		c.play.loud.autoLocked(q)
 	}
 	return opDeleteCues{ids: ids}, nil
 }
@@ -459,4 +480,27 @@ func (c *Core) pasteCuesLocked(x PasteCues) error {
 func (c *Core) idInUseLocked(id string) bool {
 	q, _, _ := c.show.FindCue(id)
 	return q != nil
+}
+
+// ---------------------------------------------------------------- impostazioni dello show
+
+type opSetSettings struct{ f ShowSettingsFields }
+
+func (o opSetSettings) apply(c *Core) (op, error) {
+	f := o.f
+	if v := f.LoudnessTargetLUFS; v != nil && !(*v >= MinTargetLUFS && *v <= MaxTargetLUFS) {
+		return nil, fmt.Errorf("%w: il target va da %g a %g LUFS", ErrInvalid, MinTargetLUFS, MaxTargetLUFS)
+	}
+	for _, v := range []*float64{f.PanicFade, f.DefaultFadeIn, f.DefaultFadeOut} {
+		if v != nil && !(*v >= 0 && *v <= 60) {
+			return nil, fmt.Errorf("%w: i tempi vanno da 0 a 60 s", ErrInvalid)
+		}
+	}
+	s := &c.show.Settings
+	return opSetSettings{f: ShowSettingsFields{
+		LoudnessTargetLUFS: swapField(&s.LoudnessTargetLUFS, f.LoudnessTargetLUFS),
+		PanicFade:          swapField(&s.PanicFade, f.PanicFade),
+		DefaultFadeIn:      swapField(&s.DefaultFadeIn, f.DefaultFadeIn),
+		DefaultFadeOut:     swapField(&s.DefaultFadeOut, f.DefaultFadeOut),
+	}}, nil
 }

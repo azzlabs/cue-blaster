@@ -32,6 +32,8 @@ const (
 	EvWarning                      // messaggio da mostrare (Message)
 	EvPlayhead                     // playhead spostato
 	EvSceneMode                    // modalità scena attivata o disattivata
+	EvAnalysis                     // avanzamento o risultati dell'analisi loudness
+	EvInfo                         // messaggio informativo (Message)
 )
 
 // Event è un evento del nucleo.
@@ -141,6 +143,9 @@ type Snapshot struct {
 	// Playheads: cue sotto il playhead per collezione ("" = dopo l'ultima).
 	Playheads map[string]string
 	SceneMode bool
+	// Analyzing: cue con la misura del loudness in coda o in corso.
+	Analyzing map[string]bool
+	Analysis  AnalysisProgress
 }
 
 // Snapshot restituisce una copia dello stato.
@@ -158,6 +163,8 @@ func (c *Core) Snapshot() Snapshot {
 		CanRedo:   len(c.hist.redo) > 0,
 		Playheads: c.playheadsCopy(),
 		SceneMode: c.locked,
+		Analyzing: c.play.loud.analyzingCopy(),
+		Analysis:  c.play.loud.progressLocked(),
 	}
 }
 
@@ -206,6 +213,9 @@ func (c *Core) Execute(cmd Command) error {
 		c.play.stopAllLocked(true)
 		removeAutosave(c.autosavePathFor(c.path)) // modifiche scartate
 		c.show = show.New(x.Name, x.FirstCollection)
+		if x.LoudnessTargetLUFS != 0 {
+			c.show.Settings.LoudnessTargetLUFS = min(max(x.LoudnessTargetLUFS, MinTargetLUFS), MaxTargetLUFS)
+		}
 		c.path, c.dirty = "", false
 		c.version++
 		c.resetPlayheadsLocked()
@@ -248,6 +258,12 @@ func (c *Core) Execute(cmd Command) error {
 		return c.setPointHereLocked(x.ID, x.End)
 	case AuditionCue:
 		return c.play.auditionLocked(x.ID, x.End)
+	case AnalyzeLoudness:
+		return c.analyzeLocked(x.IDs, x.Force)
+	case LevelCues:
+		return c.levelLocked(x.IDs)
+	case UpdateShowSettings:
+		return c.doLocked(opSetSettings{f: x.Fields}, "settings")
 	case Undo:
 		return c.undoLocked(false)
 	case Redo:
@@ -295,7 +311,8 @@ func (c *Core) Execute(cmd Command) error {
 func isEdit(cmd Command) bool {
 	switch cmd.(type) {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection,
-		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo:
+		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
+		LevelCues, UpdateShowSettings:
 		return true
 	}
 	return false

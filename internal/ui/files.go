@@ -30,7 +30,8 @@ const (
 
 func (m *MainWindow) newShow() {
 	m.askSaveThen(func() {
-		m.exec(core.NewShow{Name: i18n.T("show.untitled"), FirstCollection: i18n.T("collection.default_name", 1)})
+		m.exec(core.NewShow{Name: i18n.T("show.untitled"), FirstCollection: i18n.T("collection.default_name", 1),
+			LoudnessTargetLUFS: DefaultTarget(m.app.Preferences())})
 	})
 }
 

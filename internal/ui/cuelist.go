@@ -214,7 +214,7 @@ func (r *cueRow) bind(q *show.Cue) {
 	} else {
 		r.duration.SetText("—")
 	}
-	r.volume.SetText(formatVolume(q.GainDB()))
+	r.volume.SetText(formatVolume(q.VolumeDB)) // il livellamento è nell'inspector
 	r.fadeIn.SetText(formatSeconds(q.FadeIn))
 	r.fadeOut.SetText(formatSeconds(q.FadeOut))
 	if q.Follow == show.FollowAfter {

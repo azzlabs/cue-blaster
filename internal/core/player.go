@@ -67,6 +67,7 @@ type player struct {
 	follows  map[engine.VoiceID]bool // voci concatenate che non hanno ancora avviato la successiva
 
 	waves *waveforms
+	loud  *analyzer
 
 	jobs chan prepJob
 	quit chan struct{}
@@ -88,6 +89,7 @@ func newPlayer(c *Core) *player {
 		go p.worker()
 	}
 	p.waves = newWaveforms(c, p.quit)
+	p.loud = newAnalyzer(c, p.quit)
 	return p
 }
 
@@ -132,6 +134,7 @@ func (c *Core) SetMixer(m Mixer) {
 // resetLocked prepara le cue di uno show appena caricato.
 func (p *player) resetLocked() {
 	clear(p.clips)
+	p.loud.resetLocked()
 	p.prepareAllLocked()
 }
 
