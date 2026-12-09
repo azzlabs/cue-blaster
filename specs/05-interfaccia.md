@@ -1,0 +1,106 @@
+# 05 — Interfaccia
+
+Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasporto in basso. Pensata per l'operatore in scena: elementi principali grandi, stato leggibile a distanza, tutto comandabile da tastiera.
+
+## Layout
+
+```
+┌────────────────────────────────────────────────────────────────────────────────────┐
+│ Show  Modifica  Riproduzione  Audio  Video  Strumenti  Aiuto                       │  menu
+├──────────────┬──────────────────────────────────────────────────┬──────────────────┤
+│[Coll.][Video]│  Atto 1                                [+ File]  │ INSPECTOR        │
+│ COLLEZIONI   │                                                  │                  │
+│ ▸ Atto 1  ●2 │ ┌──┬────┬──────────────┬──────┬─────┬────┬────┬──┐│ Apertura         │
+│   Atto 2     │ │▶ │ #  │ Nome         │ Dur. │ Vol │ In │Out │↓ ││ file: apertura…  │
+│   Effetti ●1 │ ├──┼────┼──────────────┼──────┼─────┼────┼────┼──┤│ ┌──────────────┐ │
+│   Sala       │ │  │ 1  │ Apertura  ▓▓▓▓░░ 1:12/3:40 │ −3  │ 0  │ 3  │↓ ││ │ ∿∿ waveform ∿│ │
+│              │ │▸ │ 2  │ Ingresso coro│ 2:05 │  0  │ 1  │ 2  │  ││ └──────────────┘ │
+│              │ │  │ 3  │ Temporale    │ 0:48 │ +2  │ 0  │ 4  │  ││ Volume  ──●── −3 │
+│              │ └──┴────┴──────────────┴──────┴─────┴────┴────┴──┘│ Fade in  0.0 s   │
+│ [+] [−]      │                                                  │ Fade out 3.0 s   │
+├──────────────┴──────────────────────────────────────────────────┤ Inizio / Fine    │
+│ IN RIPRODUZIONE                                                 │ Concatenazione   │
+│ Apertura (Atto 1)    ▓▓▓▓▓░░░░ 1:12 −2:28  [▮▮] [■] [✕]  ▮▮▮▯  │ Compressore …    │
+│ Pioggia (Effetti)    ▓▓▓▓▓▓▓▓░ loop        [▮▮] [■] [✕]  ▮▮▯▯  │ Loudness −14.2   │
+├─────────────────────────────────────────────────────────────────┴──────────────────┤
+│ [  GO  ]  prossima: 2 · Ingresso coro   [■ STOP TUTTO]  Sala ──●── 0 dB ▮▮▮  Cuffia ─●─ │ trasporto
+├────────────────────────────────────────────────────────────────────────────────────┤
+│ Dispositivo: MacBook Speakers · 48 kHz · buffer 256 · voci 2 · underrun 0          │ stato
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Collezioni (barra laterale)
+
+- Elenco delle collezioni dello show; un pallino con il numero di voci attive per collezione.
+- Aggiungi, rinomina, duplica, elimina (con conferma se non vuota), riordina con drag & drop, colore.
+- La collezione selezionata è la **collezione attiva**: GO agisce su di lei.
+
+La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda elenca le finestre di uscita, con stato e comandi per aprirle, chiuderle, metterle senza bordi o a tutto schermo e **riportarle sullo schermo corrente** (dettaglio in [08](08-video.md#pannello-uscite-video)). La scheda compare dalla milestone M8; un pallino segnala le finestre con una cue in onda.
+
+### Lista delle cue
+
+- Colonne: stato/▶, tipo (icona audio / immagine / video / immagine+audio), numero, nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume, fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
+- La riga del **playhead** è evidenziata con un indicatore ▸ e bordo marcato; la riga **selezionata** (per l'inspector) è distinta dal playhead.
+- Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
+- Aggiunta di file: pulsante, menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico, filtrando i formati supportati. Immagini e video creano cue visive; trascinare un'immagine **sopra** una cue audio (o viceversa) le unisce in una cue immagine + audio.
+- Riordino con drag & drop, taglia/copia/incolla tra collezioni, elimina (con conferma se attiva).
+- Selezione multipla per modificare insieme volume, fade e concatenazione.
+- "Imposta playhead qui" (click sul margine o `Shift+Invio`).
+
+### Pannello "In riproduzione"
+
+Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzamento con tempo trascorso e rimanente, stato (fade-in/out, pausa, loop), pulsanti pausa/stop/stop secco, meter. Il tempo rimanente lampeggia negli ultimi 10 s.
+
+### Inspector
+
+Modifica della cue selezionata: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsante "Ascolta" per provare il punto di inizio/fine.
+
+Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
+
+⏭ Fase 2: ascolto in **preascolto** su un'uscita separata (cuffia) — richiede la scelta del dispositivo per voce.
+
+### Barra di trasporto
+
+GO grande, con il nome della prossima cue; STOP TUTTO; **volumi master** sempre visibili:
+
+- **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter. Doppio click = torna a 0 dB.
+- **Master preascolto**: fader più piccolo con meter, visibile quando il preascolto è attivo (⏭ Fase 2; in v1 lo spazio è previsto ma nascosto).
+
+Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.
+
+## Scorciatoie da tastiera
+
+| Tasto              | Azione                                         |
+| ------------------ | ---------------------------------------------- |
+| `Spazio`           | GO                                             |
+| `Esc`              | Stop tutto (due volte: stop secco di tutto)           |
+| `↑` / `↓`          | Selezione precedente/successiva                |
+| `Shift+↑/↓`        | Sposta il playhead                             |
+| `Invio`            | Avvia/ferma la cue selezionata                 |
+| `S` / `Shift+S`    | Stop / stop secco cue selezionata              |
+| `P` / `Shift+P`    | Pausa cue / pausa tutto                        |
+| `I` / `O`          | Inizio / fine della cue alla posizione corrente (taglio rapido) |
+| `Alt+I` / `Alt+O`  | Azzera inizio / fine                           |
+| `Cmd/Ctrl+↑/↓`     | Master sala +1 / −1 dB                         |
+| `Cmd/Ctrl+Shift+↑/↓` | Master preascolto +1 / −1 dB (⏭ Fase 2)     |
+| `Cmd/Ctrl+Shift+V` | Apre il pannello "Uscite video"                |
+| `Cmd/Ctrl+Alt+H`   | Porta tutte le finestre di uscita sullo schermo corrente (emergenza) |
+| `Cmd/Ctrl+1…9`     | Passa alla collezione N                        |
+| `Cmd/Ctrl+S`, `O`, `N` | Salva, apri, nuovo show                    |
+| `Cmd/Ctrl+Z` / `Shift+Z` | Annulla / ripeti modifiche al modello   |
+
+La barra spaziatrice deve funzionare come GO anche se il focus è sulla lista; nei campi di testo dell'inspector torna al comportamento normale. `Esc` funziona **sempre**.
+
+⏭ Fase 2: tasti personalizzabili, hotkey per singola cue (modalità "soundboard"), controllo MIDI/OSC.
+
+## Modalità scena
+
+Opzione **Riproduzione → Blocca modifiche**: disattiva modifica, eliminazione e drag & drop per evitare errori durante lo spettacolo; restano attivi solo i comandi di riproduzione.
+
+## Tema
+
+Tema scuro di default (ambienti bui), tema chiaro selezionabile. Colori di stato coerenti: verde = in riproduzione, giallo = fade, blu = playhead, rosso = errore/clip.
+
+## Lingua
+
+**Solo italiano** in v1. Tutte le stringhe dell'interfaccia passano dal sistema di localizzazione di Fyne (`fyne.io/fyne/v2/lang`, file `internal/ui/translations/it.json`): nessun testo scritto direttamente nei widget, così aggiungere una lingua significa solo aggiungere un file. Date e numeri in formato italiano (virgola decimale nei campi dB e secondi, che accettano comunque anche il punto).

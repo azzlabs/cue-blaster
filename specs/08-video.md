@@ -1,0 +1,123 @@
+# 08 — Immagini, video e finestre di uscita
+
+Ultimo incremento della v1 ([M8](07-roadmap.md#m8--immagini-video-e-finestre-di-uscita)), ma il modello dati e l'architettura lo prevedono da subito.
+
+Immagini e video sono cue come le altre: stanno nelle collezioni, partono con click o GO, hanno fade, taglio rapido, concatenazione e stop. In più hanno una **finestra di uscita video** su cui vengono mostrati.
+
+## Tipi di cue
+
+Una cue ha fino a due media (vedi [02](02-modello-dati.md#cue)): un **audio** e un **visivo**.
+
+| Audio         | Visivo  | Tipo di cue        | Durata della cue                                                                  |
+| ------------- | ------- | ------------------ | --------------------------------------------------------------------------------- |
+| file audio    | —       | **audio**          | Quella del file (tagliata da inizio/fine)                                         |
+| —             | video   | **video**          | Quella del video (tagliata). L'audio del video, se presente, è la traccia audio della cue |
+| —             | immagine | **immagine**      | `image_duration` secondi, oppure **finché non viene fermata** (`null`)            |
+| file audio    | immagine | **immagine + audio** | Quella della traccia audio: l'immagine resta per tutta la durata, con gli stessi punti e fade |
+| file audio    | video   | ⏭ Fase 2           | (audio esterno su un video, es. musica su un video muto)                          |
+
+Conseguenze:
+
+- con immagini a durata fissa e concatenazione `after` si ottiene uno **slideshow**;
+- volume, livellamento, compressore e meter valgono per la traccia audio della cue, qualunque sia la sua origine (file audio o audio del video);
+- il taglio rapido si applica alla cue: per una cue video taglia insieme immagine e audio.
+
+## Formati
+
+- **Video**: tutti i formati che libVLC 3 legge (MP4/H.264/H.265, MOV/ProRes, MKV, WebM/VP9…), con decodifica hardware dove disponibile.
+- **Immagini**: PNG, JPEG, WebP, BMP, GIF (primo fotogramma).
+
+## Motore video: libVLC
+
+- **libVLC 3.0.x caricata a runtime**, non collegata in compilazione: binding minimali propri in `internal/video/vlc`, con `github.com/ebitengine/purego` (`dlopen`/`LoadLibrary` senza cgo aggiuntivo). Servono poche decine di funzioni (istanza, media, media player, drawable, adjust, eventi, stream output).
+- Ricerca della libreria all'avvio, nell'ordine: cartella del pacchetto dell'app (`.app/Contents/Frameworks`, cartella dell'exe), variabile `CUEBLASTER_LIBVLC`, percorsi di sistema (`/Applications/VLC.app/Contents/MacOS/lib`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`). I plugin si indicano con `VLC_PLUGIN_PATH` dove serve.
+- Se libVLC **non viene trovata** o ha una versione diversa da 3.0.x: l'app funziona normalmente per l'audio; le cue visive sono segnate come non disponibili, il pannello "Uscite video" spiega cosa installare, la barra di stato mostra "Video non disponibile". Lo show si apre e si salva senza perdere le cue visive.
+- Un `MediaPlayer` libVLC per ogni finestra di uscita, che disegna nella finestra tramite il suo **handle nativo** (`SetNSObject` su macOS, `SetHWND` su Windows, `SetXWindow` su Linux/X11). Fyne ≥ 2.5 espone l'handle con `driver.NativeWindow.RunNative`.
+- libVLC **non suona l'audio**: i media vengono aperti con `:no-audio`. Tutto l'audio passa dal nostro motore, quindi master, limiter, panico e meter valgono per tutto.
+- Input di mouse e tastiera di libVLC disattivati (`SetMouseInput(false)`, `SetKeyInput(false)`): gli eventi li gestisce la finestra Fyne.
+- Le immagini sono riprodotte da libVLC come media con `:image-duration=-1`: la durata la governa il player, non VLC.
+
+### Audio dei video
+
+1. Quando si aggiunge una cue video, in background l'audio viene **estratto** da libVLC (stream output `#transcode{acodec=s16l}:std{mux=wav,…}`, più veloce del tempo reale) in un file WAV nella **cache dei media**, nella cartella di cache dell'utente (`<UserCacheDir>/cue-blaster/media/<hash>.wav`).
+2. Chiave della cache: percorso assoluto, dimensione e data del file. Limite della cache configurabile (default 5 GB, i file usati meno di recente vengono eliminati); "Svuota cache" nelle impostazioni.
+3. Il file estratto è trattato come un normale file audio: pre-roll, analisi loudness, forma d'onda.
+4. Finché l'estrazione non è finita, la cue mostra l'avanzamento. Se viene avviata comunque, parte il video muto e un avviso.
+
+### Sincronizzazione
+
+- All'avvio di una cue video, audio (motore) e video (libVLC) partono insieme. Il video viene **pre-caricato e messo in pausa** sul primo fotogramma del punto di inizio, così il GO deve solo sbloccarlo.
+- Riferimento: il **clock del motore audio**, cioè la posizione della voce corretta per la latenza di uscita del dispositivo.
+- Ogni 500 ms il player confronta la posizione del video (`MediaPlayer.MediaTime`) con quella dell'audio:
+  - scarto < 40 ms: nulla;
+  - 40–200 ms: correzione morbida della velocità del video (±2 %) finché lo scarto rientra;
+  - > 200 ms: seek del video alla posizione dell'audio.
+- Pausa, seek e stop agiscono su entrambi.
+
+## Finestre di uscita video
+
+Le finestre di uscita sono definite nello show (`settings.video_outputs`) e hanno un **nome** ("Proiettore", "Ledwall"). Ogni cue visiva indica su quale finestra va; se non lo indica va sulla prima.
+
+### Proprietà
+
+| Proprietà     | Descrizione                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| Nome          |                                                                                                   |
+| Schermo       | Schermo preferito, identificato da nome e risoluzione. Se manca all'apertura si usa lo schermo principale |
+| Posizione e dimensioni | Ultima geometria in modalità finestra                                                    |
+| Senza bordi   | Finestra senza decorazioni (titolo, bordi)                                                        |
+| Tutto schermo | Occupa l'intero schermo su cui si trova                                                           |
+| Sfondo        | Cosa mostra quando nessuna cue è attiva: nero (default) o un'immagine (es. logo)                  |
+| Apri con lo show | Se aperta automaticamente al caricamento dello show (default sì)                               |
+| Adattamento   | Default per le cue: `contain` (bande nere), `cover` (riempie tagliando), `stretch`                 |
+
+### Comportamento
+
+- **Doppio click** sulla finestra: alterna tutto schermo / finestra.
+- Menu contestuale (click destro): senza bordi on/off, tutto schermo, sposta su schermo…, chiudi. Il cursore del mouse si nasconde dopo 2 s di inattività.
+- **Tasti di scena** funzionano anche con il focus sulla finestra di uscita: `Spazio` (GO) ed `Esc` (panico) vengono inoltrati al player. Gli altri tasti vengono ignorati, per non modificare lo show per errore.
+- Chiudere la finestra (dal sistema o dall'app) la **nasconde**: la definizione resta nello show e si può riaprire. Le cue che vi stavano andando in onda vengono fermate con il loro fade-out.
+- Le modifiche di posizione, bordi e tutto schermo vengono salvate nello show.
+
+### Un visivo per finestra, cambio via nero
+
+Una finestra mostra **un solo visivo alla volta**. Quando una cue visiva parte su una finestra già occupata:
+
+1. la cue precedente viene **fermata** (anche la sua traccia audio, con il suo fade-out);
+2. il suo visivo va al **nero** in un tempo pari a metà del fade-in della nuova cue (minimo 0: cambio secco);
+3. il nuovo visivo sale **dal nero** nell'altra metà; la traccia audio della nuova cue parte subito con il suo fade-in.
+
+Fade-in e fade-out del visivo sono **dissolvenze al nero** con gli stessi tempi della cue (filtro di regolazione di libVLC, luminosità da 0 a 1, aggiornato a 60 Hz). Lo stop secco porta subito al nero.
+
+⏭ Fase 2: dissolvenza incrociata tra due visivi (due player sovrapposti per finestra), livelli sovrapposti (logo sopra video), audio esterno su video.
+
+## Pannello "Uscite video"
+
+Sezione dell'app per tenere traccia delle finestre di uscita: una scheda nella barra laterale, accanto alle collezioni (vedi [05](05-interfaccia.md)).
+
+Per ogni finestra definita nello show:
+
+| Colonna/azione            | Descrizione                                                                                  |
+| ------------------------- | -------------------------------------------------------------------------------------------- |
+| Stato                     | Aperta / nascosta; icona per tutto schermo e senza bordi                                     |
+| Nome e schermo            | Es. "Proiettore — HDMI-1 1920×1080"                                                          |
+| In onda                   | Cue visiva attiva, con avanzamento; miniatura ⏭ Fase 2                                       |
+| **Apri / Chiudi**         | Mostra o nasconde la finestra                                                                |
+| **Porta qui**             | Esce dal tutto schermo e porta la finestra, a dimensione ridotta, sullo **schermo dell'app**: utile se è finita su uno schermo che non si vede più o è stato scollegato |
+| **Identifica**            | Mostra per 3 s nome della finestra e schermo in grande su ogni finestra di uscita             |
+| Senza bordi / Tutto schermo | Interruttori                                                                               |
+| Schermo                   | Menu con gli schermi disponibili: sposta la finestra (e la mette a tutto schermo se lo era)  |
+| Aggiungi / Rinomina / Elimina | Gestione delle finestre definite nello show                                              |
+
+Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **portate sullo schermo principale** in modalità finestra, e compare un avviso.
+
+## Note tecniche e rischi
+
+- **Fyne non gestisce schermi e posizione delle finestre**: per elencare gli schermi, spostare e ridimensionare le finestre e togliere o rimettere i bordi serve un piccolo pacchetto nativo per sistema operativo (`internal/winctl`):
+  - macOS: `NSScreen`, `NSWindow setFrame/styleMask`;
+  - Windows: `EnumDisplayMonitors`, `SetWindowPos`, `SetWindowLong`;
+  - Linux/X11: XRandR e `_MOTIF_WM_HINTS`.
+- **Wayland**: libVLC 3 non disegna in una superficie Wayland esterna. Su Linux le finestre di uscita richiedono X11 (anche XWayland). Da documentare.
+- **Distribuzione**: libVLC con i suoi plugin va incluso nel pacchetto (macOS: dentro il `.app`; Windows: DLL e `plugins/` accanto all'exe). Su Linux si usa il pacchetto di sistema (`libvlc5`, `vlc-plugin-base`). È possibile ridurre i plugin a quelli necessari.
+- **Caricamento a runtime**: la compilazione non richiede gli header né la libreria di VLC, quindi CI e sviluppo dell'audio non dipendono da VLC. I binding vanno tenuti allineati all'ABI di libVLC 3.0.x (verifica della versione con `libvlc_get_version` all'avvio).
+- I rischi principali (disegno nell'handle di una finestra Fyne sui tre sistemi, eventi del mouse sopra l'area video, senza bordi e tutto schermo su più schermi) vanno verificati con un **prototipo in M0**, prima di consolidare l'architettura.

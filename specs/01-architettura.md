@@ -1,0 +1,97 @@
+# 01 — Architettura
+
+## Obiettivi
+
+- **Affidabilità in scena prima di tutto**: nessun click, nessun buco audio, nessun blocco dell'interfaccia mentre l'audio suona. Un errore su una cue (file mancante, file corrotto) non deve mai fermare le altre.
+- **Avvio istantaneo**: una cue deve iniziare a suonare entro una latenza percepita minima (obiettivo < 20 ms dal comando all'uscita).
+- **Installazione semplice**: un pacchetto per sistema operativo, senza dipendenze da installare a parte. Per l'audio basta il binario; per immagini e video il pacchetto include libVLC (su Linux si usa quella di sistema). Vedi [08](08-video.md#note-tecniche-e-rischi).
+- **Show portabile**: copiando la cartella dello show (file `.cueshow` + media) su un altro computer, tutto funziona.
+- **L'audio comanda**: anche nelle cue video il riferimento temporale è il motore audio; il video si sincronizza su di lui.
+
+## Stack
+
+| Area              | Scelta                                               | Note                                                                                          |
+| ----------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Linguaggio        | Go (ultima stabile, ≥ 1.24)                          |                                                                                               |
+| UI                | Fyne v2 (≥ 2.6)                                      | Gli aggiornamenti della UI da goroutine passano da `fyne.Do`                                   |
+| Uscita audio      | `github.com/gen2brain/malgo` (miniaudio)             | CoreAudio / WASAPI / ALSA-PulseAudio-PipeWire; enumerazione e scelta dei dispositivi           |
+| Decodifica        | decoder di `github.com/gopxl/beep/v2`                | `wav`, `mp3` (go-mp3), `flac` (mewkiz/flac), `vorbis` (jfreymuth/oggvorbis); tutti con seek    |
+| Ricampionamento   | `beep.Resample` (qualità alta) o resampler proprio   | Per portare ogni file alla frequenza del dispositivo                                          |
+| Mixer, fade, DSP  | **codice proprio** (`internal/engine`, `internal/dsp`) | Il mixer di beep non basta: servono voci indipendenti, rampe precise al frame e meter        |
+| Loudness          | codice proprio (`internal/loudness`)                 | ITU-R BS.1770-4, verificato con i segnali di test EBU Tech 3341                               |
+| Video e immagini  | **libVLC 3.0.x**, caricata **a runtime** con `github.com/ebitengine/purego` | Binding minimali propri (`internal/video/vlc`). Se libVLC manca, le funzioni video sono disattivate. Dalla milestone M8 |
+| Finestre native   | codice proprio per OS (`internal/winctl`)            | Schermi, posizione, bordi, tutto schermo: Fyne non li espone                                  |
+| File di show      | JSON (`encoding/json`)                               | Leggibile, versionato con campo `version`                                                     |
+| Impostazioni app  | `fyne.Preferences`                                   | Dispositivo audio, buffer, file recenti                                                       |
+| Test              | `go test`, `testify` facoltativo                     | Il motore si testa con rendering offline (senza dispositivo)                                  |
+| Lint              | `golangci-lint`                                      |                                                                                               |
+| Pacchetti         | `fyne package` / `fyne-cross`                        | `.app` per macOS, `.exe` per Windows, tarball per Linux                                        |
+
+## Struttura del repository
+
+```
+cue-blaster/
+├── specs/                    # queste specifiche
+├── docs/                     # guide utente (installazione, uso in scena)
+├── cmd/
+│   └── cueblaster/           # main: avvio app, wiring dei moduli
+├── internal/
+│   ├── show/                 # modello dati (Show, Collection, Cue), load/save, migrazioni del formato
+│   ├── decode/               # apertura file, rilevamento formato, decoder → stream PCM float32
+│   ├── engine/               # dispositivo, mixer, voci, comandi, meter, render offline per i test
+│   ├── dsp/                  # blocchi DSP puri: rampe/curve di fade, compressore, limiter, conversioni dB
+│   ├── loudness/             # misura BS.1770 (integrated, true peak), cache delle analisi
+│   ├── media/                # cache dei media: audio estratto dai video, miniature; chiavi e pulizia LRU
+│   ├── video/                # player libVLC per finestra, fade al nero, sincronizzazione col clock audio
+│   ├── winctl/               # codice nativo per OS: elenco schermi, geometria, bordi, tutto schermo
+│   ├── player/               # logica di show control: playhead, GO, concatenazione, panico
+│   │                         #   traduce le azioni dell'utente in comandi al motore audio e al video
+│   └── ui/                   # finestre, pannelli, widget custom (meter, waveform, timeline),
+│                             #   finestre di uscita e pannello "Uscite video"
+├── testdata/                 # file audio brevi per i test
+├── Makefile
+└── go.mod
+```
+
+Regole di dipendenza: `ui → player → engine → dsp`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
+
+Il player parla con motore audio e video attraverso **interfacce**: così il player si testa con implementazioni finte, e l'app funziona anche senza libVLC (funzioni video disattivate).
+
+## Componenti e flussi
+
+```
+┌───────────────┐ azioni utente  ┌───────────────┐  comandi (canale)   ┌────────────────────────┐
+│      UI       │ ─────────────▶ │    player     │ ──────────────────▶ │        engine          │
+│    (Fyne)     │ ◀───────────── │ (show control)│ ◀────────────────── │  mixer + voci + DSP    │
+└───────────────┘  stato/eventi  └───────────────┘  eventi (voce finita, │                        │
+        ▲                                │           errore, posizione)  │  callback di miniaudio │
+        │ snapshot meter (30 Hz)         ▼                               └───────────┬────────────┘
+        └────────────────────────── show (modello) ◀── load/save JSON                │ PCM
+                                                                         ┌───────────▼────────────┐
+                                                     goroutine di lettura│ decode: file → buffer  │
+                                                                         └────────────────────────┘
+        player ── comandi (avvia, fade al nero, seek, velocità) ──▶ video (libVLC) ──▶ finestre di uscita
+               ◀── posizione del video ───────────────────────────            (handle nativo Fyne)
+```
+
+### Thread e concorrenza
+
+- **Thread audio** (callback di miniaudio): chiama il mixer per riempire un blocco di frame. Regole ferree: niente allocazioni, niente lock bloccanti, niente I/O, niente log. Legge i comandi da un canale con `select` non bloccante all'inizio di ogni blocco.
+- **Goroutine di lettura** (una per voce attiva): decodifica dal disco e riempie un ring buffer della voce, restando avanti di almeno 2 s. Il thread audio legge solo dal ring buffer.
+- **Goroutine del player**: riceve gli eventi del motore (fine voce, errore, raggiunto il punto di concatenazione) e prende le decisioni di show control.
+- **UI**: un ticker a ~30 Hz legge uno snapshot atomico di posizioni e meter pubblicato dal motore e aggiorna i widget con `fyne.Do`.
+- **Video**: libVLC ha i suoi thread di decodifica e disegno. Le chiamate di libVLC che possono bloccare (apertura dei media, stop) non si fanno mai dal thread della UI né dal thread audio, ma da una goroutine dedicata per finestra. Una goroutine di sincronizzazione confronta ogni 500 ms le posizioni di audio e video.
+
+### Avvio rapido delle cue
+
+Quando una collezione viene aperta, per ogni cue si **pre-decodificano i primi secondi** (default 3 s a partire dal punto di inizio) in memoria. Al GO la voce parte subito da questo buffer mentre la goroutine di lettura apre il file e prosegue. La memoria per cue è piccola (3 s stereo float32 a 48 kHz ≈ 1,1 MB).
+
+## Requisiti non funzionali
+
+- Latenza comando → uscita < 20 ms con buffer di default (256 frame a 48 kHz ≈ 5 ms, più la latenza del driver). Buffer configurabile.
+- Almeno **32 voci simultanee** senza underrun su un portatile di fascia media.
+- Underrun del dispositivo contati e mostrati nella barra di stato.
+- La UI resta reattiva durante analisi loudness e caricamenti: queste attività girano in background con avanzamento.
+- Nessun dato perso: salvataggio automatico di recupero ogni 60 s in un file accanto allo show (`.cueshow.autosave`), proposto alla riapertura dopo un crash.
+- Log strutturati (`log/slog`) su file nella cartella di configurazione dell'utente.
+- Video: 1080p a 60 fps su un portatile di fascia media con decodifica hardware; scarto audio/video entro ±40 ms a regime.
