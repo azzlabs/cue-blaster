@@ -22,6 +22,7 @@ Caratteristiche principali:
 | 06  | [Dinamica e livellamento](06-dinamica-livellamento.md) | Compressore per traccia, limiter master, analisi loudness, livellamento |
 | 07  | [Roadmap](07-roadmap.md)                          | Milestone di sviluppo e strategia di test                                 |
 | 08  | [Immagini, video e finestre di uscita](08-video.md) | Cue visive, libVLC, sincronizzazione, finestre di uscita, pannello "Uscite video" |
+| 09  | [Controllo in rete (v2)](09-rete.md)              | Master/slave, abbinamento con PIN, protocollo, caricamento file, preview, streaming audio, interfaccia web |
 
 ## Glossario
 
@@ -42,6 +43,8 @@ Caratteristiche principali:
 | **Stop**                   | Arresto di una cue con la sua dissolvenza di uscita.                                                                              |
 | **Stop secco** (cut)       | Arresto immediato, senza dissolvenza (solo una micro-rampa anti-click di pochi millisecondi).                                     |
 | **Panico**                 | Arresto di **tutte** le voci con una dissolvenza globale breve; premuto due volte diventa uno stop secco.                              |
+| **Master / Slave**         | (v2) Il master è l'istanza collegata all'impianto e possiede show e media; lo slave è un'altra istanza che lo comanda in rete con la stessa interfaccia. |
+| **Interfaccia web**        | (v2) Pagina servita dal master per tablet e telefoni: avvio cue e comandi semplici.                                                |
 | **Loudness**               | Volume percepito, misurato in LUFS secondo ITU-R BS.1770 / EBU R128.                                                             |
 | **Livellamento**           | Calcolo automatico di un guadagno per cue che porta tutte le tracce allo stesso loudness di riferimento.                          |
 
@@ -49,7 +52,7 @@ Caratteristiche principali:
 
 - Specifiche in italiano; codice, identificatori, campi del file di show in inglese.
 - Le decisioni ancora aperte sono marcate con **❓ Da decidere**.
-- Le funzionalità rimandate a fasi successive sono marcate con **⏭ Fase 2**.
+- Le funzionalità rimandate a dopo la v1, non ancora pianificate, sono marcate con **⏭ Fase 2**. La **v2** è pianificata (M9–M13, controllo in rete).
 - I volumi sono sempre espressi in **dB** nel modello e nell'interfaccia; i guadagni lineari esistono solo dentro il motore audio.
 - I tempi sono espressi in **secondi** (float) nel modello e in **frame** dentro il motore audio.
 
@@ -75,6 +78,14 @@ Caratteristiche principali:
 | 16  | Immagine + audio  | **Una cue, due media**: una cue può avere un file audio e un visivo; l'immagine dura quanto la traccia. Immagine da sola: durata fissa o finché non viene fermata. |
 | 17  | Transizioni       | **Un visivo per finestra**; cambio con dissolvenza **al nero**. Dissolvenza incrociata e livelli in ⏭ Fase 2.                                   |
 | 18  | Collegamento libVLC | **Caricamento a runtime** (purego, binding minimali propri): senza libVLC l'app funziona solo audio, con le funzioni video disattivate. |
+| 19  | v2: rete          | Un **master** e **un solo slave**, entrambi con pieni poteri; il master è l'unica fonte di verità e applica tutto in ordine di arrivo.        |
+| 20  | v2: media slave   | I file aggiunti sullo slave vengono **caricati sul master**. Lo slave riceve metadati, miniature e forme d'onda; la preview audio legge i file dal master a richiesta. |
+| 21  | v2: streaming     | Streaming a bassa latenza del **mix sala o cuffia** (a scelta) dal master allo slave; PCM su LAN, Opus come opzione.                          |
+| 22  | v2: connessione   | Scoperta automatica (**mDNS**) e abbinamento con **PIN**; traffico cifrato (TLS). PIN separato per l'interfaccia web.                       |
+| 23  | v2: web           | Interfaccia web in **HTML, CSS e jQuery**, servita dal master: avvio cue e comandi semplici.                                                |
+| 24  | Nucleo a comandi  | Già dalla v1 ogni azione passa da comandi ed eventi serializzabili, per poter aggiungere la rete senza riscritture.                        |
+| 25  | v2: Opus          | **libopus caricata a runtime** (purego), come libVLC: se manca, lo streaming resta disponibile in PCM.                                    |
+| 26  | v2: web e HTTPS   | Interfaccia web in **HTTPS di default** (certificato autogenerato); **HTTP** attivabile dalle impostazioni di rete.                        |
 
 ## Decisioni aperte
 

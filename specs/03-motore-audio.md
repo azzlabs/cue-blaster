@@ -92,6 +92,12 @@ Il fade-out è la curva speculare. Il guadagno si calcola **per frame** (non per
 - Per ogni uscita anche la riduzione di guadagno del limiter.
 - Pubblicati come snapshot atomico, letti dalla UI a ~30 Hz.
 
+## Prese sul bus
+
+Ogni uscita espone una **presa** (tap) da cui leggere il mix finale (dopo volume master e limiter) senza disturbare il thread audio: il mixer copia il blocco in un ring buffer senza lock, e chi legge (lo streaming di rete in v2, eventuali registrazioni) lo svuota dal proprio thread. Se chi legge è lento, i blocchi vecchi vengono scartati: il thread audio non aspetta mai.
+
+Il bus di preascolto può esistere anche **senza dispositivo** (bus virtuale): in quel caso il mixer lo calcola solo se qualcuno sta leggendo dalla sua presa. Un bus virtuale non ha un clock proprio: lo calcola la callback dell'uscita principale.
+
 ## Render offline
 
 Il motore espone `Render(frames int) []float32` senza dispositivo: è la base di tutti i test (fade al frame giusto, somma delle voci, stop/stop secco, concatenazione) e servirà anche all'analisi.

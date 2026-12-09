@@ -21,6 +21,7 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 
 ## M2 — Show e collezioni (primo MVP utilizzabile)
 
+- **Nucleo a comandi** (`internal/core`): comandi, modifiche ed eventi serializzabili; la UI passa solo da lì.
 - Modello, salvataggio/caricamento `.cueshow` con scrittura atomica, percorsi relativi, versione del formato.
 - Barra delle collezioni (CRUD, riordino), lista delle cue, aggiunta file con dialog e drag & drop.
 - Avvio diretto di più cue contemporaneamente, pannello "In riproduzione" con avanzamento e meter.
@@ -75,7 +76,46 @@ Ultimo incremento della v1. Dettagli in [08](08-video.md).
 - Sincronizzazione del video sul clock audio, fade al nero, cambio via nero tra cue sulla stessa finestra.
 - Pacchetti aggiornati con libVLC e i plugin necessari.
 
-## Fase 2 (dopo la v1)
+## v2 — Controllo in rete
+
+Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
+
+### M9 — Protocollo e master
+
+- Server di rete nel master: TLS con certificato autogenerato, annuncio mDNS, abbinamento con PIN e token, revoca.
+- WebSocket di controllo: hello/welcome, snapshot, comandi, modifiche con versione, eventi, errori; stato live a 30 Hz.
+- Client di rete (libreria) e **nucleo remoto** con la stessa interfaccia di quello locale.
+- Test con due istanze nello stesso processo: sequenze di comandi e modifiche contemporanee, disconnessione e risincronizzazione.
+
+### M10 — Interfaccia slave
+
+- Modalità slave della UI: connessione, elenco dei master trovati, barra di stato con latenza, banner di disconnessione e riconnessione automatica.
+- Tutti i comandi e le modifiche dallo slave; annulla/ripeti per istanza; campi modificati dall'altra istanza evidenziati.
+- Caricamento dei file sul master: upload a blocchi riprendibile, hash, avanzamento in lista, riuso dei file identici.
+- Miniature (primo fotogramma o immagine) e forme d'onda scaricate dal master; pannello "Uscite video" remoto.
+
+### M11 — Preview audio sullo slave
+
+- Dispositivo audio locale dello slave e volume di ascolto.
+- Decoder da sorgente HTTP a intervalli con cache locale; "Ascolta", "Ascolta inizio/fine" e `I`/`O` sullo slave.
+- Preview dei file locali prima del caricamento.
+
+### M12 — Streaming audio
+
+- Prese sul bus nel master; bus di preascolto virtuale.
+- Trasmissione UDP cifrata in PCM; jitter buffer adattivo, compensazione della deriva di clock, mascheramento delle perdite.
+- Scelta della sorgente (sala/cuffia), volume e indicatore di latenza sullo slave.
+- Opus come opzione per il Wi-Fi, con libopus caricata a runtime (fallback automatico a PCM).
+
+### M13 — Interfaccia web
+
+- Pagina statica in HTML, CSS e jQuery incorporata nel binario; PIN web e sessione.
+- HTTPS di default con URL e QR code nella finestra Rete; HTTP attivabile su porta separata.
+- Lista delle cue con avvio/stop a tocco, GO, stop tutto, pausa, volume master (disattivabile dal master).
+- Layout responsive per telefono e tablet, tema scuro.
+- Test end-to-end della pagina con un master avviato nei test (es. Playwright o chromedp).
+
+## Fase 2 (dopo la v1, non pianificata)
 
 - **Preascolto in cuffia** con il suo volume master (primo uso della struttura multi-uscita).
 - **Dispositivo di uscita per singola cue** (più dispositivi aperti insieme; ogni dispositivo con il proprio mixer, volume master e limiter).
@@ -96,5 +136,7 @@ Ultimo incremento della v1. Dettagli in [08](08-video.md).
 - **show**: round-trip JSON, migrazioni, percorsi relativi/assoluti, file mancanti.
 - **player**: logica di GO/playhead/concatenazione con un motore finto che registra i comandi ed emette eventi; con un video finto: cambio via nero, un visivo per finestra, correzione della sincronizzazione (scarti simulati).
 - **media**: chiavi e pulizia della cache.
+- **core**: ogni comando e modifica va e torna da JSON identico; annulla/ripeti; ordine di esecuzione.
+- **remote** (v2): abbinamento, PIN errati, risincronizzazione, modifiche contemporanee; streaming con perdita e jitter simulati.
 - **video/winctl**: prova manuale guidata su macOS, Windows e Linux/X11 con due schermi.
 - **ui**: test dei widget con `fyne/test` dove utile; prova manuale guidata a fine milestone.

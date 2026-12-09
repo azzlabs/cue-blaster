@@ -178,4 +178,5 @@ Salvate con `fyne.Preferences` (non nello show):
 - loudness target proposto ai nuovi show (default −16 LUFS);
 - dimensioni e layout della finestra;
 - conferma alla chiusura con voci attive (default sì);
-- limite della cache dei media (default 5 GB).
+- limite della cache dei media (default 5 GB);
+- (v2) rete: porta, PIN dello slave e del web, abbinamenti salvati (token e impronta del certificato), dispositivo audio locale dello slave.

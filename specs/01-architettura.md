@@ -44,6 +44,10 @@ cue-blaster/
 │   ├── media/                # cache dei media: audio estratto dai video, miniature; chiavi e pulizia LRU
 │   ├── video/                # player libVLC per finestra, fade al nero, sincronizzazione col clock audio
 │   ├── winctl/               # codice nativo per OS: elenco schermi, geometria, bordi, tutto schermo
+│   ├── core/                 # nucleo a comandi: definizione di comandi, modifiche ed eventi (serializzabili),
+│   │                         #   esecuzione in ordine, versione dello show, annulla/ripeti
+│   ├── remote/               # (v2) server e client di rete: mDNS, abbinamento, WebSocket, file, streaming audio
+│   ├── web/                  # (v2) interfaccia web statica (HTML, CSS, jQuery) incorporata con go:embed
 │   ├── player/               # logica di show control: playhead, GO, concatenazione, panico
 │   │                         #   traduce le azioni dell'utente in comandi al motore audio e al video
 │   └── ui/                   # finestre, pannelli, widget custom (meter, waveform, timeline),
@@ -53,9 +57,20 @@ cue-blaster/
 └── go.mod
 ```
 
-Regole di dipendenza: `ui → player → engine → dsp`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
+Regole di dipendenza: `ui → core → player → engine → dsp`; `remote → core`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
 
 Il player parla con motore audio e video attraverso **interfacce**: così il player si testa con implementazioni finte, e l'app funziona anche senza libVLC (funzioni video disattivate).
+
+### Nucleo a comandi
+
+L'interfaccia **non chiama mai** direttamente player, motore o modello. Ogni azione dell'utente diventa:
+
+- un **comando** (GO, avvia/ferma cue, panico, volume master, apri finestra video…), oppure
+- una **modifica** del modello a livello di campo (aggiungi cue, cambia `fade_out` della cue X, riordina…), la stessa unità usata da annulla/ripeti,
+
+entrambi struct Go serializzabili in JSON, inviati al **nucleo** (`internal/core`). Il nucleo li esegue uno alla volta, in ordine, su una sua goroutine, incrementa la **versione dello show** e pubblica **eventi** a cui la UI si iscrive. La UI si aggiorna solo dagli eventi e dallo snapshot dello stato live.
+
+Così in v2 la rete ([09](09-rete.md)) è soltanto un'altra sorgente di comandi e un altro ascoltatore di eventi: sullo slave la stessa UI parla con un nucleo remoto che ha la stessa interfaccia.
 
 ## Componenti e flussi
 
