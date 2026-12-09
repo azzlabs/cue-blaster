@@ -1,0 +1,339 @@
+package ui
+
+import (
+	"fmt"
+	"image/color"
+	"math"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/engine"
+	"github.com/azzlabs/cue-blaster/internal/show"
+	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+)
+
+// Larghezze delle colonne della lista (0 = colonna flessibile).
+var cueColumns = []float32{28, 48, 0, 64, 56, 44, 44, 24}
+
+// columnsLayout dispone gli oggetti in colonne a larghezza fissa; la colonna
+// con larghezza 0 prende lo spazio rimanente.
+type columnsLayout struct{ widths []float32 }
+
+func (l columnsLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	fixed := float32(0)
+	for _, w := range l.widths {
+		fixed += w
+	}
+	flex := max(size.Width-fixed, 40)
+	x := float32(0)
+	for i, o := range objs {
+		w := l.widths[i]
+		if w == 0 {
+			w = flex
+		}
+		o.Move(fyne.NewPos(x, 0))
+		o.Resize(fyne.NewSize(w, size.Height))
+		x += w
+	}
+}
+
+func (l columnsLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	h := float32(0)
+	for _, o := range objs {
+		h = max(h, o.MinSize().Height)
+	}
+	w := float32(0)
+	for _, x := range l.widths {
+		w += x
+	}
+	return fyne.NewSize(w+80, h)
+}
+
+// fractionLayout dimensiona il primo oggetto a una frazione della larghezza
+// (barra di avanzamento dietro al nome).
+type fractionLayout struct{ fraction *float32 }
+
+func (l fractionLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	for _, o := range objs {
+		o.Move(fyne.NewPos(0, 0))
+		o.Resize(fyne.NewSize(size.Width*min(max(*l.fraction, 0), 1), size.Height))
+	}
+}
+func (l fractionLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.NewSize(0, 0) }
+
+// ---------------------------------------------------------------- lista
+
+type cueList struct {
+	m           *MainWindow
+	title       *widget.Label
+	list        *widget.List
+	placeholder fyne.CanvasObject
+	rows        []*cueRow
+	root        fyne.CanvasObject
+}
+
+func newCueList(m *MainWindow) *cueList {
+	l := &cueList{m: m}
+	l.title = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	addFile := widget.NewButtonWithIcon(i18n.T("cues.add_file"), theme.FileAudioIcon(), m.addFilesDialog)
+	addFolder := widget.NewButtonWithIcon(i18n.T("cues.add_folder"), theme.FolderOpenIcon(), m.addFolderDialog)
+	header := container.NewBorder(nil, nil, nil, container.NewHBox(addFile, addFolder), l.title)
+
+	l.list = widget.NewList(
+		func() int {
+			if c := m.collection(); c != nil {
+				return len(c.Cues)
+			}
+			return 0
+		},
+		func() fyne.CanvasObject {
+			r := newCueRow(l)
+			l.rows = append(l.rows, r)
+			return r
+		},
+		func(i widget.ListItemID, o fyne.CanvasObject) {
+			c := m.collection()
+			if c == nil || i >= len(c.Cues) {
+				return
+			}
+			o.(*cueRow).bind(c.Cues[i])
+		},
+	)
+	l.list.HideSeparators = false
+
+	headCells := []fyne.CanvasObject{
+		colHeader(""), colHeader(i18n.T("cues.col.number")), colHeader(i18n.T("cues.col.name")),
+		colHeader(i18n.T("cues.col.duration")), colHeader(i18n.T("cues.col.volume")),
+		colHeader(i18n.T("cues.col.fade_in")), colHeader(i18n.T("cues.col.fade_out")), colHeader("↓"),
+	}
+	cols := container.New(columnsLayout{cueColumns}, headCells...)
+
+	l.placeholder = placeholder(i18n.T("cues.empty"))
+	body := container.NewBorder(container.NewVBox(cols, widget.NewSeparator()), nil, nil, nil,
+		container.NewStack(l.list, l.placeholder))
+	l.root = container.NewBorder(header, nil, nil, nil, body)
+	return l
+}
+
+func (l *cueList) object() fyne.CanvasObject { return l.root }
+
+func (l *cueList) refresh() {
+	c := l.m.collection()
+	if c == nil {
+		l.title.SetText(i18n.T("cues.no_collection"))
+	} else {
+		l.title.SetText(c.Name)
+	}
+	if c == nil || len(c.Cues) == 0 {
+		l.placeholder.Show()
+	} else {
+		l.placeholder.Hide()
+	}
+	l.list.Refresh()
+}
+
+func (l *cueList) refreshSelection() {
+	for _, r := range l.rows {
+		r.applyStyle()
+	}
+}
+
+func (l *cueList) updateLive() {
+	for _, r := range l.rows {
+		r.updateLive()
+	}
+}
+
+func (l *cueList) scrollTo(i int) { l.list.ScrollTo(i) }
+
+// ---------------------------------------------------------------- riga
+
+type cueRow struct {
+	widget.BaseWidget
+	l        *cueList
+	cueID    string
+	bg       *canvas.Rectangle
+	progress *canvas.Rectangle
+	bar      *fyne.Container
+	fraction float32
+	status   *widget.Label
+	number   *widget.Label
+	name     *widget.Label
+	duration *widget.Label
+	volume   *widget.Label
+	fadeIn   *widget.Label
+	fadeOut  *widget.Label
+	follow   *widget.Label
+	content  fyne.CanvasObject
+	wasLive  bool
+}
+
+func newCueRow(l *cueList) *cueRow {
+	r := &cueRow{l: l}
+	r.bg = canvas.NewRectangle(color.Transparent)
+	r.progress = canvas.NewRectangle(withAlpha(ColorPlaying, 0x40))
+	lbl := func() *widget.Label {
+		w := widget.NewLabel("")
+		w.Truncation = fyne.TextTruncateEllipsis
+		return w
+	}
+	r.status, r.number, r.name, r.duration = lbl(), lbl(), lbl(), lbl()
+	r.volume, r.fadeIn, r.fadeOut, r.follow = lbl(), lbl(), lbl(), lbl()
+	r.bar = container.New(fractionLayout{&r.fraction}, r.progress)
+	nameCell := container.NewStack(r.bar, r.name)
+	r.content = container.New(columnsLayout{cueColumns},
+		r.status, r.number, nameCell, r.duration, r.volume, r.fadeIn, r.fadeOut, r.follow)
+	r.ExtendBaseWidget(r)
+	return r
+}
+
+func (r *cueRow) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(container.NewStack(r.bg, r.content))
+}
+
+func (r *cueRow) bind(q *show.Cue) {
+	r.cueID = q.ID
+	r.number.SetText(q.Number)
+	r.name.SetText(q.Name)
+	if d, ok := q.Duration(); ok {
+		r.duration.SetText(formatTime(d))
+	} else {
+		r.duration.SetText("—")
+	}
+	r.volume.SetText(formatVolume(q.GainDB()))
+	r.fadeIn.SetText(formatSeconds(q.FadeIn))
+	r.fadeOut.SetText(formatSeconds(q.FadeOut))
+	if q.Follow == show.FollowAfter {
+		r.follow.SetText("↓")
+	} else {
+		r.follow.SetText("")
+	}
+	r.applyStyle()
+	r.updateLive()
+}
+
+// applyStyle colora la riga secondo selezione e stato.
+func (r *cueRow) applyStyle() {
+	m := r.l.m
+	status := m.snap.Status[r.cueID]
+	_, live := m.live[r.cueID]
+	switch {
+	case r.cueID == m.selCueID:
+		r.bg.FillColor = theme.Color(theme.ColorNameSelection)
+	case status == core.StatusMissing || status == core.StatusError:
+		r.bg.FillColor = withAlpha(ColorError, 0x30)
+	default:
+		r.bg.FillColor = color.Transparent
+	}
+	r.bg.Refresh()
+
+	switch {
+	case live || m.snap.Active[r.cueID]:
+		r.status.SetText("●")
+		r.status.Importance = widget.SuccessImportance
+	case status == core.StatusMissing:
+		r.status.SetText("⚠")
+		r.status.Importance = widget.DangerImportance
+	case status == core.StatusError:
+		r.status.SetText("✕")
+		r.status.Importance = widget.DangerImportance
+	case status == core.StatusPreparing:
+		r.status.SetText("…")
+		r.status.Importance = widget.LowImportance
+	default:
+		r.status.SetText("")
+		r.status.Importance = widget.MediumImportance
+	}
+	r.status.Refresh()
+}
+
+// updateLive aggiorna la barra di avanzamento della cue, se è attiva.
+func (r *cueRow) updateLive() {
+	a, live := r.l.m.live[r.cueID]
+	if !live {
+		if r.wasLive {
+			r.wasLive = false
+			r.fraction = 0
+			r.bar.Refresh()
+			r.applyStyle()
+		}
+		return
+	}
+	if !r.wasLive {
+		r.wasLive = true
+		r.applyStyle()
+	}
+	if a.Length > 0 {
+		r.fraction = float32(a.Position / a.Length)
+	}
+	if a.State == engine.StateFadingOut {
+		r.progress.FillColor = withAlpha(ColorFading, 0x40)
+	} else {
+		r.progress.FillColor = withAlpha(ColorPlaying, 0x40)
+	}
+	r.bar.Refresh() // rifà il layout della barra con la nuova frazione
+}
+
+func (r *cueRow) Tapped(*fyne.PointEvent) {
+	r.l.m.selectCue(r.cueID)
+}
+
+func (r *cueRow) DoubleTapped(*fyne.PointEvent) {
+	r.l.m.selectCue(r.cueID)
+	r.l.m.exec(core.ToggleCue{ID: r.cueID})
+}
+
+func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
+	m := r.l.m
+	m.selectCue(r.cueID)
+	id := r.cueID
+	menu := fyne.NewMenu("",
+		item(i18n.T("menu.playback.toggle"), func() { m.exec(core.ToggleCue{ID: id}) }),
+		item(i18n.T("menu.playback.stop_cue"), func() { m.exec(core.StopCue{ID: id}) }),
+		item(i18n.T("menu.playback.cut_cue"), func() { m.exec(core.CutCue{ID: id}) }),
+		fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.edit.move_up"), func() { m.exec(core.MoveCue{ID: id, Delta: -1}) }),
+		item(i18n.T("menu.edit.move_down"), func() { m.exec(core.MoveCue{ID: id, Delta: +1}) }),
+		fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.edit.remove_cue"), m.removeSelected),
+	)
+	widget.ShowPopUpMenuAtPosition(menu, m.win.Canvas(), e.AbsolutePosition)
+}
+
+// ---------------------------------------------------------------- formattazione
+
+func withAlpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
+
+// formatTime: m:ss (o h:mm:ss).
+func formatTime(sec float64) string {
+	if sec < 0 {
+		sec = 0
+	}
+	s := int(math.Round(sec))
+	if s >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
+	}
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+func formatSeconds(sec float64) string {
+	if sec == 0 {
+		return "0"
+	}
+	return fmt.Sprintf("%.1f", sec)
+}
+
+func formatVolume(db float64) string {
+	if db <= show.MinVolumeDB {
+		return "−∞"
+	}
+	if math.Abs(db) < 0.05 {
+		return "0"
+	}
+	return fmt.Sprintf("%+.1f", db)
+}

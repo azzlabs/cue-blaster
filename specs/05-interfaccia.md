@@ -32,7 +32,7 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 ### Collezioni (barra laterale)
 
 - Elenco delle collezioni dello show; un pallino con il numero di voci attive per collezione.
-- Aggiungi, rinomina, duplica, elimina (con conferma se non vuota), riordina con drag & drop, colore.
+- Aggiungi, rinomina, duplica, elimina (con conferma se non vuota), riordina, colore. Riordino con i pulsanti ↑/↓ (Fyne non offre il trascinamento degli elementi di una lista; ⏭ trascinamento con un widget proprio).
 - La collezione selezionata è la **collezione attiva**: GO agisce su di lei.
 
 La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda elenca le finestre di uscita, con stato e comandi per aprirle, chiuderle, metterle senza bordi o a tutto schermo e **riportarle sullo schermo corrente** (dettaglio in [08](08-video.md#pannello-uscite-video)). La scheda compare dalla milestone M8; un pallino segnala le finestre con una cue in onda.
@@ -42,8 +42,8 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 - Colonne: stato/▶, tipo (icona audio / immagine / video / immagine+audio), numero, nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume, fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
 - La riga del **playhead** è evidenziata con un indicatore ▸ e bordo marcato; la riga **selezionata** (per l'inspector) è distinta dal playhead.
 - Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
-- Aggiunta di file: pulsante, menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico, filtrando i formati supportati. Immagini e video creano cue visive; trascinare un'immagine **sopra** una cue audio (o viceversa) le unisce in una cue immagine + audio.
-- Riordino con drag & drop, taglia/copia/incolla tra collezioni, elimina (con conferma se attiva).
+- Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive; trascinare un'immagine **sopra** una cue audio (o viceversa) le unisce in una cue immagine + audio.
+- Riordino con `⌥↑`/`⌥↓` o dal menu contestuale (tasto destro), taglia/copia/incolla tra collezioni (M3), elimina con `Canc` (con conferma se attiva).
 - Selezione multipla per modificare insieme volume, fade e concatenazione.
 - "Imposta playhead qui" (click sul margine o `Shift+Invio`).
 

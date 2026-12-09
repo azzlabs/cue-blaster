@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 
+	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/ui"
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
@@ -29,24 +30,27 @@ func main() {
 	a := app.NewWithID(appID)
 	a.Settings().SetTheme(ui.NewTheme())
 
-	audio, err := ui.NewAudio(a.Preferences())
+	audio, err := core.NewAudioOutput(a.Preferences())
 	if err != nil {
 		slog.Error("sistema audio non disponibile", "err", err)
 		os.Exit(1)
 	}
 	defer audio.Close()
 
-	w := ui.NewMainWindow(a, audio, version)
-	w.StartAudio()
-	if os.Getenv("CUEBLASTER_AUDIOSTATS") != "" {
-		audio.SetTestTone(true)
-		go func() {
-			for range time.Tick(2 * time.Second) {
-				if s, ok := audio.Stats(); ok {
-					slog.Info("audio", "chiamate", s.Callbacks, "frame", s.FramesLast, "intervallo_max", s.MaxInterval, "ritardi", s.Late, "mixer_max", s.MaxProcess)
-				}
-			}
-		}()
+	c := core.New(audio, i18n.T("show.untitled"), i18n.T("collection.default_name", 1))
+	defer c.Close()
+
+	if err := audio.Start(); err != nil {
+		slog.Error("uscita audio", "err", err)
+	}
+	w := ui.NewMainWindow(a, c, audio, version)
+	audio.OnDeviceLost = func(name string) { w.DeviceLost(name) }
+
+	if len(os.Args) > 1 {
+		w.OpenAtStartup(os.Args[1])
+	}
+	if os.Getenv("CUEBLASTER_AUTOPLAY") != "" {
+		go devAutoplay(c)
 	}
 	if path := os.Getenv("CUEBLASTER_SCREENSHOT"); path != "" {
 		go devScreenshot(w.Window(), path)
@@ -54,10 +58,10 @@ func main() {
 	w.Window().ShowAndRun()
 }
 
-// devScreenshot salva un'immagine della finestra dopo 2 s ed esce. Serve in
+// devScreenshot salva un'immagine della finestra dopo 3 s ed esce. Serve in
 // sviluppo per controllare il layout senza permessi di registrazione schermo.
 func devScreenshot(w fyne.Window, path string) {
-	time.Sleep(2 * time.Second)
+	time.Sleep(3 * time.Second)
 	fyne.Do(func() {
 		img := w.Canvas().Capture()
 		f, err := os.Create(path)
@@ -70,4 +74,22 @@ func devScreenshot(w fyne.Window, path string) {
 		}
 		fyne.CurrentApp().Quit()
 	})
+}
+
+// devAutoplay avvia le prime due cue della prima collezione dopo 1 s (solo
+// sviluppo, per gli screenshot del pannello "In riproduzione").
+func devAutoplay(c *core.Core) {
+	time.Sleep(time.Second)
+	cols := c.Snapshot().Show.Collections
+	if len(cols) == 0 {
+		return
+	}
+	for i, q := range cols[0].Cues {
+		if i == 2 {
+			break
+		}
+		if err := c.Execute(core.ToggleCue{ID: q.ID}); err != nil {
+			slog.Warn("autoplay", "err", err)
+		}
+	}
 }

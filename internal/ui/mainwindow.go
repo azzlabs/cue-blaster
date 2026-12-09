@@ -1,403 +1,244 @@
-// Package ui contiene finestre, pannelli e widget dell'applicazione.
+// Package ui contiene finestre, pannelli e widget dell'applicazione. La UI
+// non tocca mai modello e motore: manda comandi al nucleo (internal/core) e si
+// aggiorna dai suoi eventi.
 package ui
 
 import (
+	"errors"
 	"fmt"
-	"image/color"
 	"log/slog"
 	"math"
+	"path/filepath"
+	"runtime"
+	"sync/atomic"
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
-	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/dsp"
+	"github.com/azzlabs/cue-blaster/internal/engine"
+	"github.com/azzlabs/cue-blaster/internal/show"
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 const (
-	masterMinDB    = -60.0 // in fondo al fader = −∞
-	masterMaxDB    = 6.0
-	meterFrameTime = time.Second / 30
+	liveFrameTime  = time.Second / 30
+	panicDoubleTap = time.Second
 )
+
+// AudioInfo sono le informazioni dell'uscita audio lette dalla UI.
+type AudioInfo interface {
+	Devices() ([]engine.DeviceInfo, error)
+	DeviceID() string
+	BufferFrames() int
+	TestTone() bool
+	TakePeak() float64
+	Status() (name string, rate, buffer int, ok bool)
+	Stats() (engine.Stats, bool)
+}
 
 // MainWindow è la finestra principale (vedi specs/05-interfaccia.md#layout).
 type MainWindow struct {
 	app     fyne.App
 	win     fyne.Window
-	audio   *Audio
+	core    *core.Core
+	audio   AudioInfo
 	version string
 
-	menu         *fyne.MainMenu
-	deviceMenu   *fyne.Menu
-	bufferMenu   *fyne.Menu
-	toneItem     *fyne.MenuItem
-	status       *widget.Label
-	masterSlider *widget.Slider
-	masterLabel  *widget.Label
-	meter        *Meter
-	stopMeter    chan struct{}
+	snap     core.Snapshot
+	live     map[string]core.ActiveCue
+	colID    string // collezione attiva
+	selCueID string // cue selezionata
+
+	menu      *fyne.MainMenu
+	sidebar   *collectionsPanel
+	cues      *cueList
+	active    *activePanel
+	inspector *inspectorPanel
+	transport *transportBar
+	status    *widget.Label
+	warning   string
+	warnUntil time.Time
+
+	lastEsc        time.Time
+	refreshPending atomic.Bool
+	stop           chan struct{}
 }
 
 // NewMainWindow costruisce la finestra principale.
-func NewMainWindow(app fyne.App, audio *Audio, version string) *MainWindow {
+func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, version string) *MainWindow {
 	m := &MainWindow{
-		app:       app,
-		win:       app.NewWindow(i18n.T("app.title")),
-		audio:     audio,
-		version:   version,
-		stopMeter: make(chan struct{}),
+		app:     app,
+		win:     app.NewWindow(i18n.T("app.title")),
+		core:    c,
+		audio:   audio,
+		version: version,
+		live:    map[string]core.ActiveCue{},
+		stop:    make(chan struct{}),
 	}
+	m.snap = c.Snapshot()
 	m.win.SetContent(m.buildContent())
 	m.win.SetMainMenu(m.buildMenu())
 	m.win.Resize(fyne.NewSize(1280, 800))
 	m.win.SetMaster()
-	m.registerShortcuts()
+	m.registerKeys()
+	m.win.SetOnDropped(m.onDropped)
+	m.win.SetCloseIntercept(m.confirmClose)
 
-	audio.OnDeviceLost = func(name string) {
-		fyne.Do(func() { m.handleDeviceLost(name) })
-	}
-	m.win.SetOnClosed(func() { close(m.stopMeter) })
-	go m.runMeter()
+	events := c.Subscribe()
+	go m.listen(events)
+	go m.runLive()
+	m.refresh(true)
 	return m
-}
-
-// StartAudio apre l'uscita audio salvata (o la predefinita) e aggiorna menu e
-// barra di stato. Gli errori vengono mostrati nella barra di stato.
-func (m *MainWindow) StartAudio() {
-	if err := m.audio.Start(); err != nil {
-		m.showAudioError(err)
-	} else {
-		m.refreshStatus()
-	}
-	m.rebuildDeviceMenu()
-	m.menu.Refresh()
 }
 
 // Window restituisce la finestra Fyne.
 func (m *MainWindow) Window() fyne.Window { return m.win }
 
+// quit chiude l'applicazione senza chiedere conferma.
+func (m *MainWindow) quit() {
+	close(m.stop)
+	m.win.SetCloseIntercept(nil)
+	m.win.Close()
+}
+
 // ---------------------------------------------------------------- layout
 
 func (m *MainWindow) buildContent() fyne.CanvasObject {
-	main := container.NewHSplit(m.buildSidebar(), container.NewHSplit(
-		container.NewVSplit(m.buildCueList(), m.buildActivePanel()),
-		m.buildInspector(),
-	))
-	main.Offset = 0.18
-	inner := main.Trailing.(*container.Split)
-	inner.Offset = 0.75
-	inner.Leading.(*container.Split).Offset = 0.7
+	m.sidebar = newCollectionsPanel(m)
+	m.cues = newCueList(m)
+	m.active = newActivePanel(m)
+	m.inspector = newInspectorPanel(m)
+	m.transport = newTransportBar(m)
+
+	center := container.NewVSplit(m.cues.object(), m.active.object())
+	center.Offset = 0.68
+	right := container.NewHSplit(center, m.inspector.object())
+	right.Offset = 0.76
+	main := container.NewHSplit(m.sidebar.object(), right)
+	main.Offset = 0.17
 
 	m.status = widget.NewLabel("")
 	m.status.Truncation = fyne.TextTruncateEllipsis
-
-	bottom := container.NewVBox(
-		widget.NewSeparator(),
-		m.buildTransport(),
-		widget.NewSeparator(),
-		m.status,
-	)
+	bottom := container.NewVBox(widget.NewSeparator(), m.transport.object(), widget.NewSeparator(), m.status)
 	return container.NewBorder(nil, bottom, nil, nil, main)
 }
 
-func sectionTitle(text string) fyne.CanvasObject {
-	l := widget.NewLabelWithStyle(text, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	return l
-}
+// ---------------------------------------------------------------- eventi
 
-func placeholder(text string) fyne.CanvasObject {
-	l := widget.NewLabel(text)
-	l.Importance = widget.LowImportance
-	l.Alignment = fyne.TextAlignCenter
-	l.Wrapping = fyne.TextWrapWord
-	return container.NewCenter(l)
-}
-
-func (m *MainWindow) buildSidebar() fyne.CanvasObject {
-	add := widget.NewButtonWithIcon("", theme.ContentAddIcon(), nil)
-	remove := widget.NewButtonWithIcon("", theme.ContentRemoveIcon(), nil)
-	add.Disable()
-	remove.Disable()
-	return container.NewBorder(
-		sectionTitle(i18n.T("sidebar.collections")),
-		container.NewHBox(add, remove),
-		nil, nil,
-		placeholder(i18n.T("sidebar.no_collections")),
-	)
-}
-
-func (m *MainWindow) buildCueList() fyne.CanvasObject {
-	addFile := widget.NewButtonWithIcon("File", theme.FileAudioIcon(), nil)
-	addFile.Disable()
-	header := container.NewBorder(nil, nil, nil, addFile, sectionTitle(i18n.T("cues.no_collection")))
-
-	cols := container.New(layout.NewGridLayoutWithColumns(6),
-		colHeader(i18n.T("cues.col.number")),
-		colHeader(i18n.T("cues.col.name")),
-		colHeader(i18n.T("cues.col.duration")),
-		colHeader(i18n.T("cues.col.volume")),
-		colHeader(i18n.T("cues.col.fade_in")),
-		colHeader(i18n.T("cues.col.fade_out")),
-	)
-	body := container.NewBorder(container.NewVBox(cols, widget.NewSeparator()), nil, nil, nil,
-		placeholder(i18n.T("cues.empty")))
-	return container.NewBorder(header, nil, nil, nil, body)
-}
-
-func colHeader(text string) fyne.CanvasObject {
-	l := widget.NewLabel(text)
-	l.Importance = widget.LowImportance
-	return l
-}
-
-func (m *MainWindow) buildActivePanel() fyne.CanvasObject {
-	return container.NewBorder(sectionTitle(i18n.T("active.title")), nil, nil, nil,
-		placeholder(i18n.T("active.empty")))
-}
-
-func (m *MainWindow) buildInspector() fyne.CanvasObject {
-	return container.NewBorder(sectionTitle(i18n.T("inspector.title")), nil, nil, nil,
-		placeholder(i18n.T("inspector.empty")))
-}
-
-func (m *MainWindow) buildTransport() fyne.CanvasObject {
-	goBtn := bigButton(i18n.T("transport.go"), ColorPlaying, fyne.NewSize(150, 56))
-	goBtn.button.Disable()
-	next := widget.NewLabel(i18n.T("transport.next_none"))
-
-	stopAll := widget.NewButtonWithIcon(i18n.T("transport.stop_all"), theme.MediaStopIcon(), nil)
-	stopAll.Importance = widget.DangerImportance
-	stopAll.Disable()
-
-	m.masterSlider = widget.NewSlider(masterMinDB, masterMaxDB)
-	m.masterSlider.Step = 0.5
-	m.masterLabel = widget.NewLabel("")
-	m.setMasterUI(m.audio.MasterDB())
-	m.masterSlider.OnChanged = func(v float64) {
-		db := v
-		if v <= masterMinDB {
-			db = dsp.MinDB
-		}
-		m.audio.SetMasterDB(db)
-		m.masterLabel.SetText(formatDB(db))
-	}
-	m.meter = NewMeter()
-
-	master := container.NewHBox(
-		widget.NewLabelWithStyle(i18n.T("transport.master_main"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		container.New(layout.NewGridWrapLayout(fyne.NewSize(200, m.masterSlider.MinSize().Height)), m.masterSlider),
-		container.New(layout.NewGridWrapLayout(fyne.NewSize(80, m.masterLabel.MinSize().Height)), m.masterLabel),
-		container.NewVBox(layout.NewSpacer(), m.meter, layout.NewSpacer()),
-	)
-
-	left := container.NewHBox(goBtn.CanvasObject, container.NewCenter(next), container.NewCenter(stopAll))
-	return container.NewBorder(nil, nil, left, master)
-}
-
-func (m *MainWindow) setMasterUI(db float64) {
-	v := math.Max(masterMinDB, math.Min(masterMaxDB, db))
-	m.masterSlider.Value = v
-	m.masterSlider.Refresh()
-	m.masterLabel.SetText(formatDB(db))
-}
-
-func formatDB(db float64) string {
-	if db <= masterMinDB {
-		return i18n.T("level.minus_inf")
-	}
-	return i18n.T("level.db", db)
-}
-
-// bigButtonWidget è un pulsante con testo grande (GO).
-type bigButtonWidget struct {
-	fyne.CanvasObject
-	button *widget.Button
-}
-
-func bigButton(text string, col color.Color, size fyne.Size) *bigButtonWidget {
-	b := widget.NewButton("", nil)
-	b.Importance = widget.HighImportance
-	label := canvas.NewText(text, col)
-	label.TextSize = 28
-	label.TextStyle = fyne.TextStyle{Bold: true}
-	label.Alignment = fyne.TextAlignCenter
-	obj := container.New(layout.NewGridWrapLayout(size), container.NewStack(b, container.NewCenter(label)))
-	return &bigButtonWidget{CanvasObject: obj, button: b}
-}
-
-// ---------------------------------------------------------------- menu
-
-func (m *MainWindow) buildMenu() *fyne.MainMenu {
-	disabled := func(label string) *fyne.MenuItem {
-		it := fyne.NewMenuItem(label, nil)
-		it.Disabled = true
-		return it
-	}
-
-	show := fyne.NewMenu(i18n.T("menu.show"),
-		disabled(i18n.T("menu.show.new")),
-		disabled(i18n.T("menu.show.open")),
-		disabled(i18n.T("menu.show.save")),
-		disabled(i18n.T("menu.show.save_as")),
-	)
-	edit := fyne.NewMenu(i18n.T("menu.edit"),
-		disabled(i18n.T("menu.edit.undo")),
-		disabled(i18n.T("menu.edit.redo")),
-	)
-	playback := fyne.NewMenu(i18n.T("menu.playback"),
-		disabled(i18n.T("menu.playback.go")),
-		disabled(i18n.T("menu.playback.stop_all")),
-	)
-
-	m.deviceMenu = fyne.NewMenu("")
-	deviceItem := fyne.NewMenuItem(i18n.T("menu.audio.device"), nil)
-	deviceItem.ChildMenu = m.deviceMenu
-	m.toneItem = fyne.NewMenuItem(i18n.T("menu.audio.test_tone"), func() {
-		m.audio.SetTestTone(!m.audio.TestTone())
-		m.toneItem.Checked = m.audio.TestTone()
-		m.menu.Refresh()
-	})
-	m.bufferMenu = fyne.NewMenu("")
-	bufferItem := fyne.NewMenuItem(i18n.T("menu.audio.buffer"), nil)
-	bufferItem.ChildMenu = m.bufferMenu
-	m.rebuildBufferMenu()
-	audio := fyne.NewMenu(i18n.T("menu.audio"), deviceItem, bufferItem, fyne.NewMenuItemSeparator(), m.toneItem)
-
-	video := fyne.NewMenu(i18n.T("menu.video"), disabled(i18n.T("menu.video.outputs")))
-	tools := fyne.NewMenu(i18n.T("menu.tools"), disabled(i18n.T("menu.tools.loudness")))
-	help := fyne.NewMenu(i18n.T("menu.help"), fyne.NewMenuItem(i18n.T("menu.help.about"), func() {
-		dialog.ShowInformation(i18n.T("app.title"), i18n.T("app.about", m.version), m.win)
-	}))
-
-	m.menu = fyne.NewMainMenu(show, edit, playback, audio, video, tools, help)
-	m.rebuildDeviceMenu()
-	return m.menu
-}
-
-func (m *MainWindow) rebuildDeviceMenu() {
-	current := m.audio.DeviceID()
-	items := []*fyne.MenuItem{}
-
-	def := fyne.NewMenuItem(i18n.T("menu.audio.device_default"), func() { m.selectDevice("") })
-	def.Checked = current == ""
-	items = append(items, def, fyne.NewMenuItemSeparator())
-
-	devs, err := m.audio.Devices()
-	if err != nil {
-		slog.Error("elenco dispositivi", "err", err)
-	}
-	for _, d := range devs {
-		label := d.Name
-		it := fyne.NewMenuItem(label, func() { m.selectDevice(d.ID) })
-		it.Checked = current != "" && current == d.ID
-		items = append(items, it)
-	}
-	items = append(items, fyne.NewMenuItemSeparator(), fyne.NewMenuItem(i18n.T("menu.audio.refresh"), func() {
-		m.rebuildDeviceMenu()
-		m.menu.Refresh()
-	}))
-	m.deviceMenu.Items = items
-}
-
-func (m *MainWindow) rebuildBufferMenu() {
-	current := m.audio.BufferFrames()
-	items := make([]*fyne.MenuItem, 0, len(BufferSizes))
-	for _, n := range BufferSizes {
-		it := fyne.NewMenuItem(i18n.T("menu.audio.buffer_item", n), func() {
-			if err := m.audio.SetBufferFrames(n); err != nil {
-				m.showAudioError(err)
+// listen riceve gli eventi del nucleo e programma un aggiornamento della UI
+// (più eventi ravvicinati producono un solo aggiornamento).
+func (m *MainWindow) listen(events <-chan core.Event) {
+	for {
+		select {
+		case <-m.stop:
+			return
+		case ev := <-events:
+			switch ev.Kind {
+			case core.EvWarning:
+				fyne.Do(func() { m.showWarning(ev.Message) })
+			case core.EvShowLoaded:
+				fyne.Do(func() { m.refresh(true) })
+			default:
+				if m.refreshPending.CompareAndSwap(false, true) {
+					fyne.Do(func() {
+						m.refreshPending.Store(false)
+						m.refresh(false)
+					})
+				}
 			}
-			m.rebuildBufferMenu()
-			m.menu.Refresh()
-			m.refreshStatus()
-		})
-		it.Checked = n == current
-		items = append(items, it)
+		}
 	}
-	m.bufferMenu.Items = items
 }
 
-func (m *MainWindow) selectDevice(id string) {
-	if err := m.audio.SelectDevice(id); err != nil {
-		m.showAudioError(err)
+// refresh rilegge lo stato dal nucleo e aggiorna tutti i pannelli. reset
+// azzera le selezioni (nuovo show).
+func (m *MainWindow) refresh(reset bool) {
+	m.snap = m.core.Snapshot()
+	cols := m.snap.Show.Collections
+	if reset || m.collection() == nil {
+		m.colID, m.selCueID = "", ""
+		if len(cols) > 0 {
+			m.colID = cols[0].ID
+		}
 	}
-	m.rebuildDeviceMenu()
-	m.menu.Refresh()
+	if m.selCueID != "" {
+		if q, _, _ := m.snap.Show.FindCue(m.selCueID); q == nil {
+			m.selCueID = ""
+		}
+	}
+	m.sidebar.refresh()
+	m.cues.refresh()
+	m.inspector.refresh()
+	m.active.refresh()
+	m.transport.refresh()
+	m.updateTitle()
 	m.refreshStatus()
+	m.refreshMenu()
 }
 
-func (m *MainWindow) handleDeviceLost(name string) {
-	slog.Warn("dispositivo audio perso", "device", name)
-	if err := m.audio.SelectDevice(""); err != nil {
-		m.showAudioError(err)
-	} else {
-		m.refreshStatus()
-		m.status.SetText(i18n.T("status.device_lost", name) + " — " + m.status.Text)
-	}
-	m.rebuildDeviceMenu()
-	m.menu.Refresh()
+func (m *MainWindow) collection() *show.Collection {
+	c, _ := m.snap.Show.Collection(m.colID)
+	return c
 }
 
-func (m *MainWindow) showAudioError(err error) {
-	slog.Error("audio", "err", err)
-	m.status.SetText(i18n.T("status.device_error", err.Error()))
+func (m *MainWindow) selectedCue() *show.Cue {
+	q, _, _ := m.snap.Show.FindCue(m.selCueID)
+	return q
 }
 
-func (m *MainWindow) refreshStatus() {
-	name, rate, buf, ok := m.audio.Status()
-	if !ok {
-		m.status.SetText(i18n.T("status.no_device"))
+func (m *MainWindow) selectCollection(id string) {
+	if id == m.colID {
 		return
 	}
-	text := i18n.T("status.device", name, rate, buf)
-	if s, ok := m.audio.Stats(); ok {
-		text += " · " + i18n.T("status.driver", s.Late, float64(s.MaxInterval)/float64(time.Millisecond))
-	}
-	m.status.SetText(text)
+	m.colID, m.selCueID = id, ""
+	m.cues.refresh()
+	m.inspector.refresh()
 }
 
-// ---------------------------------------------------------------- scorciatoie e meter
-
-func (m *MainWindow) registerShortcuts() {
-	step := func(delta float64) func(fyne.Shortcut) {
-		return func(fyne.Shortcut) {
-			db := m.audio.MasterDB()
-			if db <= masterMinDB {
-				db = masterMinDB
-			}
-			db = math.Max(masterMinDB, math.Min(masterMaxDB, db+delta))
-			if db <= masterMinDB {
-				db = dsp.MinDB
-			}
-			m.audio.SetMasterDB(db)
-			m.setMasterUI(db)
-		}
-	}
-	c := m.win.Canvas()
-	c.AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyUp, Modifier: fyne.KeyModifierShortcutDefault}, step(+1))
-	c.AddShortcut(&desktop.CustomShortcut{KeyName: fyne.KeyDown, Modifier: fyne.KeyModifierShortcutDefault}, step(-1))
+func (m *MainWindow) selectCue(id string) {
+	m.selCueID = id
+	m.cues.refreshSelection()
+	m.inspector.refresh()
 }
 
-func (m *MainWindow) runMeter() {
-	t := time.NewTicker(meterFrameTime)
+func (m *MainWindow) updateTitle() {
+	name := i18n.T("show.untitled")
+	if m.snap.Path != "" {
+		name = show.NameFromPath(m.snap.Path)
+	}
+	if m.snap.Dirty {
+		name += " •"
+	}
+	m.win.SetTitle(name + " — " + i18n.T("app.title"))
+}
+
+// runLive aggiorna meter, avanzamento e pannello attivi a ~30 Hz.
+func (m *MainWindow) runLive() {
+	t := time.NewTicker(liveFrameTime)
 	defer t.Stop()
 	for n := 0; ; n++ {
 		select {
-		case <-m.stopMeter:
+		case <-m.stop:
 			return
 		case now := <-t.C:
 			peak := m.audio.TakePeak()
-			status := n%30 == 0 // circa una volta al secondo
+			live := m.core.Live()
+			slowTick := n%30 == 0
 			fyne.Do(func() {
-				m.meter.Push(peak, now)
-				if status {
+				m.live = make(map[string]core.ActiveCue, len(live))
+				for _, a := range live {
+					m.live[a.CueID] = a
+				}
+				m.transport.meter.Push(peak, now)
+				m.active.update(live, now)
+				m.cues.updateLive()
+				if slowTick {
 					m.refreshStatus()
 				}
 			})
@@ -405,5 +246,244 @@ func (m *MainWindow) runMeter() {
 	}
 }
 
-// String per debug.
-func (m *MainWindow) String() string { return fmt.Sprintf("MainWindow(%s)", m.version) }
+// ---------------------------------------------------------------- comandi
+
+// exec esegue un comando e mostra l'eventuale errore.
+func (m *MainWindow) exec(cmd core.Command) bool {
+	if err := m.core.Execute(cmd); err != nil {
+		var ign *core.IgnoredFilesError
+		if errors.As(err, &ign) {
+			m.showWarning(i18n.T("warn.ignored_files", len(ign.Files)))
+			return true
+		}
+		slog.Warn("comando fallito", "cmd", fmt.Sprintf("%T", cmd), "err", err)
+		m.showWarning(err.Error())
+		return false
+	}
+	return true
+}
+
+func (m *MainWindow) toggleSelected() {
+	if m.selCueID != "" {
+		m.exec(core.ToggleCue{ID: m.selCueID})
+	}
+}
+
+func (m *MainWindow) stopSelected(cut bool) {
+	if m.selCueID == "" {
+		return
+	}
+	if cut {
+		m.exec(core.CutCue{ID: m.selCueID})
+	} else {
+		m.exec(core.StopCue{ID: m.selCueID})
+	}
+}
+
+// panic: Esc ferma tutto con dissolvenza; due volte entro un secondo, stop secco.
+func (m *MainWindow) panic() {
+	now := time.Now()
+	if now.Sub(m.lastEsc) < panicDoubleTap {
+		m.exec(core.CutAll{})
+		m.lastEsc = time.Time{}
+		return
+	}
+	m.lastEsc = now
+	m.exec(core.StopAll{})
+}
+
+func (m *MainWindow) removeSelected() {
+	q := m.selectedCue()
+	if q == nil {
+		return
+	}
+	id := q.ID
+	do := func() {
+		col := m.collection()
+		next := ""
+		if col != nil {
+			if i := col.IndexOf(id); i >= 0 && i+1 < len(col.Cues) {
+				next = col.Cues[i+1].ID
+			} else if i > 0 {
+				next = col.Cues[i-1].ID
+			}
+		}
+		if m.exec(core.RemoveCues{IDs: []string{id}}) {
+			m.selCueID = next
+		}
+	}
+	if m.snap.Active[id] {
+		dialog.ShowConfirm(i18n.T("confirm.remove_active.title"), i18n.T("confirm.remove_active.body", q.Name),
+			func(ok bool) {
+				if ok {
+					do()
+				}
+			}, m.win)
+		return
+	}
+	do()
+}
+
+func (m *MainWindow) moveSelected(delta int) {
+	if m.selCueID != "" {
+		m.exec(core.MoveCue{ID: m.selCueID, Delta: delta})
+	}
+}
+
+func (m *MainWindow) moveSelection(delta int) {
+	col := m.collection()
+	if col == nil || len(col.Cues) == 0 {
+		return
+	}
+	i := col.IndexOf(m.selCueID)
+	switch {
+	case i < 0 && delta > 0:
+		i = 0
+	case i < 0:
+		i = len(col.Cues) - 1
+	default:
+		i = min(max(i+delta, 0), len(col.Cues)-1)
+	}
+	m.selectCue(col.Cues[i].ID)
+	m.cues.scrollTo(i)
+}
+
+func (m *MainWindow) onDropped(_ fyne.Position, uris []fyne.URI) {
+	paths := make([]string, 0, len(uris))
+	for _, u := range uris {
+		if u.Scheme() == "file" {
+			paths = append(paths, u.Path())
+		}
+	}
+	m.addPaths(paths)
+}
+
+func (m *MainWindow) addPaths(paths []string) {
+	if len(paths) == 0 || m.colID == "" {
+		return
+	}
+	m.exec(core.AddFiles{CollectionID: m.colID, AfterCueID: m.selCueID, Paths: paths})
+}
+
+func (m *MainWindow) setMaster(db float64) {
+	m.exec(core.SetMasterVolume{DB: db})
+}
+
+func (m *MainWindow) stepMaster(delta float64) {
+	db := m.snap.Show.Settings.Outputs.Main.VolumeDB
+	db = math.Max(masterMinDB, math.Min(masterMaxDB, math.Max(db, masterMinDB)+delta))
+	if db <= masterMinDB {
+		db = dsp.MinDB
+	}
+	m.setMaster(db)
+}
+
+// ---------------------------------------------------------------- stato e avvisi
+
+func (m *MainWindow) showWarning(msg string) {
+	m.warning, m.warnUntil = msg, time.Now().Add(8*time.Second)
+	m.refreshStatus()
+}
+
+func (m *MainWindow) refreshStatus() {
+	if m.warning != "" && time.Now().Before(m.warnUntil) {
+		m.status.Importance = widget.WarningImportance
+		m.status.SetText("⚠ " + m.warning)
+		return
+	}
+	m.status.Importance = widget.MediumImportance
+	name, rate, buf, ok := m.audio.Status()
+	if !ok {
+		m.status.SetText(i18n.T("status.no_device"))
+		return
+	}
+	text := i18n.T("status.device", name, rate, buf)
+	text += " · " + i18n.T("status.voices", len(m.live))
+	if s, ok := m.audio.Stats(); ok {
+		text += " · " + i18n.T("status.driver", s.Late, float64(s.MaxInterval)/float64(time.Millisecond))
+	}
+	m.status.SetText(text)
+}
+
+// ---------------------------------------------------------------- tastiera
+
+func (m *MainWindow) registerKeys() {
+	c := m.win.Canvas()
+	c.SetOnTypedKey(func(e *fyne.KeyEvent) {
+		switch e.Name {
+		case fyne.KeyReturn, fyne.KeyEnter:
+			m.toggleSelected()
+		case fyne.KeyEscape:
+			m.panic()
+		case fyne.KeyS:
+			m.stopSelected(false)
+		case fyne.KeyDelete, fyne.KeyBackspace:
+			m.removeSelected()
+		case fyne.KeyUp:
+			m.moveSelection(-1)
+		case fyne.KeyDown:
+			m.moveSelection(+1)
+		}
+	})
+	add := func(key fyne.KeyName, mod fyne.KeyModifier, f func()) {
+		c.AddShortcut(&desktop.CustomShortcut{KeyName: key, Modifier: mod}, func(fyne.Shortcut) { f() })
+	}
+	add(fyne.KeyS, fyne.KeyModifierShift, func() { m.stopSelected(true) })
+	add(fyne.KeyUp, fyne.KeyModifierAlt, func() { m.moveSelected(-1) })
+	add(fyne.KeyDown, fyne.KeyModifierAlt, func() { m.moveSelected(+1) })
+	add(fyne.KeyUp, fyne.KeyModifierShortcutDefault, func() { m.stepMaster(+1) })
+	add(fyne.KeyDown, fyne.KeyModifierShortcutDefault, func() { m.stepMaster(-1) })
+
+	// Su macOS le scorciatoie dei menu le gestisce il menu nativo; altrove
+	// vanno registrate anche sulla finestra.
+	if runtime.GOOS != "darwin" {
+		for _, menu := range m.menu.Items {
+			for _, it := range menu.Items {
+				if it.Shortcut != nil && it.Action != nil {
+					action := it.Action
+					c.AddShortcut(it.Shortcut, func(fyne.Shortcut) { action() })
+				}
+			}
+		}
+	}
+}
+
+// ---------------------------------------------------------------- chiusura
+
+func (m *MainWindow) confirmClose() {
+	switch {
+	case m.snap.Dirty:
+		m.askSaveThen(func() { m.quit() })
+	case len(m.snap.Active) > 0:
+		dialog.ShowConfirm(i18n.T("confirm.quit_active.title"), i18n.T("confirm.quit_active.body"),
+			func(ok bool) {
+				if ok {
+					m.quit()
+				}
+			}, m.win)
+	default:
+		m.quit()
+	}
+}
+
+// fileName restituisce il nome del file dello show per i messaggi.
+func (m *MainWindow) fileName() string {
+	if m.snap.Path == "" {
+		return i18n.T("show.untitled")
+	}
+	return filepath.Base(m.snap.Path)
+}
+
+// DeviceLost gestisce la scomparsa del dispositivo audio (chiamata da
+// un'altra goroutine): si passa al predefinito.
+func (m *MainWindow) DeviceLost(name string) {
+	fyne.Do(func() {
+		slog.Warn("dispositivo audio perso", "device", name)
+		if m.exec(core.SetOutputDevice{ID: ""}) {
+			m.showWarning(i18n.T("status.device_lost", name))
+		}
+	})
+}
+
+// OpenAtStartup apre uno show passato da riga di comando.
+func (m *MainWindow) OpenAtStartup(path string) { m.openPath(path) }

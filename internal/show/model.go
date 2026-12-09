@@ -1,0 +1,290 @@
+// Package show contiene il modello dati dello show e la lettura/scrittura del
+// file .cueshow (vedi specs/02-modello-dati.md).
+package show
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// FormatVersion è la versione corrente del formato del file.
+const FormatVersion = 1
+
+// MinVolumeDB rappresenta −∞ nei volumi.
+const MinVolumeDB = -120.0
+
+// Show è il documento che l'utente apre e salva.
+type Show struct {
+	Version     int           `json:"version"`
+	ID          string        `json:"id"`
+	Name        string        `json:"name"`
+	Settings    Settings      `json:"settings"`
+	Collections []*Collection `json:"collections"`
+}
+
+// Settings sono le impostazioni dello show.
+type Settings struct {
+	Outputs            Outputs       `json:"outputs"`
+	VideoOutputs       []VideoOutput `json:"video_outputs"`
+	PanicFade          float64       `json:"panic_fade"`
+	LoudnessTargetLUFS float64       `json:"loudness_target_lufs"`
+	DefaultFadeIn      float64       `json:"default_fade_in"`
+	DefaultFadeOut     float64       `json:"default_fade_out"`
+}
+
+// Outputs sono le uscite audio dello show.
+type Outputs struct {
+	Main    Output `json:"main"`
+	Preview Output `json:"preview"`
+}
+
+// Output è un'uscita audio.
+type Output struct {
+	Enabled  bool    `json:"enabled"`
+	Device   string  `json:"device"`
+	VolumeDB float64 `json:"volume_db"`
+	Limiter  bool    `json:"limiter"`
+}
+
+// VideoOutput è una finestra di uscita video (M8).
+type VideoOutput struct {
+	ID         string  `json:"id"`
+	Name       string  `json:"name"`
+	Screen     *Screen `json:"screen"`
+	Geometry   [4]int  `json:"geometry"`
+	Borderless bool    `json:"borderless"`
+	Fullscreen bool    `json:"fullscreen"`
+	Background *string `json:"background"`
+	Fit        string  `json:"fit"`
+	OpenOnLoad bool    `json:"open_on_load"`
+}
+
+// Screen identifica uno schermo.
+type Screen struct {
+	Name   string `json:"name"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+// Collection è una lista ordinata di cue.
+type Collection struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+	Cues  []*Cue `json:"cues"`
+}
+
+// Cue è un elemento di una collezione.
+type Cue struct {
+	ID            string      `json:"id"`
+	Number        string      `json:"number"`
+	Name          string      `json:"name"`
+	AudioFile     *string     `json:"audio_file"`
+	Visual        *Visual     `json:"visual"`
+	Notes         string      `json:"notes"`
+	Color         string      `json:"color"`
+	VolumeDB      float64     `json:"volume_db"`
+	LevelGainDB   *float64    `json:"level_gain_db"`
+	Start         float64     `json:"start"`
+	End           *float64    `json:"end"`
+	FadeIn        float64     `json:"fade_in"`
+	FadeOut       float64     `json:"fade_out"`
+	FadeOutAtEnd  bool        `json:"fade_out_at_end"`
+	FadeCurve     string      `json:"fade_curve"`
+	Loop          bool        `json:"loop"`
+	Follow        string      `json:"follow"`
+	FollowOverlap float64     `json:"follow_overlap"`
+	Compressor    *Compressor `json:"compressor"`
+	Analysis      *Analysis   `json:"analysis"`
+}
+
+// Visual è il media visivo di una cue (M8).
+type Visual struct {
+	Kind          string   `json:"kind"`
+	File          string   `json:"file"`
+	Output        *string  `json:"output"`
+	ImageDuration *float64 `json:"image_duration"`
+	Fit           *string  `json:"fit"`
+	UseVideoAudio bool     `json:"use_video_audio"`
+}
+
+// Compressor sono i parametri del compressore di una cue (M6).
+type Compressor struct {
+	Enabled     bool    `json:"enabled"`
+	ThresholdDB float64 `json:"threshold_db"`
+	Ratio       float64 `json:"ratio"`
+	AttackMS    float64 `json:"attack_ms"`
+	ReleaseMS   float64 `json:"release_ms"`
+	KneeDB      float64 `json:"knee_db"`
+	MakeupDB    float64 `json:"makeup_db"`
+}
+
+// Analysis è la cache dei dati del file audio.
+type Analysis struct {
+	FileSize       int64       `json:"file_size"`
+	FileMtime      string      `json:"file_mtime"`
+	Duration       float64     `json:"duration"`
+	SampleRate     int         `json:"sample_rate"`
+	Channels       int         `json:"channels"`
+	IntegratedLUFS *float64    `json:"integrated_lufs"`
+	TruePeakDBTP   *float64    `json:"true_peak_dbtp"`
+	MeasuredRange  *[2]float64 `json:"measured_range"`
+	Waveform       string      `json:"waveform"`
+}
+
+// Valori di Cue.Follow.
+const (
+	FollowNone  = "none"
+	FollowAfter = "after"
+)
+
+// NewID genera un UUID v4.
+func NewID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// New crea uno show vuoto con una collezione.
+func New(name, firstCollection string) *Show {
+	s := &Show{
+		Version: FormatVersion,
+		ID:      NewID(),
+		Name:    name,
+		Settings: Settings{
+			Outputs: Outputs{
+				Main:    Output{Enabled: true, Limiter: true},
+				Preview: Output{Enabled: false, VolumeDB: -6, Limiter: true},
+			},
+			VideoOutputs:       []VideoOutput{},
+			PanicFade:          1.0,
+			LoudnessTargetLUFS: -16,
+			DefaultFadeIn:      0,
+			DefaultFadeOut:     2.0,
+		},
+	}
+	s.AddCollection(firstCollection)
+	return s
+}
+
+// AddCollection aggiunge una collezione in fondo e la restituisce.
+func (s *Show) AddCollection(name string) *Collection {
+	c := &Collection{ID: NewID(), Name: name, Cues: []*Cue{}}
+	s.Collections = append(s.Collections, c)
+	return c
+}
+
+// Collection trova una collezione per id.
+func (s *Show) Collection(id string) (*Collection, int) {
+	for i, c := range s.Collections {
+		if c.ID == id {
+			return c, i
+		}
+	}
+	return nil, -1
+}
+
+// FindCue trova una cue in qualsiasi collezione.
+func (s *Show) FindCue(id string) (*Cue, *Collection, int) {
+	for _, c := range s.Collections {
+		for i, q := range c.Cues {
+			if q.ID == id {
+				return q, c, i
+			}
+		}
+	}
+	return nil, nil, -1
+}
+
+// Clone restituisce una copia profonda dello show.
+func (s *Show) Clone() *Show {
+	data, err := json.Marshal(s)
+	if err != nil {
+		panic(err) // il modello è sempre serializzabile
+	}
+	var out Show
+	if err := json.Unmarshal(data, &out); err != nil {
+		panic(err)
+	}
+	return &out
+}
+
+// Cue ------------------------------------------------------------------------
+
+// NewAudioCue crea una cue audio con i default dello show.
+func (s *Show) NewAudioCue(number, name, file string) *Cue {
+	f := file
+	return &Cue{
+		ID:        NewID(),
+		Number:    number,
+		Name:      name,
+		AudioFile: &f,
+		FadeIn:    s.Settings.DefaultFadeIn,
+		FadeOut:   s.Settings.DefaultFadeOut,
+		FadeCurve: "equal_power",
+		Follow:    FollowNone,
+	}
+}
+
+// GainDB restituisce il guadagno effettivo: volume manuale + livellamento.
+func (q *Cue) GainDB() float64 {
+	g := q.VolumeDB
+	if q.LevelGainDB != nil {
+		g += *q.LevelGainDB
+	}
+	return g
+}
+
+// EndSeconds restituisce il punto di fine (0 = fine del file).
+func (q *Cue) EndSeconds() float64 {
+	if q.End == nil {
+		return 0
+	}
+	return *q.End
+}
+
+// Duration restituisce la durata tagliata, se la durata del file è nota.
+func (q *Cue) Duration() (float64, bool) {
+	if q.Analysis == nil || q.Analysis.Duration <= 0 {
+		return 0, false
+	}
+	end := q.Analysis.Duration
+	if q.End != nil && *q.End > 0 && *q.End < end {
+		end = *q.End
+	}
+	return max(end-q.Start, 0), true
+}
+
+// NameFromPath ricava il nome di una cue dal file.
+func NameFromPath(path string) string {
+	base := filepath.Base(path)
+	return strings.TrimSuffix(base, filepath.Ext(base))
+}
+
+// NextNumber propone il numero per una nuova cue: il primo intero dopo il
+// massimo numero intero della collezione.
+func (c *Collection) NextNumber() string {
+	maxN := 0
+	for _, q := range c.Cues {
+		if n, err := strconv.Atoi(strings.TrimSpace(q.Number)); err == nil && n > maxN {
+			maxN = n
+		}
+	}
+	return strconv.Itoa(maxN + 1)
+}
+
+// IndexOf restituisce la posizione di una cue nella collezione.
+func (c *Collection) IndexOf(cueID string) int {
+	for i, q := range c.Cues {
+		if q.ID == cueID {
+			return i
+		}
+	}
+	return -1
+}

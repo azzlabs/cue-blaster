@@ -1,0 +1,145 @@
+package show
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestNewDefaults(t *testing.T) {
+	s := New("Prova", "Collezione 1")
+	if s.Version != FormatVersion || len(s.Collections) != 1 || s.Collections[0].Name != "Collezione 1" {
+		t.Fatalf("show nuovo errato: %+v", s)
+	}
+	st := s.Settings
+	if !st.Outputs.Main.Enabled || st.Outputs.Preview.Enabled || st.LoudnessTargetLUFS != -16 || st.DefaultFadeOut != 2 || st.PanicFade != 1 {
+		t.Fatalf("default errati: %+v", st)
+	}
+	q := s.NewAudioCue("1", "Apertura", "/a/b.wav")
+	if q.FadeOut != 2 || q.Follow != FollowNone || q.FadeCurve != "equal_power" || *q.AudioFile != "/a/b.wav" {
+		t.Fatalf("cue nuova errata: %+v", q)
+	}
+}
+
+func TestSaveLoadRoundTripWithRelativePaths(t *testing.T) {
+	dir := t.TempDir()
+	media := filepath.Join(dir, "audio", "apertura.flac")
+	outside := filepath.Join(t.TempDir(), "esterno.wav")
+
+	s := New("Spettacolo", "Atto 1")
+	c := s.Collections[0]
+	q1 := s.NewAudioCue("1", "Apertura", media)
+	q1.VolumeDB = -3
+	lvl := -1.5
+	q1.LevelGainDB = &lvl
+	q2 := s.NewAudioCue("2", "Esterno", outside)
+	c.Cues = append(c.Cues, q1, q2)
+
+	path := filepath.Join(dir, "spettacolo"+Extension)
+	if err := Save(s, path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + ".tmp"); !os.IsNotExist(err) {
+		t.Fatal("il file temporaneo deve sparire")
+	}
+	raw, _ := os.ReadFile(path)
+	if !strings.Contains(string(raw), `"audio_file": "audio/apertura.flac"`) {
+		t.Fatalf("il media nella cartella dello show va salvato relativo:\n%s", raw)
+	}
+	if *q1.AudioFile != media {
+		t.Fatal("Save non deve modificare lo show in memoria")
+	}
+
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g1 := got.Collections[0].Cues[0]
+	if ResolvePath(dir, *g1.AudioFile) != media {
+		t.Fatalf("percorso risolto %q, voglio %q", ResolvePath(dir, *g1.AudioFile), media)
+	}
+	if ResolvePath(dir, *got.Collections[0].Cues[1].AudioFile) != outside {
+		t.Fatal("il media fuori dalla cartella resta assoluto")
+	}
+	if g1.GainDB() != -4.5 || g1.Name != "Apertura" || got.Name != "Spettacolo" {
+		t.Fatalf("dati persi: %+v", g1)
+	}
+}
+
+func TestSaveAsMovesRelativePaths(t *testing.T) {
+	oldDir, newDir := t.TempDir(), t.TempDir()
+	media := filepath.Join(oldDir, "a.wav")
+	s := New("S", "C")
+	s.Collections[0].Cues = append(s.Collections[0].Cues, s.NewAudioCue("1", "A", "a.wav")) // relativo a oldDir
+	s.MakeAbsolute(oldDir)
+	if err := Save(s, filepath.Join(newDir, "s"+Extension)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := Load(filepath.Join(newDir, "s"+Extension))
+	if p := ResolvePath(newDir, *got.Collections[0].Cues[0].AudioFile); p != media {
+		t.Fatalf("dopo il salva con nome il media punta a %q, voglio %q", p, media)
+	}
+}
+
+func TestLoadRejectsNewerVersion(t *testing.T) {
+	_, err := Parse([]byte(`{"version": 99, "name": "futuro"}`))
+	if !errors.Is(err, ErrTooNew) {
+		t.Fatalf("errore %v, voglio ErrTooNew", err)
+	}
+	if _, err := Parse([]byte(`non json`)); err == nil {
+		t.Fatal("JSON non valido deve dare errore")
+	}
+}
+
+func TestLoadNormalizesMissingFields(t *testing.T) {
+	s, err := Parse([]byte(`{"version":1,"name":"x","collections":[{"name":"c","cues":[{"name":"q","audio_file":"a.wav"}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := s.Collections[0].Cues[0]
+	if q.ID == "" || s.Collections[0].ID == "" || q.Follow != FollowNone || s.Settings.VideoOutputs == nil {
+		t.Fatalf("campi non normalizzati: %+v", q)
+	}
+}
+
+func TestNextNumberAndDuration(t *testing.T) {
+	s := New("S", "C")
+	c := s.Collections[0]
+	if c.NextNumber() != "1" {
+		t.Fatal("prima cue: 1")
+	}
+	for _, n := range []string{"1", "2.5", "A3", "7"} {
+		q := s.NewAudioCue(n, n, "x.wav")
+		c.Cues = append(c.Cues, q)
+	}
+	if c.NextNumber() != "8" {
+		t.Fatalf("NextNumber = %s, voglio 8", c.NextNumber())
+	}
+
+	q := c.Cues[0]
+	if _, ok := q.Duration(); ok {
+		t.Fatal("senza analisi la durata non è nota")
+	}
+	q.Analysis = &Analysis{Duration: 100}
+	q.Start = 10
+	end := 40.0
+	q.End = &end
+	if d, _ := q.Duration(); d != 30 {
+		t.Fatalf("durata tagliata %v, voglio 30", d)
+	}
+}
+
+func TestStorePath(t *testing.T) {
+	dir := filepath.Join(string(filepath.Separator), "show")
+	if got := StorePath(dir, filepath.Join(dir, "a", "b.wav")); got != "a/b.wav" {
+		t.Fatalf("StorePath = %q", got)
+	}
+	if got := StorePath("", filepath.Join(dir, "b.wav")); got != filepath.ToSlash(filepath.Join(dir, "b.wav")) {
+		t.Fatalf("senza cartella dello show resta assoluto: %q", got)
+	}
+	if NameFromPath("/x/Brano finale.mp3") != "Brano finale" {
+		t.Fatal("NameFromPath")
+	}
+}
