@@ -16,9 +16,13 @@ type NewShow struct {
 	FirstCollection string `json:"first_collection"`
 }
 
-// OpenShow apre uno show da file.
+// OpenShow apre uno show da file. Con Recover apre invece il salvataggio di
+// recupero di Path (Path vuoto = quello dello show senza titolo), che resta
+// da salvare; senza Recover l'eventuale salvataggio di recupero di Path viene
+// scartato.
 type OpenShow struct {
-	Path string `json:"path"`
+	Path    string `json:"path"`
+	Recover bool   `json:"recover"`
 }
 
 // SaveShow salva lo show. Path vuoto = percorso corrente (ErrNoPath se non c'è).
@@ -155,6 +159,29 @@ type CutCue struct {
 	ID string `json:"id"`
 }
 
+// Go avvia la cue sotto il playhead della collezione e sposta il playhead
+// sulla successiva. Su una cue già attiva la riavvia.
+type Go struct {
+	CollectionID string `json:"collection_id"`
+}
+
+// SetPlayhead mette il playhead su una cue (vuoto = dopo l'ultima).
+type SetPlayhead struct {
+	CollectionID string `json:"collection_id"`
+	CueID        string `json:"cue_id"`
+}
+
+// MovePlayhead sposta il playhead di Delta cue.
+type MovePlayhead struct {
+	CollectionID string `json:"collection_id"`
+	Delta        int    `json:"delta"`
+}
+
+// SetSceneMode attiva o disattiva la modalità scena (modifiche bloccate).
+type SetSceneMode struct {
+	On bool `json:"on"`
+}
+
 // PauseCue mette in pausa una cue attiva, o la riprende se è in pausa.
 type PauseCue struct {
 	ID string `json:"id"`
@@ -210,6 +237,10 @@ func (Undo) commandName() string             { return "undo" }
 func (Redo) commandName() string             { return "redo" }
 func (PauseCue) commandName() string         { return "pause_cue" }
 func (PauseAll) commandName() string         { return "pause_all" }
+func (Go) commandName() string               { return "go" }
+func (SetPlayhead) commandName() string      { return "set_playhead" }
+func (MovePlayhead) commandName() string     { return "move_playhead" }
+func (SetSceneMode) commandName() string     { return "set_scene_mode" }
 func (ToggleCue) commandName() string        { return "toggle_cue" }
 func (StopCue) commandName() string          { return "stop_cue" }
 func (CutCue) commandName() string           { return "cut_cue" }

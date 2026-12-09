@@ -159,6 +159,7 @@ type cueRow struct {
 	l        *cueList
 	cueID    string
 	bg       *canvas.Rectangle
+	border   *canvas.Rectangle // bordo del playhead
 	progress *canvas.Rectangle
 	bar      *fyne.Container
 	fraction float32
@@ -179,6 +180,10 @@ type cueRow struct {
 func newCueRow(l *cueList) *cueRow {
 	r := &cueRow{l: l}
 	r.bg = canvas.NewRectangle(color.Transparent)
+	r.border = canvas.NewRectangle(color.Transparent)
+	r.border.StrokeColor = ColorPlayhead
+	r.border.StrokeWidth = 2
+	r.border.Hide()
 	r.progress = canvas.NewRectangle(withAlpha(ColorPlaying, 0x40))
 	lbl := func() *widget.Label {
 		w := widget.NewLabel("")
@@ -196,7 +201,7 @@ func newCueRow(l *cueList) *cueRow {
 }
 
 func (r *cueRow) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(container.NewStack(r.bg, r.content))
+	return widget.NewSimpleRenderer(container.NewStack(r.bg, r.content, r.border))
 }
 
 func (r *cueRow) bind(q *show.Cue) {
@@ -226,6 +231,12 @@ func (r *cueRow) applyStyle() {
 	m := r.l.m
 	status := m.snap.Status[r.cueID]
 	_, live := m.live[r.cueID]
+	playhead := m.snap.Playheads[m.colID] == r.cueID
+	if playhead {
+		r.border.Show()
+	} else {
+		r.border.Hide()
+	}
 	switch {
 	case m.sel[r.cueID]:
 		r.bg.FillColor = theme.Color(theme.ColorNameSelection)
@@ -248,6 +259,9 @@ func (r *cueRow) applyStyle() {
 	case status == core.StatusError:
 		r.status.SetText("✕")
 		r.status.Importance = widget.DangerImportance
+	case playhead:
+		r.status.SetText("▸")
+		r.status.Importance = widget.HighImportance
 	case status == core.StatusPreparing:
 		r.status.SetText("…")
 		r.status.Importance = widget.LowImportance
@@ -285,12 +299,20 @@ func (r *cueRow) updateLive() {
 	r.bar.Refresh() // rifà il layout della barra con la nuova frazione
 }
 
-func (r *cueRow) MouseDown(e *desktop.MouseEvent) { r.mods = e.Modifier }
-func (r *cueRow) MouseUp(*desktop.MouseEvent)     {}
+func (r *cueRow) MouseDown(e *desktop.MouseEvent) {
+	r.mods = e.Modifier
+	r.l.m.shift = e.Modifier&fyne.KeyModifierShift != 0 // riallinea lo Shift seguito a mano
+}
+func (r *cueRow) MouseUp(*desktop.MouseEvent) {}
 
-func (r *cueRow) Tapped(*fyne.PointEvent) {
-	r.l.m.win.Canvas().Unfocus() // i tasti tornano alla lista
-	r.l.m.clickCue(r.cueID, r.mods)
+func (r *cueRow) Tapped(e *fyne.PointEvent) {
+	m := r.l.m
+	m.win.Canvas().Unfocus()          // i tasti tornano alla lista
+	if e.Position.X < cueColumns[0] { // click sul margine: playhead qui
+		m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: r.cueID})
+		return
+	}
+	m.clickCue(r.cueID, r.mods)
 }
 
 func (r *cueRow) DoubleTapped(*fyne.PointEvent) {
@@ -308,6 +330,7 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	paste := item(i18n.T("menu.edit.paste"), m.paste)
 	paste.Disabled = len(m.clipboard) == 0
 	menu := fyne.NewMenu("",
+		item(i18n.T("menu.playback.playhead_here"), func() { m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: id}) }),
 		item(i18n.T("menu.playback.toggle"), func() { m.exec(core.ToggleCue{ID: id}) }),
 		item(i18n.T("menu.playback.pause_cue"), func() { m.exec(core.PauseCue{ID: id}) }),
 		item(i18n.T("menu.playback.stop_cue"), func() { m.exec(core.StopCue{ID: id}) }),

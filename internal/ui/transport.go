@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"math"
 	"time"
 
@@ -19,6 +20,7 @@ type transportBar struct {
 	m           *MainWindow
 	goBtn       *bigButtonWidget
 	next        *widget.Label
+	scene       *widget.Label
 	slider      *widget.Slider
 	masterLabel *widget.Label
 	meter       *Meter
@@ -29,9 +31,17 @@ type transportBar struct {
 
 func newTransportBar(m *MainWindow) *transportBar {
 	t := &transportBar{m: m}
-	t.goBtn = bigButton(i18n.T("transport.go"), ColorPlaying, fyne.NewSize(150, 56))
-	t.goBtn.button.Disable() // GO e playhead arrivano in M4
+	t.goBtn = bigButton(i18n.T("transport.go"), color.White, fyne.NewSize(150, 56))
+	t.goBtn.button.Importance = widget.SuccessImportance
+	t.goBtn.button.OnTapped = func() {
+		m.goActive()
+		m.win.Canvas().Unfocus()
+	}
 	t.next = widget.NewLabel(i18n.T("transport.next_none"))
+	t.next.Truncation = fyne.TextTruncateEllipsis
+	t.scene = widget.NewLabelWithStyle(i18n.T("transport.scene"), fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
+	t.scene.Importance = widget.WarningImportance
+	t.scene.Hide()
 
 	stopAll := widget.NewButtonWithIcon(i18n.T("transport.stop_all"), theme.MediaStopIcon(), m.panic)
 	stopAll.Importance = widget.DangerImportance
@@ -60,8 +70,8 @@ func newTransportBar(m *MainWindow) *transportBar {
 		fixedWidth(80, t.masterLabel),
 		container.NewVBox(layout.NewSpacer(), t.meter, layout.NewSpacer()),
 	)
-	left := container.NewHBox(t.goBtn.obj, container.NewCenter(t.next), container.NewCenter(stopAll))
-	t.root = container.NewBorder(nil, nil, left, master)
+	left := container.NewHBox(t.goBtn.obj, container.NewCenter(stopAll), container.NewCenter(t.scene))
+	t.root = container.NewBorder(nil, nil, left, master, t.next)
 	return t
 }
 
@@ -69,6 +79,19 @@ func (t *transportBar) object() fyne.CanvasObject { return t.root }
 
 // refresh allinea il fader al volume dello show (non mentre lo si trascina).
 func (t *transportBar) refresh() {
+	if q := t.m.playheadCue(); q != nil {
+		t.next.SetText(i18n.T("transport.next", q.Number+" · "+q.Name))
+	} else if t.m.collection() != nil && len(t.m.collection().Cues) > 0 {
+		t.next.SetText(i18n.T("transport.next_end"))
+	} else {
+		t.next.SetText(i18n.T("transport.next_none"))
+	}
+	if t.m.snap.SceneMode {
+		t.scene.Show()
+	} else {
+		t.scene.Hide()
+	}
+
 	if time.Since(t.lastDrag) < 500*time.Millisecond {
 		return
 	}

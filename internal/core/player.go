@@ -64,6 +64,7 @@ type player struct {
 	voiceCue map[engine.VoiceID]string
 	offset   map[engine.VoiceID]float64 // secondi del file all'inizio della clip della voce
 	stopping map[string]bool
+	follows  map[engine.VoiceID]bool // voci concatenate che non hanno ancora avviato la successiva
 
 	waves *waveforms
 
@@ -79,6 +80,7 @@ func newPlayer(c *Core) *player {
 		voiceCue: map[engine.VoiceID]string{},
 		offset:   map[engine.VoiceID]float64{},
 		stopping: map[string]bool{},
+		follows:  map[engine.VoiceID]bool{},
 		jobs:     make(chan prepJob, 4096),
 		quit:     make(chan struct{}),
 	}
@@ -119,6 +121,7 @@ func (c *Core) SetMixer(m Mixer) {
 	clear(p.voiceCue)
 	clear(p.offset)
 	clear(p.stopping)
+	clear(p.follows)
 	clear(p.clips)
 	p.prepareAllLocked()
 	c.mu.Unlock()
@@ -266,7 +269,13 @@ func (p *player) startLocked(cueID string) error {
 		}
 	}
 
-	return p.playLocked(q, e.clip, q.Start, voiceParams(q))
+	params := voiceParams(q)
+	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
+	vid, err := p.playLocked(q, e.clip, q.Start, params)
+	if err == nil && q.Follow == show.FollowAfter {
+		p.follows[vid] = true
+	}
+	return err
 }
 
 func voiceParams(q *show.Cue) engine.VoiceParams {
@@ -283,22 +292,23 @@ func voiceParams(q *show.Cue) engine.VoiceParams {
 
 // playLocked avvia una voce per la cue. offset è il punto del file da cui
 // parte la clip.
-func (p *player) playLocked(q *show.Cue, clip *engine.Clip, offset float64, params engine.VoiceParams) error {
+func (p *player) playLocked(q *show.Cue, clip *engine.Clip, offset float64, params engine.VoiceParams) (engine.VoiceID, error) {
 	vid, err := p.mixer.Start(clip, params)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	p.cueVoice[q.ID] = vid
 	p.voiceCue[vid] = q.ID
 	p.offset[vid] = offset
 	delete(p.stopping, q.ID)
 	p.c.emit(Event{Kind: EvPlayback})
-	return nil
+	return vid, nil
 }
 
 func (p *player) stopCueLocked(cueID string) {
 	if vid, ok := p.cueVoice[cueID]; ok {
 		p.mixer.Stop(vid, -1)
+		delete(p.follows, vid) // uno stop manuale annulla la concatenazione
 		p.stopping[cueID] = true
 		p.c.emit(Event{Kind: EvPlayback})
 	}
@@ -307,6 +317,7 @@ func (p *player) stopCueLocked(cueID string) {
 func (p *player) cutCueLocked(cueID string) {
 	if vid, ok := p.cueVoice[cueID]; ok {
 		p.mixer.Cut(vid)
+		delete(p.follows, vid)
 		p.stopping[cueID] = true
 		p.c.emit(Event{Kind: EvPlayback})
 	}
@@ -324,6 +335,7 @@ func (p *player) stopAllLocked(cut bool) {
 	for id := range p.cueVoice {
 		p.stopping[id] = true
 	}
+	clear(p.follows) // il panico annulla sempre la concatenazione
 	p.c.emit(Event{Kind: EvPlayback})
 }
 
@@ -342,7 +354,14 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 				return
 			}
 			var warn string
+			if ev.Kind == engine.EventMark {
+				warn = p.followLocked(ev.Voice)
+			}
 			if ev.Kind == engine.EventEnded {
+				if ev.Reason == engine.EndNatural {
+					warn = p.followLocked(ev.Voice)
+				}
+				delete(p.follows, ev.Voice)
 				if cueID, ok := p.voiceCue[ev.Voice]; ok {
 					delete(p.voiceCue, ev.Voice)
 					delete(p.offset, ev.Voice)

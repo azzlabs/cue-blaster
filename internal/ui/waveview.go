@@ -34,8 +34,9 @@ type waveView struct {
 	end      float64 // fine effettiva (= duration se la cue arriva in fondo)
 	playhead float64 // < 0 = nessuna
 
-	drag  int // 0 nessuno, 1 inizio, 2 fine, -1 trascinamento a vuoto
-	dragT float64
+	locked bool // modalità scena: marcatori fermi
+	drag   int  // 0 nessuno, 1 inizio, 2 fine, -1 trascinamento a vuoto
+	dragT  float64
 
 	// onPreview: durante il trascinamento; onCommit: valore scelto.
 	onPreview func(end bool, t float64)
@@ -90,6 +91,9 @@ func (w *waveView) tOf(x, width float32) float64 {
 
 func (w *waveView) Dragged(e *fyne.DragEvent) {
 	width := w.Size().Width
+	if w.locked {
+		return
+	}
 	if w.drag == 0 {
 		from := e.Position.X - e.Dragged.DX
 		ds := abs32(from - w.xOf(w.start, width))
@@ -131,7 +135,7 @@ func (w *waveView) DragEnd() {
 }
 
 func (w *waveView) MouseDown(e *desktop.MouseEvent) {
-	if e.Modifier&fyne.KeyModifierAlt == 0 || w.duration <= 0 || w.onCommit == nil {
+	if w.locked || e.Modifier&fyne.KeyModifierAlt == 0 || w.duration <= 0 || w.onCommit == nil {
 		return
 	}
 	t := w.tOf(e.Position.X, w.Size().Width)

@@ -50,10 +50,45 @@ func (m *MainWindow) openShowDialog() {
 }
 
 func (m *MainWindow) openPath(path string) {
-	if m.exec(core.OpenShow{Path: path}) {
-		m.addRecent(path)
-		m.rememberDir(filepath.Dir(path))
+	open := func(recover bool) {
+		if m.exec(core.OpenShow{Path: path, Recover: recover}) {
+			m.addRecent(path)
+			m.rememberDir(filepath.Dir(path))
+		}
 	}
+	if auto, ok := m.core.RecoveryFile(path); ok {
+		m.askRecover(filepath.Base(path), auto, open)
+		return
+	}
+	open(false)
+}
+
+// askRecover propone il salvataggio di recupero trovato all'apertura.
+func (m *MainWindow) askRecover(name, auto string, then func(recover bool)) {
+	when := ""
+	if info, err := os.Stat(auto); err == nil {
+		when = info.ModTime().Format("02/01/2006 15:04")
+	}
+	d := dialog.NewConfirm(i18n.T("recover.title"), i18n.T("recover.body", name, when), then, m.win)
+	d.SetConfirmText(i18n.T("recover.yes"))
+	d.SetDismissText(i18n.T("recover.no"))
+	d.Show()
+}
+
+// CheckUntitledRecovery propone il recupero dello show senza titolo rimasto
+// da una sessione chiusa male (all'avvio senza file da aprire).
+func (m *MainWindow) CheckUntitledRecovery() {
+	auto, ok := m.core.RecoveryFile("")
+	if !ok {
+		return
+	}
+	m.askRecover(i18n.T("show.untitled"), auto, func(recover bool) {
+		if recover {
+			m.exec(core.OpenShow{Recover: true})
+		} else {
+			_ = os.Remove(auto)
+		}
+	})
 }
 
 // save salva sul percorso corrente (o chiede dove); poi esegue then.

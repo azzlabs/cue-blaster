@@ -148,6 +148,7 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	}
 	if vid, ok := p.cueVoice[cueID]; ok {
 		p.mixer.Cut(vid)
+		delete(p.follows, vid)
 		delete(p.cueVoice, cueID) // la voce vecchia resta in voiceCue fino all'evento di fine
 	}
 	params := voiceParams(q)
@@ -157,7 +158,8 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	} else if to < end || !q.FadeOutAtEnd {
 		params.FadeOut, params.FadeOutAtEnd = auditionFade, true
 	}
-	return p.playLocked(q, clip, from, params)
+	_, err = p.playLocked(q, clip, from, params) // l'ascolto non avvia la successiva
+	return err
 }
 
 // fileDurationLocked restituisce la durata del file della cue: dalla cache,

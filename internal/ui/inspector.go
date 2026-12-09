@@ -62,7 +62,14 @@ type inspectorPanel struct {
 	curve     *widget.Select
 	atEnd     *widget.Check
 	loop      *widget.Check
+	follow    *widget.Check
+	overlap   *fieldEntry
 	swatches  []*swatch
+	entries   []*fieldEntry
+	inputs    []fyne.Disableable // da disattivare in modalità scena
+	replace   *widget.Button
+	listen    []*widget.Button
+	locked    bool
 
 	waveSrc   string
 	wavePeaks waveform.Peaks
@@ -152,6 +159,17 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 			m.win.Canvas().Unfocus()
 		}
 	})
+	p.follow = widget.NewCheck(i18n.T("inspector.follow"), func(on bool) {
+		if !p.syncing {
+			v := show.FollowNone
+			if on {
+				v = show.FollowAfter
+			}
+			p.update(p.ids, core.CueFields{Follow: &v})
+			m.win.Canvas().Unfocus()
+		}
+	})
+	p.overlap = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FollowOverlap: &v} })
 	common := widget.NewForm(
 		widget.NewFormItem(i18n.T("inspector.volume"),
 			container.NewBorder(nil, nil, nil, fixedWidth(72, p.volEntry), p.volSlider)),
@@ -159,7 +177,8 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.fade_out"), p.fadeOut),
 		widget.NewFormItem(i18n.T("inspector.curve"), p.curve),
 	)
-	checks := container.NewVBox(p.atEnd, p.loop)
+	checks := container.NewVBox(p.atEnd, p.loop, p.follow,
+		widget.NewForm(widget.NewFormItem(i18n.T("inspector.overlap"), p.overlap)))
 
 	// --- taglio rapido (cue singola)
 	p.wave = newWaveView()
@@ -202,6 +221,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	swatchRow := container.NewHBox()
 	for _, name := range show.CueColors {
 		s := newSwatch(name, func() {
+			if p.locked {
+				return
+			}
 			n := name
 			p.update(p.ids, core.CueFields{Color: &n})
 		})
@@ -214,8 +236,14 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.notes.SetMinRowsVisible(3)
 	p.notesBx = container.NewVBox(sectionTitle(i18n.T("inspector.notes")), p.notes)
 
-	for _, e := range []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.start, p.end, p.notes} {
+	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.start, p.end, p.notes}
+	for _, e := range p.entries {
 		e.onEscape = esc
+	}
+	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
+	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace}
+	for _, e := range p.entries {
+		p.inputs = append(p.inputs, e)
 	}
 
 	p.body = container.NewVBox(
@@ -364,6 +392,9 @@ func (p *inspectorPanel) refresh() {
 	}
 	bindCheck(p.atEnd, cues, func(q *show.Cue) bool { return q.FadeOutAtEnd })
 	bindCheck(p.loop, cues, func(q *show.Cue) bool { return q.Loop })
+	bindCheck(p.follow, cues, func(q *show.Cue) bool { return q.Follow == show.FollowAfter })
+	bindNumber(p.overlap, func(q *show.Cue) float64 { return q.FollowOverlap })
+	p.setLocked(p.m.snap.SceneMode)
 	col, same := common(cues, func(q *show.Cue) string { return q.Color })
 	for _, s := range p.swatches {
 		s.setSelected(same && s.name == col)
@@ -372,7 +403,7 @@ func (p *inspectorPanel) refresh() {
 
 // flushEntries applica i campi in modifica prima che spariscano.
 func (p *inspectorPanel) flushEntries() {
-	for _, e := range []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.start, p.end, p.notes} {
+	for _, e := range p.entries {
 		e.commit()
 	}
 }
@@ -516,4 +547,20 @@ func statusLabel(s core.CueStatus, active bool) string {
 		return i18n.T("cue_status.error")
 	}
 	return "—"
+}
+
+// setLocked disattiva i campi in modalità scena (l'ascolto resta).
+func (p *inspectorPanel) setLocked(on bool) {
+	if on == p.locked {
+		return
+	}
+	p.locked = on
+	for _, w := range p.inputs {
+		if on {
+			w.Disable()
+		} else {
+			w.Enable()
+		}
+	}
+	p.wave.locked = on
 }

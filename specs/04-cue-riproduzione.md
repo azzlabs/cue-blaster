@@ -24,10 +24,16 @@ Una cue può avere **più voci contemporanee** solo se l'utente la riavvia mentr
 Tre modi, tutti equivalenti a livello di motore:
 
 1. **Avvio diretto**: doppio click sulla cue, pulsante ▶ della riga o tasto `Invio` sulla cue selezionata. Non sposta il playhead.
-2. **GO** (barra spaziatrice o pulsante GO): avvia la cue sotto il playhead della collezione attiva e sposta il playhead sulla cue successiva. A fine lista il playhead si ferma (nessun giro).
+2. **GO** (barra spaziatrice o pulsante GO): avvia la cue sotto il playhead della collezione attiva e sposta il playhead sulla cue successiva. A fine lista il playhead si ferma (nessun giro): un altro GO dà solo un avviso.
 3. **Concatenazione**: avvio automatico dalla cue precedente (vedi sotto).
 
 Le cue avviate continuano a suonare anche cambiando collezione attiva.
+
+### Playhead
+
+- Ogni collezione ha il suo playhead, che non si salva nel file: all'apertura è sulla prima cue.
+- Segue le modifiche: se la cue sotto il playhead viene spostata il playhead va con lei, se viene eliminata passa alla cue che ne prende il posto.
+- "Dopo l'ultima cue" è una posizione valida (fine lista). Se poi si aggiungono cue in fondo, il playhead si ferma sulla prima aggiunta.
 
 ### Avvio di una cue già attiva
 
@@ -43,11 +49,13 @@ Proprietà `follow` della cue (default `none`):
 | Valore  | Comportamento                                                                                                                    |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `none`  | A fine cue non succede nulla.                                                                                                    |
-| `after` | Quando la cue arriva alla fine naturale (meno `follow_overlap` secondi), parte la cue successiva della collezione. Il playhead si sposta dopo la cue avviata. |
+| `after` | Quando la cue arriva alla fine naturale (meno `follow_overlap` secondi), parte la cue successiva della collezione. Se il playhead era su quella cue, si sposta dopo di lei (così una catena avviata con GO porta avanti il playhead; un avvio diretto non lo tocca). |
 
 - Con `follow_overlap > 0` e `fade_out_at_end` attivo si ottiene un **crossfade**: la cue corrente sfuma mentre la successiva entra con il suo fade-in.
 - Uno **stop** o uno **stop secco** manuale annulla la concatenazione (la successiva non parte). Il panico la annulla sempre.
-- Una cue in `loop` non arriva mai alla fine naturale: la concatenazione scatta solo se il loop viene disattivato a caldo.
+- Una cue in `loop` non arriva mai alla fine naturale: la concatenazione scatta solo se il loop viene disattivato a caldo (in quel caso alla fine, senza anticipo).
+- La successiva parte con le stesse regole del GO: se è già attiva viene riavviata. "Ascolta inizio/fine" non avvia mai la successiva.
+- Se la successiva non può partire (file mancante) la catena si ferma lì, con un avviso.
 - In lista, le cue concatenate sono unite da un indicatore (↓) per vedere i gruppi a colpo d'occhio.
 - ⏭ Fase 2: `with` — la successiva parte **insieme** a questa (con ritardo facoltativo), per lanciare più tracce con un solo GO.
 

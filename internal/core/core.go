@@ -30,6 +30,8 @@ const (
 	EvSaved                        // show salvato
 	EvAudio                        // dispositivo, buffer, tono
 	EvWarning                      // messaggio da mostrare (Message)
+	EvPlayhead                     // playhead spostato
+	EvSceneMode                    // modalità scena attivata o disattivata
 )
 
 // Event è un evento del nucleo.
@@ -45,6 +47,7 @@ var (
 	ErrMissingFile  = errors.New("file non trovato")
 	ErrNoAudio      = errors.New("uscita audio non disponibile")
 	ErrNoCollection = errors.New("nessuna collezione")
+	ErrLocked       = errors.New("modalità scena: modifiche bloccate")
 )
 
 // Core è il nucleo dell'applicazione.
@@ -56,8 +59,14 @@ type Core struct {
 	dirty   bool
 	version uint64
 
-	play *player
-	hist history
+	play      *player
+	hist      history
+	playheads map[string]playhead // per collezione (non salvati nel file)
+	locked    bool                // modalità scena
+
+	untitledAutosave string
+	autosaved        uint64 // versione dell'ultimo salvataggio di recupero
+	stopAutosave     chan struct{}
 
 	subsMu sync.Mutex
 	subs   []chan Event
@@ -66,8 +75,15 @@ type Core struct {
 // New crea il nucleo con uno show vuoto. audio può essere nil (test); in
 // quel caso il mixer si imposta con SetMixer.
 func New(audio Audio, showName, firstCollection string) *Core {
-	c := &Core{audio: audio, show: show.New(showName, firstCollection)}
+	c := &Core{
+		audio:        audio,
+		show:         show.New(showName, firstCollection),
+		playheads:    map[string]playhead{},
+		stopAutosave: make(chan struct{}),
+	}
+	c.fixPlayheadsLocked()
 	c.play = newPlayer(c)
+	go c.autosaveLoop(AutosaveInterval, c.stopAutosave)
 	if audio != nil {
 		audio.SetMixerListener(c.SetMixer)
 		if m := audio.Mixer(); m != nil {
@@ -77,8 +93,19 @@ func New(audio Audio, showName, firstCollection string) *Core {
 	return c
 }
 
-// Close ferma le goroutine del nucleo.
-func (c *Core) Close() { c.play.close() }
+// Close ferma le goroutine del nucleo. È la chiusura normale: il salvataggio
+// di recupero non serve più (le modifiche sono state salvate o scartate).
+func (c *Core) Close() {
+	c.mu.Lock()
+	select {
+	case <-c.stopAutosave:
+	default:
+		close(c.stopAutosave)
+		removeAutosave(c.autosavePathFor(c.path))
+	}
+	c.mu.Unlock()
+	c.play.close()
+}
 
 // Subscribe restituisce un canale di eventi. Gli eventi che non trovano posto
 // vengono scartati: chi ascolta deve leggere con continuità.
@@ -111,6 +138,9 @@ type Snapshot struct {
 	Active  map[string]bool      // cue con una voce attiva
 	CanUndo bool
 	CanRedo bool
+	// Playheads: cue sotto il playhead per collezione ("" = dopo l'ultima).
+	Playheads map[string]string
+	SceneMode bool
 }
 
 // Snapshot restituisce una copia dello stato.
@@ -118,14 +148,16 @@ func (c *Core) Snapshot() Snapshot {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return Snapshot{
-		Show:    c.show.Clone(),
-		Path:    c.path,
-		Dirty:   c.dirty,
-		Version: c.version,
-		Status:  c.play.statusCopy(),
-		Active:  c.play.activeCopy(),
-		CanUndo: len(c.hist.undo) > 0,
-		CanRedo: len(c.hist.redo) > 0,
+		Show:      c.show.Clone(),
+		Path:      c.path,
+		Dirty:     c.dirty,
+		Version:   c.version,
+		Status:    c.play.statusCopy(),
+		Active:    c.play.activeCopy(),
+		CanUndo:   len(c.hist.undo) > 0,
+		CanRedo:   len(c.hist.redo) > 0,
+		Playheads: c.playheadsCopy(),
+		SceneMode: c.locked,
 	}
 }
 
@@ -158,17 +190,25 @@ func (c *Core) Execute(cmd Command) error {
 		c.emit(Event{Kind: EvAudio})
 		return nil
 	case OpenShow:
-		return c.openShow(x.Path)
+		if c.isLocked() {
+			return ErrLocked
+		}
+		return c.openShow(x.Path, x.Recover)
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.locked && isEdit(cmd) {
+		return ErrLocked
+	}
 	switch x := cmd.(type) {
 	case NewShow:
 		c.play.stopAllLocked(true)
+		removeAutosave(c.autosavePathFor(c.path)) // modifiche scartate
 		c.show = show.New(x.Name, x.FirstCollection)
 		c.path, c.dirty = "", false
 		c.version++
+		c.resetPlayheadsLocked()
 		c.play.resetLocked()
 		c.hist.clear()
 		c.applyMasterLocked()
@@ -217,6 +257,16 @@ func (c *Core) Execute(cmd Command) error {
 	case PauseAll:
 		c.play.pauseAllLocked()
 		return nil
+	case Go:
+		return c.goLocked(x.CollectionID)
+	case SetPlayhead:
+		return c.setPlayheadLocked(x.CollectionID, x.CueID)
+	case MovePlayhead:
+		return c.movePlayheadLocked(x.CollectionID, x.Delta)
+	case SetSceneMode:
+		c.locked = x.On
+		c.emit(Event{Kind: EvSceneMode})
+		return nil
 	case ToggleCue:
 		return c.play.toggleLocked(x.ID)
 	case StopCue:
@@ -241,7 +291,38 @@ func (c *Core) Execute(cmd Command) error {
 	return fmt.Errorf("comando non gestito: %T", cmd)
 }
 
+// isEdit dice se un comando modifica lo show (bloccato in modalità scena).
+func isEdit(cmd Command) bool {
+	switch cmd.(type) {
+	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection,
+		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo:
+		return true
+	}
+	return false
+}
+
+func (c *Core) isLocked() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.locked
+}
+
+func (c *Core) resetPlayheadsLocked() {
+	clear(c.playheads)
+	c.fixPlayheadsLocked()
+	c.emit(Event{Kind: EvPlayhead})
+}
+
+func (c *Core) playheadsCopy() map[string]string {
+	out := make(map[string]string, len(c.playheads))
+	for id, ph := range c.playheads {
+		out[id] = ph.cueID
+	}
+	return out
+}
+
 func (c *Core) changedLocked() {
+	c.fixPlayheadsLocked()
 	c.dirty = true
 	c.version++
 	c.emit(Event{Kind: EvShowChanged})
@@ -267,17 +348,34 @@ func moveItem[T any](s []T, i, delta int) {
 
 // ---------------------------------------------------------------- show
 
-func (c *Core) openShow(path string) error {
-	s, err := show.Load(path)
+func (c *Core) openShow(path string, recover bool) error {
+	c.mu.Lock()
+	from := path
+	if recover {
+		from = c.autosavePathFor(path)
+	}
+	c.mu.Unlock()
+	if from == "" {
+		return ErrNoPath
+	}
+	s, err := show.Load(from)
 	if err != nil {
 		return err
 	}
-	s.MakeAbsolute(filepath.Dir(path))
+	s.MakeAbsolute(filepath.Dir(from))
 
 	c.mu.Lock()
 	c.play.stopAllLocked(true)
-	c.show, c.path, c.dirty = s, path, false
+	if old := c.autosavePathFor(c.path); old != from {
+		removeAutosave(old) // modifiche allo show precedente scartate
+	}
+	if !recover {
+		removeAutosave(c.autosavePathFor(path)) // recupero rifiutato (o vecchio)
+	}
+	c.show, c.path, c.dirty = s, path, recover
 	c.version++
+	c.autosaved = 0
+	c.resetPlayheadsLocked()
 	c.play.resetLocked()
 	c.hist.clear()
 	c.applyMasterLocked()
@@ -308,6 +406,8 @@ func (c *Core) saveLocked(path string) error {
 	if err := show.Save(c.show, path); err != nil {
 		return err
 	}
+	removeAutosave(c.autosavePathFor(c.path))
+	removeAutosave(c.autosavePathFor(path))
 	c.path, c.dirty = path, false
 	c.emit(Event{Kind: EvSaved})
 	return nil

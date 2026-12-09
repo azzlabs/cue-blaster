@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -40,6 +41,11 @@ func main() {
 
 	c := core.New(audio, i18n.T("show.untitled"), i18n.T("collection.default_name", 1))
 	defer c.Close()
+	if root := a.Storage().RootURI(); root != nil {
+		if err := os.MkdirAll(root.Path(), 0o755); err == nil {
+			c.SetUntitledAutosave(filepath.Join(root.Path(), "untitled.cueshow"+core.AutosaveSuffix))
+		}
+	}
 
 	if err := audio.Start(); err != nil {
 		slog.Error("uscita audio", "err", err)
@@ -49,6 +55,8 @@ func main() {
 
 	if len(os.Args) > 1 {
 		w.OpenAtStartup(os.Args[1])
+	} else {
+		w.CheckUntitledRecovery()
 	}
 	var ww, wh float32
 	if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_WINSIZE"), "%fx%f", &ww, &wh); err == nil {

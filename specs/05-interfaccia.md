@@ -46,7 +46,8 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 - Riordino con `⌥↑`/`⌥↓` o dal menu contestuale (tasto destro), taglia/copia/incolla tra collezioni (M3), elimina con `Canc` (con conferma se attiva).
 - Selezione multipla: `Cmd/Ctrl+click` aggiunge o toglie una cue, `Shift+click` seleziona l'intervallo, `Cmd/Ctrl+A` tutta la collezione. Con più cue l'inspector mostra solo i campi comuni (volume, fade, curva, fade a fine cue, loop, colore; concatenazione da M4); un campo con valori diversi resta vuoto con la scritta "(diversi)" e scriverci lo applica a tutte.
 - Taglia/copia/incolla (`Cmd/Ctrl+X/C/V`, anche dal menu contestuale): si incolla dopo l'ultima cue selezionata, anche in un'altra collezione. Le copie hanno ID nuovi; il numero resta se è libero nella collezione di arrivo, altrimenti diventa il primo intero libero. Il colore della cue tinge la riga.
-- "Imposta playhead qui" (click sul margine o `Shift+Invio`).
+- "Imposta playhead qui" (click sul margine sinistro della riga, menu contestuale o `Shift+Invio` sulla cue selezionata).
+- Accanto a GO c'è il nome della prossima cue ("fine lista" quando il playhead è oltre l'ultima).
 
 ### Pannello "In riproduzione"
 
@@ -91,6 +92,7 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
 | `Cmd/Ctrl+Shift+V` | Apre il pannello "Uscite video"                |
 | `Cmd/Ctrl+Alt+H`   | Porta tutte le finestre di uscita sullo schermo corrente (emergenza) |
 | `Cmd/Ctrl+1…9`     | Passa alla collezione N                        |
+| `Shift+Invio`      | Playhead sulla cue selezionata                 |
 | `Cmd/Ctrl+S`, `O`, `N` | Salva, apri, nuovo show                    |
 | `Cmd/Ctrl+Z` / `Shift+Z` | Annulla / ripeti modifiche al modello   |
 | `Cmd/Ctrl+X` / `C` / `V` / `A` | Taglia / copia / incolla / seleziona tutte le cue |
@@ -106,6 +108,10 @@ Ogni modifica al modello (proprietà delle cue, aggiunta, eliminazione, spostame
 ## Modalità scena
 
 Opzione **Riproduzione → Blocca modifiche**: disattiva modifica, eliminazione e drag & drop per evitare errori durante lo spettacolo; restano attivi solo i comandi di riproduzione.
+
+- Il blocco sta nel nucleo, così vale per ogni sorgente di comandi (anche la rete in v2). Sono bloccati: modifiche alle cue e alle collezioni, aggiunta di file, incolla, `I`/`O`, annulla e ripeti, nuovo show e apertura di un altro show.
+- Restano attivi: riproduzione e GO, playhead, pausa, stop e panico, "Ascolta", volume master, salvataggio e impostazioni audio.
+- È un'impostazione della sessione: non si salva nello show. La segnalano 🔒 nel titolo e un'etichetta "SCENA" nella barra di trasporto; l'inspector resta visibile ma con i campi disattivati.
 
 ## Tema
 

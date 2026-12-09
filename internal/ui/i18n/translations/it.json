@@ -10,7 +10,7 @@
   "menu.edit.undo": "Annulla",
   "menu.edit.redo": "Ripeti",
   "menu.playback": "Riproduzione",
-  "menu.playback.go": "GO",
+  "menu.playback.go": "GO (Spazio)",
   "menu.playback.stop_all": "Stop tutto (Esc)",
   "menu.audio": "Audio",
   "menu.audio.device": "Dispositivo di uscita",
@@ -140,5 +140,18 @@
   "warn.bad_number": "Valore non valido: «%s»",
   "warn.bad_time": "Tempo non valido: «%s» (usa m:ss.mmm o secondi)",
   "warn.not_playing": "La cue selezionata non è in riproduzione",
-  "info.copied": "%d cue copiate"
+  "info.copied": "%d cue copiate",
+  "menu.playback.playhead_here": "Playhead qui",
+  "menu.playback.playhead_selection": "Playhead sulla cue selezionata (⇧Invio)",
+  "menu.playback.scene_mode": "Blocca modifiche (modalità scena)",
+  "transport.scene": "🔒 SCENA",
+  "transport.next_end": "prossima: — (fine lista)",
+  "warn.end_of_list": "Il playhead è a fine lista",
+  "warn.locked": "Modalità scena: le modifiche sono bloccate (Riproduzione → Blocca modifiche)",
+  "inspector.follow": "Avvia la successiva a fine cue",
+  "inspector.overlap": "Anticipo (s)",
+  "recover.title": "Salvataggio di recupero",
+  "recover.body": "C'è un salvataggio di recupero di «%s» del %s, più recente del file: l'app si era chiusa senza salvare. Ripristinarlo?",
+  "recover.yes": "Ripristina",
+  "recover.no": "Scarta"
 }

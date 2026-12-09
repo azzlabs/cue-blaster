@@ -109,6 +109,9 @@ Quando una collezione viene aperta, per ogni cue si **pre-decodificano i primi s
 - Almeno **32 voci simultanee** senza underrun su un portatile di fascia media.
 - Underrun del dispositivo contati e mostrati nella barra di stato.
 - La UI resta reattiva durante analisi loudness e caricamenti: queste attività girano in background con avanzamento.
-- Nessun dato perso: salvataggio automatico di recupero ogni 60 s in un file accanto allo show (`.cueshow.autosave`), proposto alla riapertura dopo un crash.
+- Nessun dato perso: salvataggio automatico di recupero ogni 60 s, solo se ci sono modifiche non salvate.
+  - Il file sta accanto allo show (`.cueshow.autosave`). Per lo show senza titolo sta nella cartella dati dell'app (`untitled.cueshow.autosave`).
+  - Si cancella salvando, scartando le modifiche (nuovo show, apertura di un altro) e alla chiusura normale. Se esiste ancora ed è più recente dello show, l'app si era chiusa male.
+  - In quel caso viene proposto all'apertura dello show, o all'avvio per lo show senza titolo. Ripristinandolo, lo show resta da salvare; scartandolo, il file viene cancellato.
 - Log strutturati (`log/slog`) su file nella cartella di configurazione dell'utente.
 - Video: 1080p a 60 fps su un portatile di fascia media con decodifica hardware; scarto audio/video entro ±40 ms a regime.

@@ -45,6 +45,7 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - GO su una cue già attiva = riavvio con fade-out della voce precedente.
 - Modalità scena (blocco modifiche).
 - Salvataggio di recupero automatico.
+- Nota: Fyne non genera scorciatoie con il solo `Shift` (`Shift+lettera` arriva come tasto semplice), quindi lo stato di `Shift` si segue a mano per `⇧S`, `⇧P`, `⇧Invio`, `⇧↑/↓`.
 
 ## M5 — Loudness e livellamento
 

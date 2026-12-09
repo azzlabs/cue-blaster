@@ -69,6 +69,7 @@ type MainWindow struct {
 	warnIsErr bool
 
 	lastEsc        time.Time
+	shift          bool // Shift premuto (vedi registerKeys)
 	refreshPending atomic.Bool
 	stop           chan struct{}
 }
@@ -214,6 +215,7 @@ func (m *MainWindow) selectCollection(id string) {
 	clear(m.sel)
 	m.cues.refresh()
 	m.inspector.refresh()
+	m.transport.refresh()
 	m.refreshMenu()
 }
 
@@ -288,6 +290,9 @@ func (m *MainWindow) updateTitle() {
 	if m.snap.Dirty {
 		name += " •"
 	}
+	if m.snap.SceneMode {
+		name = "🔒 " + name
+	}
 	m.win.SetTitle(name + " — " + i18n.T("app.title"))
 }
 
@@ -325,6 +330,10 @@ func (m *MainWindow) runLive() {
 // exec esegue un comando e mostra l'eventuale errore.
 func (m *MainWindow) exec(cmd core.Command) bool {
 	if err := m.core.Execute(cmd); err != nil {
+		if errors.Is(err, core.ErrLocked) {
+			m.showWarning(i18n.T("warn.locked"))
+			return false
+		}
 		if errors.Is(err, core.ErrNotPlaying) {
 			m.showWarning(i18n.T("warn.not_playing"))
 			return false
@@ -520,22 +529,55 @@ func (m *MainWindow) refreshStatus() {
 
 func (m *MainWindow) registerKeys() {
 	c := m.win.Canvas()
+	// Fyne non crea scorciatoie con il solo Shift (Shift+lettera arriva come
+	// tasto semplice): lo stato di Shift si segue a mano.
+	if dc, ok := c.(desktop.Canvas); ok {
+		dc.SetOnKeyDown(func(e *fyne.KeyEvent) {
+			if e.Name == desktop.KeyShiftLeft || e.Name == desktop.KeyShiftRight {
+				m.shift = true
+			}
+		})
+		dc.SetOnKeyUp(func(e *fyne.KeyEvent) {
+			if e.Name == desktop.KeyShiftLeft || e.Name == desktop.KeyShiftRight {
+				m.shift = false
+			}
+		})
+	}
 	c.SetOnTypedKey(func(e *fyne.KeyEvent) {
+		shift := m.shift
 		switch e.Name {
+		case fyne.KeySpace:
+			m.goActive()
 		case fyne.KeyReturn, fyne.KeyEnter:
-			m.toggleSelected()
+			if shift {
+				m.playheadToSelection()
+			} else {
+				m.toggleSelected()
+			}
 		case fyne.KeyEscape:
 			m.panic()
 		case fyne.KeyS:
-			m.stopSelected(false)
+			m.stopSelected(shift)
 		case fyne.KeyDelete, fyne.KeyBackspace:
 			m.removeSelected()
 		case fyne.KeyUp:
-			m.moveSelection(-1)
+			if shift {
+				m.movePlayhead(-1)
+			} else {
+				m.moveSelection(-1)
+			}
 		case fyne.KeyDown:
-			m.moveSelection(+1)
+			if shift {
+				m.movePlayhead(+1)
+			} else {
+				m.moveSelection(+1)
+			}
 		case fyne.KeyP:
-			m.pauseSelected()
+			if shift {
+				m.exec(core.PauseAll{})
+			} else {
+				m.pauseSelected()
+			}
 		case fyne.KeyI:
 			m.setPointHere(false)
 		case fyne.KeyO:
@@ -545,8 +587,9 @@ func (m *MainWindow) registerKeys() {
 	add := func(key fyne.KeyName, mod fyne.KeyModifier, f func()) {
 		c.AddShortcut(&desktop.CustomShortcut{KeyName: key, Modifier: mod}, func(fyne.Shortcut) { f() })
 	}
-	add(fyne.KeyS, fyne.KeyModifierShift, func() { m.stopSelected(true) })
-	add(fyne.KeyP, fyne.KeyModifierShift, func() { m.exec(core.PauseAll{}) })
+	for i, k := range []fyne.KeyName{fyne.Key1, fyne.Key2, fyne.Key3, fyne.Key4, fyne.Key5, fyne.Key6, fyne.Key7, fyne.Key8, fyne.Key9} {
+		add(k, fyne.KeyModifierShortcutDefault, func() { m.selectCollectionN(i) })
+	}
 	add(fyne.KeyI, fyne.KeyModifierAlt, func() { m.resetPoint(false) })
 	add(fyne.KeyO, fyne.KeyModifierAlt, func() { m.resetPoint(true) })
 	add(fyne.KeyUp, fyne.KeyModifierAlt, func() { m.moveSelected(-1) })
@@ -616,4 +659,69 @@ func (m *MainWindow) DevSelectFirst() {
 			m.selectCue(c.Cues[0].ID)
 		}
 	})
+}
+
+// ---------------------------------------------------------------- playhead e GO
+
+// goActive: GO sulla collezione attiva.
+func (m *MainWindow) goActive() {
+	if m.colID == "" {
+		return
+	}
+	if err := m.core.Execute(core.Go{CollectionID: m.colID}); err != nil {
+		if errors.Is(err, core.ErrEndOfList) {
+			m.showWarning(i18n.T("warn.end_of_list"))
+		} else {
+			m.showWarning(err.Error())
+		}
+	}
+	m.scrollToPlayhead()
+}
+
+func (m *MainWindow) movePlayhead(delta int) {
+	if m.colID != "" {
+		m.exec(core.MovePlayhead{CollectionID: m.colID, Delta: delta})
+		m.scrollToPlayhead()
+	}
+}
+
+func (m *MainWindow) playheadToSelection() {
+	if m.colID != "" && m.selCueID != "" {
+		m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: m.selCueID})
+	}
+}
+
+// playheadCue restituisce la cue sotto il playhead della collezione attiva.
+func (m *MainWindow) playheadCue() *show.Cue {
+	col := m.collection()
+	if col == nil {
+		return nil
+	}
+	id := m.snap.Playheads[col.ID]
+	if i := col.IndexOf(id); i >= 0 {
+		return col.Cues[i]
+	}
+	return nil
+}
+
+func (m *MainWindow) scrollToPlayhead() {
+	snap := m.core.Snapshot()
+	col, _ := snap.Show.Collection(m.colID)
+	if col == nil {
+		return
+	}
+	if i := col.IndexOf(snap.Playheads[col.ID]); i >= 0 {
+		m.cues.scrollTo(i)
+	}
+}
+
+func (m *MainWindow) selectCollectionN(i int) {
+	if cols := m.snap.Show.Collections; i < len(cols) {
+		m.selectCollection(cols[i].ID)
+		m.sidebar.refresh()
+	}
+}
+
+func (m *MainWindow) toggleSceneMode() {
+	m.exec(core.SetSceneMode{On: !m.snap.SceneMode})
 }

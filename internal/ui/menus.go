@@ -13,25 +13,28 @@ import (
 )
 
 type menuRefs struct {
-	recent    *fyne.Menu
-	device    *fyne.Menu
-	buffer    *fyne.Menu
-	tone      *fyne.MenuItem
-	save      *fyne.MenuItem
-	remove    *fyne.MenuItem
-	moveUp    *fyne.MenuItem
-	moveDown  *fyne.MenuItem
-	toggle    *fyne.MenuItem
-	stopCue   *fyne.MenuItem
-	cutCue    *fyne.MenuItem
-	renameCol *fyne.MenuItem
-	undo      *fyne.MenuItem
-	redo      *fyne.MenuItem
-	cut       *fyne.MenuItem
-	copy      *fyne.MenuItem
-	paste     *fyne.MenuItem
-	pauseCue  *fyne.MenuItem
-	cueOnly   []*fyne.MenuItem // abilitate solo con una cue selezionata
+	recent                                                 *fyne.Menu
+	device                                                 *fyne.Menu
+	buffer                                                 *fyne.Menu
+	tone                                                   *fyne.MenuItem
+	save                                                   *fyne.MenuItem
+	remove                                                 *fyne.MenuItem
+	moveUp                                                 *fyne.MenuItem
+	moveDown                                               *fyne.MenuItem
+	toggle                                                 *fyne.MenuItem
+	stopCue                                                *fyne.MenuItem
+	cutCue                                                 *fyne.MenuItem
+	renameCol                                              *fyne.MenuItem
+	undo                                                   *fyne.MenuItem
+	redo                                                   *fyne.MenuItem
+	cut                                                    *fyne.MenuItem
+	copy                                                   *fyne.MenuItem
+	paste                                                  *fyne.MenuItem
+	pauseCue                                               *fyne.MenuItem
+	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
+	scene                                                  *fyne.MenuItem
+	newShow, open, recentItem, addFiles, addFolder, newCol *fyne.MenuItem
+	edits                                                  []*fyne.MenuItem // disattivate in modalità scena
 }
 
 var refs menuRefs
@@ -111,13 +114,22 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 			refs.cueOnly = append(refs.cueOnly, it)
 		}
 	}
+	goItem := item(i18n.T("menu.playback.go"), m.goActive)
+	playheadHere := item(i18n.T("menu.playback.playhead_selection"), m.playheadToSelection)
+	refs.cueOnly = append(refs.cueOnly, playheadHere)
+	refs.scene = item(i18n.T("menu.playback.scene_mode"), m.toggleSceneMode)
 	playback := fyne.NewMenu(i18n.T("menu.playback"),
-		disabled(i18n.T("menu.playback.go")),
+		goItem, playheadHere, fyne.NewMenuItemSeparator(),
 		refs.toggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim, fyne.NewMenuItemSeparator(),
 		item(i18n.T("menu.playback.pause_all"), func() { m.exec(core.PauseAll{}) }),
 		item(i18n.T("menu.playback.stop_all"), func() { m.exec(core.StopAll{}) }),
 		item(i18n.T("menu.playback.cut_all"), func() { m.exec(core.CutAll{}) }),
+		fyne.NewMenuItemSeparator(),
+		refs.scene,
 	)
+	refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol = newShow, open, recent, addFiles, addFolder, newCol
+	refs.edits = []*fyne.MenuItem{newShow, open, recent, refs.undo, refs.redo, refs.cut, refs.paste,
+		addFiles, addFolder, refs.remove, refs.moveUp, refs.moveDown, newCol, refs.renameCol}
 
 	refs.device = fyne.NewMenu("")
 	device := item(i18n.T("menu.audio.device"), nil)
@@ -153,7 +165,17 @@ func (m *MainWindow) refreshMenu() {
 	refs.paste.Disabled = len(m.clipboard) == 0 || m.colID == ""
 	refs.undo.Disabled = !m.snap.CanUndo
 	refs.redo.Disabled = !m.snap.CanRedo
-	refs.renameCol.Disabled = m.colID == ""
+	refs.scene.Checked = m.snap.SceneMode
+	if m.snap.SceneMode {
+		for _, it := range refs.edits {
+			it.Disabled = true
+		}
+	} else {
+		for _, it := range []*fyne.MenuItem{refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol} {
+			it.Disabled = false
+		}
+	}
+	refs.renameCol.Disabled = m.colID == "" || m.snap.SceneMode
 	m.rebuildDynamicMenus()
 	m.menu.Refresh()
 }
@@ -187,7 +209,6 @@ func (m *MainWindow) rebuildDynamicMenus() {
 	}
 
 	// Recenti.
-	refs.recent.Items = refs.recent.Items[:0]
 	for _, p := range m.recentFiles() {
 		refs.recent.Items = append(refs.recent.Items, item(filepath.Base(p), func() { m.askSaveThen(func() { m.openPath(p) }) }))
 	}
