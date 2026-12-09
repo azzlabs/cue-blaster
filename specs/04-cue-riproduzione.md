@@ -59,7 +59,7 @@ Proprietà `follow` della cue (default `none`):
 | Stop secco cue | `Shift+S`           | Arresto immediato (rampa anti-click 5 ms)                                             |
 | Stop tutto     | `Esc` (panico)      | Tutte le voci, fade globale `panic_fade`                                              |
 | Stop secco tutto | `Esc` due volte entro 1 s | Arresto immediato di tutte le voci                                              |
-| Pausa / riprendi | `P`               | Sulla cue selezionata; `Shift+P` su tutte le voci                                     |
+| Pausa / riprendi | `P`               | Sulla cue selezionata; `Shift+P` su tutte le voci: se sono già tutte in pausa le riprende, altrimenti mette in pausa tutto |
 
 Per le cue visive tutte queste azioni valgono anche per il visivo: lo stop porta la finestra al nero con il fade-out della cue, lo stop secco e il panico doppio la portano subito al nero (poi allo sfondo della finestra), la pausa ferma il fotogramma.
 
@@ -84,6 +84,9 @@ Ogni cue può partire e finire in un punto qualsiasi del file (`start` / `end`),
 | Azzeramento              | `Alt+I` / `Alt+O` riportano inizio a 0 e fine alla fine del file                                      |
 | Prova                    | "Ascolta inizio" (dai primi 5 s) e "Ascolta fine" (dagli ultimi 5 s prima di `end`)                   |
 
+- `O` imposta la fine alla posizione corrente: la voce esce subito con il suo fade-out (vedi sotto). `I` e `O` sono modifiche annullabili; senza la cue in riproduzione danno un avviso.
+- "Ascolta inizio/fine" ferma subito la voce della cue, se c'è, e ne avvia una sui soli secondi da provare: l'inizio con il fade-in della cue e una dissolvenza di 0,3 s in chiusura, la fine con il fade a fine cue (se attivo). Durante l'ascolto `I`/`O` funzionano come sempre (la posizione è riferita al file).
+- Il campo fine vuoto (o `0`) significa "fine del file"; trascinare il marcatore fino in fondo fa lo stesso.
 - La durata mostrata in lista è quella **tagliata** (`end − start`).
 - Fade-in parte da `start`; il fade-out a fine cue (`fade_out_at_end`) termina su `end`.
 - Cambiare inizio o fine segna come vecchia la misura di loudness (vedi [06](06-dinamica-livellamento.md)).

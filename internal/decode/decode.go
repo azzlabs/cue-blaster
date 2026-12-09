@@ -116,7 +116,7 @@ func Sniff(head []byte) (Format, bool) {
 }
 
 // Open apre un file. Il formato viene riconosciuto dal contenuto e, in
-// mancanza, dall'estensione.
+// mancanza, dall'estensione. outRate ≤ 0 = frequenza del file.
 func Open(path string, outRate int) (Source, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -172,6 +172,9 @@ func OpenReader(rc ReadSeekCloser, format Format, outRate int) (Source, error) {
 	if err != nil {
 		_ = rc.Close()
 		return nil, err
+	}
+	if outRate <= 0 { // frequenza del file, senza ricampionare
+		outRate = int(bf.SampleRate)
 	}
 	if bf.NumChannels < 1 || bf.NumChannels > 2 {
 		_ = dec.Close()

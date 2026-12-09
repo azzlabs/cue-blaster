@@ -1,5 +1,7 @@
 package core
 
+import "github.com/azzlabs/cue-blaster/internal/show"
+
 // Comandi del nucleo (vedi specs/01-architettura.md#nucleo-a-comandi). Sono
 // struct serializzabili: in v2 arrivano anche dalla rete.
 
@@ -69,6 +71,72 @@ type MoveCue struct {
 	Delta int    `json:"delta"`
 }
 
+// MoveCues sposta un gruppo di cue della stessa collezione di Delta posizioni,
+// mantenendone l'ordine. Se una cue arriva al bordo il gruppo si ferma.
+type MoveCues struct {
+	IDs   []string `json:"ids"`
+	Delta int      `json:"delta"`
+}
+
+// CueFields sono i campi modificabili di una cue: nil = non cambia.
+type CueFields struct {
+	Name          *string  `json:"name,omitempty"`
+	Number        *string  `json:"number,omitempty"`
+	Notes         *string  `json:"notes,omitempty"`
+	Color         *string  `json:"color,omitempty"`
+	AudioFile     *string  `json:"audio_file,omitempty"`
+	VolumeDB      *float64 `json:"volume_db,omitempty"`
+	FadeIn        *float64 `json:"fade_in,omitempty"`
+	FadeOut       *float64 `json:"fade_out,omitempty"`
+	FadeCurve     *string  `json:"fade_curve,omitempty"`
+	FadeOutAtEnd  *bool    `json:"fade_out_at_end,omitempty"`
+	Loop          *bool    `json:"loop,omitempty"`
+	Start         *float64 `json:"start,omitempty"`
+	End           *float64 `json:"end,omitempty"` // 0 = fine del file
+	Follow        *string  `json:"follow,omitempty"`
+	FollowOverlap *float64 `json:"follow_overlap,omitempty"`
+}
+
+// UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
+// ravvicinate agli stessi campi delle stesse cue (cursori, digitazione) si
+// annullano in un solo passo.
+type UpdateCues struct {
+	IDs    []string  `json:"ids"`
+	Fields CueFields `json:"fields"`
+}
+
+// PasteCues inserisce copie di cue in una collezione, dopo AfterCueID (vuoto =
+// in fondo). Gli ID delle cue vanno generati da chi incolla; se uno è già in
+// uso il nucleo ne assegna uno nuovo. I numeri già usati nella collezione
+// vengono sostituiti dal primo libero.
+type PasteCues struct {
+	CollectionID string     `json:"collection_id"`
+	AfterCueID   string     `json:"after_cue_id"`
+	Cues         []show.Cue `json:"cues"`
+}
+
+// SetCuePointHere imposta l'inizio (o la fine, End) della cue alla posizione
+// corrente della sua voce (taglio rapido in ascolto, tasti I/O).
+type SetCuePointHere struct {
+	ID  string `json:"id"`
+	End bool   `json:"end"`
+}
+
+// AuditionCue fa ascoltare i primi (o, con End, gli ultimi) secondi della cue
+// tra inizio e fine.
+type AuditionCue struct {
+	ID  string `json:"id"`
+	End bool   `json:"end"`
+}
+
+// --- annulla/ripeti
+
+// Undo annulla l'ultima modifica al modello.
+type Undo struct{}
+
+// Redo ripete l'ultima modifica annullata.
+type Redo struct{}
+
 // --- riproduzione
 
 // ToggleCue avvia una cue ferma o ferma una cue attiva (interruttore). Su una
@@ -86,6 +154,14 @@ type StopCue struct {
 type CutCue struct {
 	ID string `json:"id"`
 }
+
+// PauseCue mette in pausa una cue attiva, o la riprende se è in pausa.
+type PauseCue struct {
+	ID string `json:"id"`
+}
+
+// PauseAll mette in pausa tutte le voci; se sono già tutte in pausa le riprende.
+type PauseAll struct{}
 
 // StopAll ferma tutte le cue con la dissolvenza di panico dello show.
 type StopAll struct{}
@@ -125,6 +201,15 @@ func (MoveCollection) commandName() string   { return "move_collection" }
 func (AddFiles) commandName() string         { return "add_files" }
 func (RemoveCues) commandName() string       { return "remove_cues" }
 func (MoveCue) commandName() string          { return "move_cue" }
+func (MoveCues) commandName() string         { return "move_cues" }
+func (UpdateCues) commandName() string       { return "update_cues" }
+func (PasteCues) commandName() string        { return "paste_cues" }
+func (SetCuePointHere) commandName() string  { return "set_cue_point_here" }
+func (AuditionCue) commandName() string      { return "audition_cue" }
+func (Undo) commandName() string             { return "undo" }
+func (Redo) commandName() string             { return "redo" }
+func (PauseCue) commandName() string         { return "pause_cue" }
+func (PauseAll) commandName() string         { return "pause_all" }
 func (ToggleCue) commandName() string        { return "toggle_cue" }
 func (StopCue) commandName() string          { return "stop_cue" }
 func (CutCue) commandName() string           { return "cut_cue" }

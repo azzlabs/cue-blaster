@@ -31,6 +31,8 @@ type activeRow struct {
 	state    *widget.Label
 	bar      *widget.ProgressBar
 	meter    *Meter
+	pause    *widget.Button
+	paused   bool
 	pos, len float64
 }
 
@@ -59,10 +61,11 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 		return formatTime(r.pos) + "  /  −" + formatTime(r.len-r.pos)
 	}
 	r.meter = NewMeter()
+	r.pause = widget.NewButtonWithIcon("", theme.MediaPauseIcon(), func() { p.m.exec(core.PauseCue{ID: id}) })
 	stop := widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() { p.m.exec(core.StopCue{ID: id}) })
 	cut := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { p.m.exec(core.CutCue{ID: id}) })
-	stop.Importance, cut.Importance = widget.LowImportance, widget.LowImportance
-	right := container.NewHBox(fixedWidth(120, r.state), stop, cut,
+	r.pause.Importance, stop.Importance, cut.Importance = widget.LowImportance, widget.LowImportance, widget.LowImportance
+	right := container.NewHBox(fixedWidth(120, r.state), r.pause, stop, cut,
 		container.NewVBox(layout.NewSpacer(), r.meter, layout.NewSpacer()))
 	top := container.NewBorder(nil, nil, nil, right, r.name)
 	r.obj = container.NewVBox(top, r.bar, widget.NewSeparator())
@@ -98,6 +101,14 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 		r.pos, r.len = a.Position, a.Length
 		r.name.SetText(a.Number + " · " + a.Name + "  (" + a.Collection + ")")
 		r.state.SetText(stateLabel(a.State, a.Loop))
+		if paused := a.State == engine.StatePaused; paused != r.paused {
+			r.paused = paused
+			if paused {
+				r.pause.SetIcon(theme.MediaPlayIcon())
+			} else {
+				r.pause.SetIcon(theme.MediaPauseIcon())
+			}
+		}
 		if a.Length > 0 {
 			r.bar.SetValue(a.Position / a.Length)
 		}

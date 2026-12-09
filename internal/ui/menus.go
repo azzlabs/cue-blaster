@@ -25,6 +25,13 @@ type menuRefs struct {
 	stopCue   *fyne.MenuItem
 	cutCue    *fyne.MenuItem
 	renameCol *fyne.MenuItem
+	undo      *fyne.MenuItem
+	redo      *fyne.MenuItem
+	cut       *fyne.MenuItem
+	copy      *fyne.MenuItem
+	paste     *fyne.MenuItem
+	pauseCue  *fyne.MenuItem
+	cueOnly   []*fyne.MenuItem // abilitate solo con una cue selezionata
 }
 
 var refs menuRefs
@@ -57,6 +64,19 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	saveAs.Shortcut = shortcut(fyne.KeyS, cmd|fyne.KeyModifierShift)
 	showMenu := fyne.NewMenu(i18n.T("menu.show"), newShow, open, recent, fyne.NewMenuItemSeparator(), refs.save, saveAs)
 
+	refs.undo = item(i18n.T("menu.edit.undo"), m.undo)
+	refs.undo.Shortcut = &fyne.ShortcutUndo{}
+	refs.redo = item(i18n.T("menu.edit.redo"), m.redo)
+	refs.redo.Shortcut = shortcut(fyne.KeyZ, cmd|fyne.KeyModifierShift)
+	refs.cut = item(i18n.T("menu.edit.cut"), m.cutSelected)
+	refs.cut.Shortcut = &fyne.ShortcutCut{}
+	refs.copy = item(i18n.T("menu.edit.copy"), m.copySelected)
+	refs.copy.Shortcut = &fyne.ShortcutCopy{}
+	refs.paste = item(i18n.T("menu.edit.paste"), m.paste)
+	refs.paste.Shortcut = &fyne.ShortcutPaste{}
+	selectAll := item(i18n.T("menu.edit.select_all"), m.selectAll)
+	selectAll.Shortcut = &fyne.ShortcutSelectAll{}
+
 	addFiles := item(i18n.T("menu.edit.add_files"), m.addFilesDialog)
 	addFolder := item(i18n.T("menu.edit.add_folder"), m.addFolderDialog)
 	refs.remove = item(i18n.T("menu.edit.remove_cue"), m.removeSelected)
@@ -65,16 +85,36 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	newCol := item(i18n.T("menu.edit.new_collection"), m.sidebar.add)
 	refs.renameCol = item(i18n.T("menu.edit.rename_collection"), m.sidebar.rename)
 	edit := fyne.NewMenu(i18n.T("menu.edit"),
-		disabled(i18n.T("menu.edit.undo")), disabled(i18n.T("menu.edit.redo")), fyne.NewMenuItemSeparator(),
+		refs.undo, refs.redo, fyne.NewMenuItemSeparator(),
+		refs.cut, refs.copy, refs.paste, selectAll, fyne.NewMenuItemSeparator(),
 		addFiles, addFolder, refs.remove, refs.moveUp, refs.moveDown, fyne.NewMenuItemSeparator(),
 		newCol, refs.renameCol)
 
 	refs.toggle = item(i18n.T("menu.playback.toggle"), m.toggleSelected)
+	refs.pauseCue = item(i18n.T("menu.playback.pause_cue"), m.pauseSelected)
 	refs.stopCue = item(i18n.T("menu.playback.stop_cue"), func() { m.stopSelected(false) })
 	refs.cutCue = item(i18n.T("menu.playback.cut_cue"), func() { m.stopSelected(true) })
+	trimItems := []*fyne.MenuItem{
+		item(i18n.T("menu.trim.start_here"), func() { m.setPointHere(false) }),
+		item(i18n.T("menu.trim.end_here"), func() { m.setPointHere(true) }),
+		item(i18n.T("menu.trim.reset_start"), func() { m.resetPoint(false) }),
+		item(i18n.T("menu.trim.reset_end"), func() { m.resetPoint(true) }),
+		fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.trim.listen_start"), func() { m.audition(false) }),
+		item(i18n.T("menu.trim.listen_end"), func() { m.audition(true) }),
+	}
+	trim := item(i18n.T("menu.trim"), nil)
+	trim.ChildMenu = fyne.NewMenu("", trimItems...)
+	refs.cueOnly = []*fyne.MenuItem{refs.toggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim}
+	for _, it := range trimItems {
+		if !it.IsSeparator {
+			refs.cueOnly = append(refs.cueOnly, it)
+		}
+	}
 	playback := fyne.NewMenu(i18n.T("menu.playback"),
 		disabled(i18n.T("menu.playback.go")),
-		refs.toggle, refs.stopCue, refs.cutCue, fyne.NewMenuItemSeparator(),
+		refs.toggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim, fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.playback.pause_all"), func() { m.exec(core.PauseAll{}) }),
 		item(i18n.T("menu.playback.stop_all"), func() { m.exec(core.StopAll{}) }),
 		item(i18n.T("menu.playback.cut_all"), func() { m.exec(core.CutAll{}) }),
 	)
@@ -107,9 +147,12 @@ func (m *MainWindow) refreshMenu() {
 		return
 	}
 	noCue := m.selCueID == ""
-	for _, it := range []*fyne.MenuItem{refs.remove, refs.moveUp, refs.moveDown, refs.toggle, refs.stopCue, refs.cutCue} {
+	for _, it := range append([]*fyne.MenuItem{refs.remove, refs.moveUp, refs.moveDown, refs.cut, refs.copy}, refs.cueOnly...) {
 		it.Disabled = noCue
 	}
+	refs.paste.Disabled = len(m.clipboard) == 0 || m.colID == ""
+	refs.undo.Disabled = !m.snap.CanUndo
+	refs.redo.Disabled = !m.snap.CanRedo
 	refs.renameCol.Disabled = m.colID == ""
 	m.rebuildDynamicMenus()
 	m.menu.Refresh()

@@ -1,0 +1,53 @@
+package ui
+
+import (
+	"math"
+	"testing"
+)
+
+func TestParseTime(t *testing.T) {
+	ok := map[string]float64{
+		"":           0,
+		"83.5":       83.5,
+		"83,5":       83.5,
+		"1:23.5":     83.5,
+		"1:23,500":   83.5,
+		"0:05":       5,
+		"1:02:03.25": 3723.25,
+		" 2 ":        2,
+	}
+	for in, want := range ok {
+		got, err := parseTime(in)
+		if err != nil || math.Abs(got-want) > 1e-9 {
+			t.Errorf("parseTime(%q) = %v, %v; atteso %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"abc", "1:75", "1.5:10", "-3", "1:2:3:4", "1:60:00"} {
+		if _, err := parseTime(in); err == nil {
+			t.Errorf("parseTime(%q) doveva fallire", in)
+		}
+	}
+}
+
+func TestFormatTimeMS(t *testing.T) {
+	cases := map[float64]string{0: "0:00.000", 83.5: "1:23.500", 3723.25: "1:02:03.250", 59.9996: "1:00.000"}
+	for in, want := range cases {
+		if got := formatTimeMS(in); got != want {
+			t.Errorf("formatTimeMS(%v) = %q; atteso %q", in, got, want)
+		}
+		if back, _ := parseTime(formatTimeMS(in)); math.Abs(back-in) > 0.001 {
+			t.Errorf("andata e ritorno %v → %v", in, back)
+		}
+	}
+}
+
+func TestParseDBAndNumbers(t *testing.T) {
+	for in, want := range map[string]float64{"-6": -6, "−6,5 dB": -6.5, "+3": 3, "-inf": -120, "−∞": -120} {
+		if got, err := parseDB(in); err != nil || got != want {
+			t.Errorf("parseDB(%q) = %v, %v", in, got, err)
+		}
+	}
+	if formatNumber(1.50, 2) != "1,5" || formatNumber(2, 2) != "2" || formatNumber(0.25, 2) != "0,25" {
+		t.Error("formatNumber")
+	}
+}

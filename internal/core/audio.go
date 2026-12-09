@@ -16,6 +16,10 @@ type Mixer interface {
 	Start(c *engine.Clip, p engine.VoiceParams) (engine.VoiceID, error)
 	Stop(id engine.VoiceID, fade float64)
 	Cut(id engine.VoiceID)
+	Pause(id engine.VoiceID)
+	Resume(id engine.VoiceID)
+	SetGain(id engine.VoiceID, db float64)
+	SetLoop(id engine.VoiceID, on bool)
 	StopAll(fade float64)
 	CutAll()
 	Voices() []engine.VoiceStatus

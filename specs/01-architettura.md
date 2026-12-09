@@ -41,6 +41,7 @@ cue-blaster/
 │   ├── engine/               # dispositivo, mixer, voci, comandi, meter, render offline per i test
 │   ├── dsp/                  # blocchi DSP puri: rampe/curve di fade, compressore, limiter, conversioni dB
 │   ├── loudness/             # misura BS.1770 (integrated, true peak), cache delle analisi
+│   ├── waveform/             # riepilogo della forma d'onda (min/max per blocco) e sua codifica
 │   ├── media/                # cache dei media: audio estratto dai video, miniature; chiavi e pulizia LRU
 │   ├── video/                # player libVLC per finestra, fade al nero, sincronizzazione col clock audio
 │   ├── winctl/               # codice nativo per OS: elenco schermi, geometria, bordi, tutto schermo
@@ -57,7 +58,7 @@ cue-blaster/
 └── go.mod
 ```
 
-Regole di dipendenza: `ui → core → player → engine → dsp`; `remote → core`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
+Regole di dipendenza: `ui → core → player → engine → dsp`; `remote → core`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `core → waveform → decode`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
 
 Il player parla con motore audio e video attraverso **interfacce**: così il player si testa con implementazioni finte, e l'app funziona anche senza libVLC (funzioni video disattivate).
 

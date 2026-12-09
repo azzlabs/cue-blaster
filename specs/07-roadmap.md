@@ -35,7 +35,8 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - Inspector completo: volume (anche a caldo), fade-in/out e curva, fade a fine cue, loop, note, colore.
 - **Taglio rapido**: campi inizio/fine, forma d'onda calcolata in background con marcatori trascinabili, tasti `I`/`O` in ascolto, "Ascolta inizio/fine".
 - Modifica multipla, annulla/ripeti, taglia/copia/incolla tra collezioni.
-- Pausa/riprendi.
+- Pausa/riprendi (anche dal pannello "In riproduzione").
+- Concatenazione e sovrapposizione restano fuori dall'inspector fino a M4, quando funzionano.
 
 ## M4 — GO e concatenazione
 

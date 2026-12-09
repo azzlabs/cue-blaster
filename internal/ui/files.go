@@ -187,3 +187,19 @@ func (m *MainWindow) addRecent(path string) {
 	m.app.Preferences().SetString(prefRecent, string(data))
 	m.refreshMenu()
 }
+
+// replaceFileDialog sceglie un nuovo file audio per le cue ids.
+func (m *MainWindow) replaceFileDialog(ids []string) {
+	d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
+		if err != nil || r == nil {
+			return
+		}
+		_ = r.Close()
+		path := r.URI().Path()
+		m.rememberDir(filepath.Dir(path))
+		m.exec(core.UpdateCues{IDs: ids, Fields: core.CueFields{AudioFile: &path}})
+	}, m.win)
+	d.SetFilter(storage.NewExtensionFileFilter(decode.SupportedExtensions()))
+	m.setDialogLocation(d)
+	d.Show()
+}

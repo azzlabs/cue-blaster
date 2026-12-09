@@ -57,6 +57,7 @@ type Core struct {
 	version uint64
 
 	play *player
+	hist history
 
 	subsMu sync.Mutex
 	subs   []chan Event
@@ -108,6 +109,8 @@ type Snapshot struct {
 	Version uint64
 	Status  map[string]CueStatus // per cue
 	Active  map[string]bool      // cue con una voce attiva
+	CanUndo bool
+	CanRedo bool
 }
 
 // Snapshot restituisce una copia dello stato.
@@ -121,6 +124,8 @@ func (c *Core) Snapshot() Snapshot {
 		Version: c.version,
 		Status:  c.play.statusCopy(),
 		Active:  c.play.activeCopy(),
+		CanUndo: len(c.hist.undo) > 0,
+		CanRedo: len(c.hist.redo) > 0,
 	}
 }
 
@@ -165,64 +170,52 @@ func (c *Core) Execute(cmd Command) error {
 		c.path, c.dirty = "", false
 		c.version++
 		c.play.resetLocked()
+		c.hist.clear()
 		c.applyMasterLocked()
 		c.emit(Event{Kind: EvShowLoaded})
 		return nil
 	case SaveShow:
 		return c.saveLocked(x.Path)
 	case AddCollection:
-		c.show.AddCollection(x.Name)
-		c.changedLocked()
-		return nil
+		col := &show.Collection{ID: show.NewID(), Name: strings.TrimSpace(x.Name), Cues: []*show.Cue{}}
+		return c.doLocked(opInsertCollection{index: len(c.show.Collections), col: col}, "")
 	case RenameCollection:
-		col, _ := c.show.Collection(x.ID)
-		if col == nil {
-			return ErrNotFound
-		}
-		col.Name = strings.TrimSpace(x.Name)
-		c.changedLocked()
-		return nil
+		return c.doLocked(opRenameCollection{id: x.ID, name: x.Name}, "rename:"+x.ID)
 	case RemoveCollection:
-		col, i := c.show.Collection(x.ID)
-		if col == nil {
-			return ErrNotFound
-		}
-		for _, q := range col.Cues {
-			c.play.cutCueLocked(q.ID)
-			c.play.forgetLocked(q.ID)
-		}
-		c.show.Collections = slices.Delete(c.show.Collections, i, i+1)
-		c.changedLocked()
-		return nil
+		return c.doLocked(opDeleteCollection{id: x.ID}, "")
 	case MoveCollection:
 		_, i := c.show.Collection(x.ID)
 		if i < 0 {
 			return ErrNotFound
 		}
-		moveItem(c.show.Collections, i, x.Delta)
-		c.changedLocked()
+		if j := min(max(i+x.Delta, 0), len(c.show.Collections)-1); j != i {
+			return c.doLocked(opMoveCollection{id: x.ID, index: j}, "")
+		}
 		return nil
 	case AddFiles:
 		return c.addFilesLocked(x)
 	case RemoveCues:
-		for _, id := range x.IDs {
-			_, col, i := c.show.FindCue(id)
-			if col == nil {
-				continue
-			}
-			c.play.cutCueLocked(id)
-			c.play.forgetLocked(id)
-			col.Cues = slices.Delete(col.Cues, i, i+1)
-		}
-		c.changedLocked()
-		return nil
+		return c.doLocked(opDeleteCues{ids: x.IDs}, "")
 	case MoveCue:
-		_, col, i := c.show.FindCue(x.ID)
-		if col == nil {
-			return ErrNotFound
-		}
-		moveItem(col.Cues, i, x.Delta)
-		c.changedLocked()
+		return c.moveCuesLocked([]string{x.ID}, x.Delta)
+	case MoveCues:
+		return c.moveCuesLocked(x.IDs, x.Delta)
+	case UpdateCues:
+		return c.updateCuesLocked(x)
+	case PasteCues:
+		return c.pasteCuesLocked(x)
+	case SetCuePointHere:
+		return c.setPointHereLocked(x.ID, x.End)
+	case AuditionCue:
+		return c.play.auditionLocked(x.ID, x.End)
+	case Undo:
+		return c.undoLocked(false)
+	case Redo:
+		return c.undoLocked(true)
+	case PauseCue:
+		return c.play.pauseCueLocked(x.ID)
+	case PauseAll:
+		c.play.pauseAllLocked()
 		return nil
 	case ToggleCue:
 		return c.play.toggleLocked(x.ID)
@@ -286,6 +279,7 @@ func (c *Core) openShow(path string) error {
 	c.show, c.path, c.dirty = s, path, false
 	c.version++
 	c.play.resetLocked()
+	c.hist.clear()
 	c.applyMasterLocked()
 	device := s.Settings.Outputs.Main.Device
 	c.mu.Unlock()
@@ -360,18 +354,17 @@ func (c *Core) addFilesLocked(x AddFiles) error {
 			at = i + 1
 		}
 	}
+	probe := &show.Collection{Cues: slices.Clone(col.Cues)}
 	added := make([]*show.Cue, 0, len(files))
 	for _, f := range files {
-		q := c.show.NewAudioCue(col.NextNumber(), show.NameFromPath(f), f)
-		col.Cues = slices.Insert(col.Cues, at, q)
-		at++
+		q := c.show.NewAudioCue(probe.NextNumber(), show.NameFromPath(f), f)
+		probe.Cues = append(probe.Cues, q)
 		added = append(added, q)
 	}
-	for _, q := range added {
-		c.play.prepareLocked(q)
-	}
 	if len(added) > 0 {
-		c.changedLocked()
+		if err := c.doLocked(opInsertCues{colID: col.ID, index: at, cues: added}, ""); err != nil {
+			return err
+		}
 	}
 	if len(ignored) > 0 {
 		return &IgnoredFilesError{Files: ignored}

@@ -1,0 +1,462 @@
+package core
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/azzlabs/cue-blaster/internal/dsp"
+	"github.com/azzlabs/cue-blaster/internal/show"
+)
+
+// Modifiche al modello come operazioni invertibili (vedi
+// specs/09-rete.md#predisposizione-in-v1): ogni operazione applicata
+// restituisce la propria inversa, che va nella pila di annulla. Annullare
+// applica l'inversa e ne ricava l'operazione da mettere nella pila di ripeti.
+
+// ErrInvalid indica un valore non accettabile per un campo.
+var ErrInvalid = errors.New("valore non valido")
+
+const (
+	historyLimit  = 500
+	coalesceAfter = 2 * time.Second
+	maxVolumeDB   = 24.0
+)
+
+type op interface {
+	apply(c *Core) (inverse op, err error) // con c.mu bloccato
+}
+
+type historyEntry struct {
+	inv op
+	key string // modifiche con la stessa chiave ravvicinate = un solo passo
+	at  time.Time
+}
+
+type history struct {
+	undo, redo []historyEntry
+}
+
+func (h *history) clear() { h.undo, h.redo = nil, nil }
+
+// doLocked applica un'operazione e la registra per l'annullamento.
+func (c *Core) doLocked(o op, key string) error {
+	inv, err := o.apply(c)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	h := &c.hist
+	if n := len(h.undo); key != "" && n > 0 && h.undo[n-1].key == key && now.Sub(h.undo[n-1].at) < coalesceAfter {
+		h.undo[n-1].at = now // resta l'inversa più vecchia: si torna a prima della serie
+	} else {
+		h.undo = append(h.undo, historyEntry{inv: inv, key: key, at: now})
+		if len(h.undo) > historyLimit {
+			h.undo = slices.Delete(h.undo, 0, len(h.undo)-historyLimit)
+		}
+	}
+	h.redo = nil
+	c.changedLocked()
+	return nil
+}
+
+func (c *Core) undoLocked(redo bool) error {
+	from, to := &c.hist.undo, &c.hist.redo
+	if redo {
+		from, to = to, from
+	}
+	n := len(*from)
+	if n == 0 {
+		return nil
+	}
+	e := (*from)[n-1]
+	*from = (*from)[:n-1]
+	inv, err := e.inv.apply(c)
+	if err != nil {
+		c.changedLocked()
+		return fmt.Errorf("impossibile annullare: %w", err)
+	}
+	*to = append(*to, historyEntry{inv: inv, at: time.Now()})
+	c.changedLocked()
+	return nil
+}
+
+// ---------------------------------------------------------------- gruppo
+
+// opGroup applica più operazioni in ordine; l'inversa le annulla al
+// contrario. Se una fallisce, quelle già fatte vengono annullate.
+type opGroup []op
+
+func (g opGroup) apply(c *Core) (op, error) {
+	inv := make(opGroup, 0, len(g))
+	for _, o := range g {
+		i, err := o.apply(c)
+		if err != nil {
+			for j := len(inv) - 1; j >= 0; j-- {
+				_, _ = inv[j].apply(c)
+			}
+			return nil, err
+		}
+		inv = append(inv, i)
+	}
+	slices.Reverse(inv)
+	return inv, nil
+}
+
+// ---------------------------------------------------------------- campi delle cue
+
+type opSetCue struct {
+	id string
+	f  CueFields
+}
+
+func swapField[T any](dst *T, v *T) *T {
+	if v == nil {
+		return nil
+	}
+	old := *dst
+	*dst = *v
+	return &old
+}
+
+func validateFields(f CueFields) error {
+	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
+	nonNeg := func(v *float64) bool { return v == nil || (*v >= 0 && !math.IsNaN(*v) && !math.IsInf(*v, 0)) }
+	if !nonNeg(f.FadeIn) || !nonNeg(f.FadeOut) || !nonNeg(f.Start) || !nonNeg(f.End) || !nonNeg(f.FollowOverlap) {
+		return bad("i tempi non possono essere negativi")
+	}
+	if f.VolumeDB != nil && (math.IsNaN(*f.VolumeDB) || *f.VolumeDB > maxVolumeDB) {
+		return bad(fmt.Sprintf("volume oltre +%g dB", maxVolumeDB))
+	}
+	if f.FadeCurve != nil {
+		if _, ok := dsp.ParseCurve(*f.FadeCurve); !ok {
+			return bad("curva")
+		}
+	}
+	if f.Follow != nil && *f.Follow != show.FollowNone && *f.Follow != show.FollowAfter {
+		return bad("concatenazione")
+	}
+	if f.Color != nil && !slices.Contains(show.CueColors, *f.Color) {
+		return bad("colore")
+	}
+	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
+		return bad("il nome non può essere vuoto")
+	}
+	return nil
+}
+
+func (o opSetCue) apply(c *Core) (op, error) {
+	q, _, _ := c.show.FindCue(o.id)
+	if q == nil {
+		return nil, ErrNotFound
+	}
+	f := o.f
+	// Inizio e fine vanno controllati insieme ai valori attuali.
+	start, end := q.Start, q.EndSeconds()
+	if f.Start != nil {
+		start = *f.Start
+	}
+	if f.End != nil {
+		end = *f.End
+	}
+	if end > 0 && end <= start {
+		return nil, fmt.Errorf("%w: la fine deve venire dopo l'inizio", ErrInvalid)
+	}
+	if q.Analysis != nil && q.Analysis.Duration > 0 && start >= q.Analysis.Duration {
+		return nil, fmt.Errorf("%w: l'inizio è oltre la fine del file", ErrInvalid)
+	}
+
+	var inv CueFields
+	if f.Name != nil {
+		name := strings.TrimSpace(*f.Name)
+		inv.Name = swapField(&q.Name, &name)
+	}
+	if f.Number != nil {
+		n := strings.TrimSpace(*f.Number)
+		inv.Number = swapField(&q.Number, &n)
+	}
+	inv.Notes = swapField(&q.Notes, f.Notes)
+	inv.Color = swapField(&q.Color, f.Color)
+	if f.AudioFile != nil {
+		old := ""
+		if q.AudioFile != nil {
+			old = *q.AudioFile
+		}
+		inv.AudioFile = &old
+		if *f.AudioFile != old {
+			path := *f.AudioFile
+			q.AudioFile, q.Analysis = &path, nil
+		}
+	}
+	if f.VolumeDB != nil {
+		v := max(*f.VolumeDB, show.MinVolumeDB)
+		inv.VolumeDB = swapField(&q.VolumeDB, &v)
+	}
+	inv.FadeIn = swapField(&q.FadeIn, f.FadeIn)
+	inv.FadeOut = swapField(&q.FadeOut, f.FadeOut)
+	inv.FadeCurve = swapField(&q.FadeCurve, f.FadeCurve)
+	inv.FadeOutAtEnd = swapField(&q.FadeOutAtEnd, f.FadeOutAtEnd)
+	inv.Loop = swapField(&q.Loop, f.Loop)
+	inv.Start = swapField(&q.Start, f.Start)
+	if f.End != nil {
+		old := q.EndSeconds()
+		inv.End = &old
+		if *f.End > 0 {
+			e := *f.End
+			q.End = &e
+		} else {
+			q.End = nil
+		}
+	}
+	inv.Follow = swapField(&q.Follow, f.Follow)
+	inv.FollowOverlap = swapField(&q.FollowOverlap, f.FollowOverlap)
+
+	c.play.cueEditedLocked(q, f)
+	return opSetCue{id: o.id, f: inv}, nil
+}
+
+// fieldsKey descrive quali campi cambiano (per accorpare le modifiche).
+func fieldsKey(ids []string, f CueFields) string {
+	var b strings.Builder
+	b.WriteString("set:")
+	b.WriteString(strings.Join(ids, ","))
+	b.WriteByte(':')
+	for _, x := range []struct {
+		name string
+		set  bool
+	}{
+		{"name", f.Name != nil}, {"number", f.Number != nil}, {"notes", f.Notes != nil},
+		{"color", f.Color != nil}, {"file", f.AudioFile != nil}, {"vol", f.VolumeDB != nil},
+		{"fin", f.FadeIn != nil}, {"fout", f.FadeOut != nil}, {"curve", f.FadeCurve != nil},
+		{"atend", f.FadeOutAtEnd != nil}, {"loop", f.Loop != nil}, {"start", f.Start != nil},
+		{"end", f.End != nil}, {"follow", f.Follow != nil}, {"overlap", f.FollowOverlap != nil},
+	} {
+		if x.set {
+			b.WriteString(x.name)
+			b.WriteByte(',')
+		}
+	}
+	return b.String()
+}
+
+func (c *Core) updateCuesLocked(x UpdateCues) error {
+	if err := validateFields(x.Fields); err != nil {
+		return err
+	}
+	g := make(opGroup, 0, len(x.IDs))
+	for _, id := range x.IDs {
+		g = append(g, opSetCue{id: id, f: x.Fields})
+	}
+	// Coalescenza solo per i campi a regolazione continua: un cambio di
+	// colore o di file resta un passo a sé.
+	key := ""
+	f := x.Fields
+	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil {
+		key = fieldsKey(x.IDs, f)
+	}
+	return c.doLocked(g, key)
+}
+
+// ---------------------------------------------------------------- inserimento e rimozione di cue
+
+type opInsertCues struct {
+	colID string
+	index int // -1 = in fondo
+	cues  []*show.Cue
+}
+
+func (o opInsertCues) apply(c *Core) (op, error) {
+	col, _ := c.show.Collection(o.colID)
+	if col == nil {
+		return nil, ErrNotFound
+	}
+	at := o.index
+	if at < 0 || at > len(col.Cues) {
+		at = len(col.Cues)
+	}
+	ids := make([]string, len(o.cues))
+	added := make([]*show.Cue, len(o.cues))
+	for i, q := range o.cues {
+		added[i] = q.Clone()
+		ids[i] = q.ID
+	}
+	col.Cues = slices.Insert(col.Cues, at, added...)
+	for _, q := range added {
+		c.play.prepareLocked(q)
+	}
+	return opDeleteCues{ids: ids}, nil
+}
+
+type opDeleteCues struct{ ids []string }
+
+func (o opDeleteCues) apply(c *Core) (op, error) {
+	inv := opGroup{}
+	for _, id := range o.ids {
+		q, col, i := c.show.FindCue(id)
+		if q == nil {
+			continue
+		}
+		c.play.cutCueLocked(id)
+		c.play.forgetLocked(id)
+		inv = append(inv, opInsertCues{colID: col.ID, index: i, cues: []*show.Cue{q.Clone()}})
+		col.Cues = slices.Delete(col.Cues, i, i+1)
+	}
+	slices.Reverse(inv) // si reinseriscono al contrario, così gli indici tornano giusti
+	return inv, nil
+}
+
+// ---------------------------------------------------------------- spostamenti
+
+type opMoveCue struct {
+	id, colID string
+	index     int // posizione dopo averla tolta dalla collezione di origine
+}
+
+func (o opMoveCue) apply(c *Core) (op, error) {
+	q, from, i := c.show.FindCue(o.id)
+	if q == nil {
+		return nil, ErrNotFound
+	}
+	to, _ := c.show.Collection(o.colID)
+	if to == nil {
+		return nil, ErrNotFound
+	}
+	from.Cues = slices.Delete(from.Cues, i, i+1)
+	at := min(max(o.index, 0), len(to.Cues))
+	to.Cues = slices.Insert(to.Cues, at, q)
+	return opMoveCue{id: o.id, colID: from.ID, index: i}, nil
+}
+
+func (c *Core) moveCuesLocked(ids []string, delta int) error {
+	if len(ids) == 0 || delta == 0 {
+		return nil
+	}
+	_, col, _ := c.show.FindCue(ids[0])
+	if col == nil {
+		return ErrNotFound
+	}
+	idx := []int{}
+	for _, id := range ids {
+		if i := col.IndexOf(id); i >= 0 && !slices.Contains(idx, i) {
+			idx = append(idx, i)
+		}
+	}
+	sort.Ints(idx)
+	if delta < 0 {
+		delta = max(delta, -idx[0])
+	} else {
+		delta = min(delta, len(col.Cues)-1-idx[len(idx)-1])
+		slices.Reverse(idx)
+	}
+	if delta == 0 {
+		return nil
+	}
+	g := make(opGroup, 0, len(idx))
+	for _, i := range idx {
+		g = append(g, opMoveCue{id: col.Cues[i].ID, colID: col.ID, index: i + delta})
+	}
+	return c.doLocked(g, "")
+}
+
+// ---------------------------------------------------------------- collezioni
+
+type opInsertCollection struct {
+	index int
+	col   *show.Collection
+}
+
+func (o opInsertCollection) apply(c *Core) (op, error) {
+	col := o.col.Clone()
+	at := min(max(o.index, 0), len(c.show.Collections))
+	c.show.Collections = slices.Insert(c.show.Collections, at, col)
+	for _, q := range col.Cues {
+		c.play.prepareLocked(q)
+	}
+	return opDeleteCollection{id: col.ID}, nil
+}
+
+type opDeleteCollection struct{ id string }
+
+func (o opDeleteCollection) apply(c *Core) (op, error) {
+	col, i := c.show.Collection(o.id)
+	if col == nil {
+		return nil, ErrNotFound
+	}
+	saved := col.Clone()
+	for _, q := range col.Cues {
+		c.play.cutCueLocked(q.ID)
+		c.play.forgetLocked(q.ID)
+	}
+	c.show.Collections = slices.Delete(c.show.Collections, i, i+1)
+	return opInsertCollection{index: i, col: saved}, nil
+}
+
+type opRenameCollection struct{ id, name string }
+
+func (o opRenameCollection) apply(c *Core) (op, error) {
+	col, _ := c.show.Collection(o.id)
+	if col == nil {
+		return nil, ErrNotFound
+	}
+	old := col.Name
+	col.Name = strings.TrimSpace(o.name)
+	return opRenameCollection{id: o.id, name: old}, nil
+}
+
+type opMoveCollection struct {
+	id    string
+	index int
+}
+
+func (o opMoveCollection) apply(c *Core) (op, error) {
+	_, i := c.show.Collection(o.id)
+	if i < 0 {
+		return nil, ErrNotFound
+	}
+	j := min(max(o.index, 0), len(c.show.Collections)-1)
+	moveItem(c.show.Collections, i, j-i)
+	return opMoveCollection{id: o.id, index: i}, nil
+}
+
+// ---------------------------------------------------------------- incolla
+
+func (c *Core) pasteCuesLocked(x PasteCues) error {
+	col, _ := c.show.Collection(x.CollectionID)
+	if col == nil {
+		return ErrNotFound
+	}
+	at := len(col.Cues)
+	if x.AfterCueID != "" {
+		if i := col.IndexOf(x.AfterCueID); i >= 0 {
+			at = i + 1
+		}
+	}
+	// I numeri liberi si calcolano su una collezione di prova che cresce
+	// man mano, così due cue incollate insieme non prendono lo stesso numero.
+	probe := &show.Collection{Cues: slices.Clone(col.Cues)}
+	cues := make([]*show.Cue, 0, len(x.Cues))
+	for i := range x.Cues {
+		q := (&x.Cues[i]).Clone()
+		if q.ID == "" || c.idInUseLocked(q.ID) || slices.ContainsFunc(cues, func(o *show.Cue) bool { return o.ID == q.ID }) {
+			q.ID = show.NewID()
+		}
+		if q.Number == "" || probe.HasNumber(q.Number) {
+			q.Number = probe.NextNumber()
+		}
+		probe.Cues = append(probe.Cues, q)
+		cues = append(cues, q)
+	}
+	if len(cues) == 0 {
+		return nil
+	}
+	return c.doLocked(opInsertCues{colID: col.ID, index: at, cues: cues}, "")
+}
+
+func (c *Core) idInUseLocked(id string) bool {
+	q, _, _ := c.show.FindCue(id)
+	return q != nil
+}

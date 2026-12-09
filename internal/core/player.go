@@ -27,8 +27,9 @@ type ActiveCue struct {
 	Collection   string
 	Number       string
 	Name         string
-	Position     float64
+	Position     float64 // secondi dall'inizio della voce
 	Length       float64
+	FilePos      float64 // posizione nel file (secondi)
 	State        engine.VoiceState
 	Peak         float64
 	Loop         bool
@@ -61,7 +62,10 @@ type player struct {
 	clips    map[string]*clipEntry
 	cueVoice map[string]engine.VoiceID
 	voiceCue map[engine.VoiceID]string
+	offset   map[engine.VoiceID]float64 // secondi del file all'inizio della clip della voce
 	stopping map[string]bool
+
+	waves *waveforms
 
 	jobs chan prepJob
 	quit chan struct{}
@@ -73,6 +77,7 @@ func newPlayer(c *Core) *player {
 		clips:    map[string]*clipEntry{},
 		cueVoice: map[string]engine.VoiceID{},
 		voiceCue: map[engine.VoiceID]string{},
+		offset:   map[engine.VoiceID]float64{},
 		stopping: map[string]bool{},
 		jobs:     make(chan prepJob, 4096),
 		quit:     make(chan struct{}),
@@ -80,6 +85,7 @@ func newPlayer(c *Core) *player {
 	for range prepWorkers {
 		go p.worker()
 	}
+	p.waves = newWaveforms(c, p.quit)
 	return p
 }
 
@@ -111,6 +117,7 @@ func (c *Core) SetMixer(m Mixer) {
 	go p.watch(m, p.stopWatch)
 	clear(p.cueVoice)
 	clear(p.voiceCue)
+	clear(p.offset)
 	clear(p.stopping)
 	clear(p.clips)
 	p.prepareAllLocked()
@@ -189,6 +196,9 @@ func (p *player) storeClipLocked(cueID string, e *clipEntry, clip *engine.Clip, 
 	}
 	e.status, e.err, e.clip = StatusReady, nil, clip
 	p.updateAnalysisLocked(cueID, clip)
+	if q, _, _ := p.c.show.FindCue(cueID); q != nil {
+		p.waves.requestLocked(q)
+	}
 }
 
 // updateAnalysisLocked aggiorna la cache dei dati del file nella cue.
@@ -256,21 +266,32 @@ func (p *player) startLocked(cueID string) error {
 		}
 	}
 
+	return p.playLocked(q, e.clip, q.Start, voiceParams(q))
+}
+
+func voiceParams(q *show.Cue) engine.VoiceParams {
 	curve, _ := dsp.ParseCurve(q.FadeCurve)
-	vid, err := p.mixer.Start(e.clip, engine.VoiceParams{
+	return engine.VoiceParams{
 		GainDB:       q.GainDB(),
 		FadeIn:       q.FadeIn,
 		FadeOut:      q.FadeOut,
 		FadeOutAtEnd: q.FadeOutAtEnd,
 		Curve:        curve,
 		Loop:         q.Loop,
-	})
+	}
+}
+
+// playLocked avvia una voce per la cue. offset è il punto del file da cui
+// parte la clip.
+func (p *player) playLocked(q *show.Cue, clip *engine.Clip, offset float64, params engine.VoiceParams) error {
+	vid, err := p.mixer.Start(clip, params)
 	if err != nil {
 		return err
 	}
-	p.cueVoice[cueID] = vid
-	p.voiceCue[vid] = cueID
-	delete(p.stopping, cueID)
+	p.cueVoice[q.ID] = vid
+	p.voiceCue[vid] = q.ID
+	p.offset[vid] = offset
+	delete(p.stopping, q.ID)
 	p.c.emit(Event{Kind: EvPlayback})
 	return nil
 }
@@ -324,6 +345,7 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 			if ev.Kind == engine.EventEnded {
 				if cueID, ok := p.voiceCue[ev.Voice]; ok {
 					delete(p.voiceCue, ev.Voice)
+					delete(p.offset, ev.Voice)
 					if p.cueVoice[cueID] == ev.Voice {
 						delete(p.cueVoice, cueID)
 						delete(p.stopping, cueID)
@@ -356,7 +378,7 @@ func (p *player) live() []ActiveCue {
 	out := make([]ActiveCue, 0, len(voices))
 	for _, v := range voices {
 		cueID, ok := p.voiceCue[v.ID]
-		if !ok {
+		if !ok || p.cueVoice[cueID] != v.ID { // voce vecchia di una cue riavviata
 			continue
 		}
 		q, col, _ := p.c.show.FindCue(cueID)
@@ -370,7 +392,8 @@ func (p *player) live() []ActiveCue {
 		out = append(out, ActiveCue{
 			CueID: cueID, CollectionID: col.ID, Collection: col.Name,
 			Number: q.Number, Name: q.Name,
-			Position: v.Position, Length: v.Length, State: state, Peak: v.Peak, Loop: q.Loop,
+			Position: v.Position, Length: v.Length, FilePos: p.offset[v.ID] + v.Position,
+			State: state, Peak: v.Peak, Loop: q.Loop,
 		})
 	}
 	return out

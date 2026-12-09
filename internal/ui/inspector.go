@@ -1,76 +1,505 @@
 package ui
 
 import (
-	"fmt"
+	"image/color"
+	"math"
+	"slices"
+	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/show"
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/waveform"
 )
 
-// inspectorPanel mostra i dati della cue selezionata. In M2 è in sola
-// lettura; la modifica arriva in M3.
+const (
+	cueVolMinDB = -60.0 // in fondo al cursore = −∞
+	cueVolMaxDB = 12.0
+)
+
+var curveNames = []string{"equal_power", "linear", "exponential"}
+
+// inspectorPanel modifica le cue selezionate (vedi specs/05-interfaccia.md#inspector).
+// Con più cue selezionate mostra solo i campi comuni; un campo con valori
+// diversi resta vuoto.
 type inspectorPanel struct {
-	m           *MainWindow
-	form        *widget.Form
-	values      map[string]*widget.Label
+	m    *MainWindow
+	ids  []string
+	cues []*show.Cue
+
+	title       *widget.Label
 	placeholder fyne.CanvasObject
-	root        fyne.CanvasObject
+	body        *fyne.Container
+
+	// solo cue singola
+	single  *fyne.Container
+	name    *fieldEntry
+	number  *fieldEntry
+	file    *widget.Label
+	info    *widget.Label
+	trim    *fyne.Container
+	wave    *waveView
+	start   *fieldEntry
+	end     *fieldEntry
+	notes   *fieldEntry
+	notesBx *fyne.Container
+
+	// comuni
+	volSlider *widget.Slider
+	volEntry  *fieldEntry
+	volDrag   time.Time
+	syncing   bool
+	fadeIn    *fieldEntry
+	fadeOut   *fieldEntry
+	curve     *widget.Select
+	atEnd     *widget.Check
+	loop      *widget.Check
+	swatches  []*swatch
+
+	waveSrc   string
+	wavePeaks waveform.Peaks
+	waveOK    bool
+
+	root fyne.CanvasObject
 }
 
-var inspectorFields = []string{"name", "number", "file", "format", "duration", "volume", "fades", "status"}
-
 func newInspectorPanel(m *MainWindow) *inspectorPanel {
-	p := &inspectorPanel{m: m, values: map[string]*widget.Label{}}
-	p.form = widget.NewForm()
-	for _, f := range inspectorFields {
-		l := widget.NewLabel("")
-		l.Wrapping = fyne.TextWrapBreak
-		p.values[f] = l
-		p.form.Append(i18n.T("inspector."+f), l)
+	p := &inspectorPanel{m: m}
+	p.title = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	p.title.Truncation = fyne.TextTruncateEllipsis
+	esc := m.panic
+
+	// --- intestazione (cue singola)
+	p.name = newFieldEntry(false, func(ids []string, s string) bool {
+		return p.update(ids, core.CueFields{Name: &s})
+	})
+	p.number = newFieldEntry(false, func(ids []string, s string) bool {
+		return p.update(ids, core.CueFields{Number: &s})
+	})
+	p.file = widget.NewLabel("")
+	p.file.Wrapping = fyne.TextWrapBreak
+	p.file.SizeName = theme.SizeNameCaptionText
+	replace := widget.NewButtonWithIcon(i18n.T("inspector.replace_file"), theme.FileAudioIcon(), func() {
+		m.replaceFileDialog(p.ids)
+	})
+	replace.Importance = widget.LowImportance
+	p.info = widget.NewLabel("")
+	p.info.Importance = widget.LowImportance
+	p.info.Wrapping = fyne.TextWrapWord
+	head := widget.NewForm(
+		widget.NewFormItem(i18n.T("inspector.name"), p.name),
+		widget.NewFormItem(i18n.T("inspector.number"), p.number),
+	)
+	p.single = container.NewVBox(head, p.file, p.info, container.NewHBox(replace))
+
+	// --- volume e fade (comuni)
+	p.volSlider = widget.NewSlider(cueVolMinDB, cueVolMaxDB)
+	p.volSlider.Step = 0.5
+	p.volSlider.OnChanged = func(v float64) {
+		if p.syncing {
+			return
+		}
+		p.volDrag = time.Now()
+		db := v
+		if v <= cueVolMinDB {
+			db = show.MinVolumeDB
+		}
+		p.volEntry.bind(p.ids, formatVolume(db), "")
+		p.update(p.ids, core.CueFields{VolumeDB: &db})
 	}
+	p.volSlider.OnChangeEnded = func(float64) { m.win.Canvas().Unfocus() }
+	p.volEntry = newFieldEntry(false, func(ids []string, s string) bool {
+		db, err := parseDB(s)
+		if err != nil {
+			m.showWarning(i18n.T("warn.bad_number", s))
+			return false
+		}
+		return p.update(ids, core.CueFields{VolumeDB: &db})
+	})
+	p.fadeIn = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FadeIn: &v} })
+	p.fadeOut = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FadeOut: &v} })
+	labels := make([]string, len(curveNames))
+	for i, c := range curveNames {
+		labels[i] = i18n.T("curve." + c)
+	}
+	p.curve = widget.NewSelect(labels, func(s string) {
+		if p.syncing {
+			return
+		}
+		if i := slices.Index(labels, s); i >= 0 {
+			p.update(p.ids, core.CueFields{FadeCurve: &curveNames[i]})
+		}
+		m.win.Canvas().Unfocus()
+	})
+	p.curve.PlaceHolder = i18n.T("inspector.mixed")
+	p.atEnd = widget.NewCheck(i18n.T("inspector.fade_at_end"), func(on bool) {
+		if !p.syncing {
+			p.update(p.ids, core.CueFields{FadeOutAtEnd: &on})
+			m.win.Canvas().Unfocus()
+		}
+	})
+	p.loop = widget.NewCheck(i18n.T("inspector.loop"), func(on bool) {
+		if !p.syncing {
+			p.update(p.ids, core.CueFields{Loop: &on})
+			m.win.Canvas().Unfocus()
+		}
+	})
+	common := widget.NewForm(
+		widget.NewFormItem(i18n.T("inspector.volume"),
+			container.NewBorder(nil, nil, nil, fixedWidth(72, p.volEntry), p.volSlider)),
+		widget.NewFormItem(i18n.T("inspector.fade_in"), p.fadeIn),
+		widget.NewFormItem(i18n.T("inspector.fade_out"), p.fadeOut),
+		widget.NewFormItem(i18n.T("inspector.curve"), p.curve),
+	)
+	checks := container.NewVBox(p.atEnd, p.loop)
+
+	// --- taglio rapido (cue singola)
+	p.wave = newWaveView()
+	p.start = p.timeEntry(false)
+	p.end = p.timeEntry(true)
+	p.wave.onPreview = func(end bool, t float64) {
+		if end {
+			p.end.bind(p.ids, formatTimeMS(t), "")
+		} else {
+			p.start.bind(p.ids, formatTimeMS(t), "")
+		}
+	}
+	p.wave.onCommit = func(end bool, t float64) {
+		if end {
+			if d := p.duration(); d > 0 && d-t < 0.001 {
+				t = 0 // fino in fondo = fine del file
+			}
+			p.update(p.ids, core.CueFields{End: &t})
+		} else {
+			p.update(p.ids, core.CueFields{Start: &t})
+		}
+	}
+	listenStart := widget.NewButtonWithIcon(i18n.T("inspector.listen_start"), theme.MediaPlayIcon(), func() {
+		p.audition(false)
+	})
+	listenEnd := widget.NewButtonWithIcon(i18n.T("inspector.listen_end"), theme.MediaPlayIcon(), func() {
+		p.audition(true)
+	})
+	trimForm := widget.NewForm(
+		widget.NewFormItem(i18n.T("inspector.start"), p.start),
+		widget.NewFormItem(i18n.T("inspector.end"), p.end),
+	)
+	p.trim = container.NewVBox(
+		sectionTitle(i18n.T("inspector.trim")), p.wave, trimForm,
+		container.NewGridWithColumns(2, listenStart, listenEnd),
+		hint(i18n.T("inspector.trim_hint")),
+	)
+
+	// --- colore (comune) e note (cue singola)
+	swatchRow := container.NewHBox()
+	for _, name := range show.CueColors {
+		s := newSwatch(name, func() {
+			n := name
+			p.update(p.ids, core.CueFields{Color: &n})
+		})
+		p.swatches = append(p.swatches, s)
+		swatchRow.Add(s)
+	}
+	p.notes = newFieldEntry(true, func(ids []string, s string) bool {
+		return p.update(ids, core.CueFields{Notes: &s})
+	})
+	p.notes.SetMinRowsVisible(3)
+	p.notesBx = container.NewVBox(sectionTitle(i18n.T("inspector.notes")), p.notes)
+
+	for _, e := range []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.start, p.end, p.notes} {
+		e.onEscape = esc
+	}
+
+	p.body = container.NewVBox(
+		p.single,
+		widget.NewSeparator(),
+		common, checks,
+		p.trim,
+		widget.NewSeparator(),
+		sectionTitle(i18n.T("inspector.color")), swatchRow,
+		p.notesBx,
+	)
 	p.placeholder = placeholder(i18n.T("inspector.empty"))
-	p.root = container.NewBorder(sectionTitle(i18n.T("inspector.title")), nil, nil, nil,
-		container.NewStack(p.placeholder, container.NewVScroll(p.form)))
+	scroll := container.NewVScroll(container.NewPadded(p.body))
+	p.root = container.NewBorder(container.NewVBox(sectionTitle(i18n.T("inspector.title")), p.title), nil, nil, nil,
+		container.NewStack(p.placeholder, scroll))
 	return p
+}
+
+func hint(text string) fyne.CanvasObject {
+	l := widget.NewLabel(text)
+	l.Importance = widget.LowImportance
+	l.Wrapping = fyne.TextWrapWord
+	l.SizeName = theme.SizeNameCaptionText
+	return l
 }
 
 func (p *inspectorPanel) object() fyne.CanvasObject { return p.root }
 
+// update applica una modifica; false se il nucleo l'ha rifiutata.
+func (p *inspectorPanel) update(ids []string, f core.CueFields) bool {
+	if len(ids) == 0 {
+		return false
+	}
+	return p.m.exec(core.UpdateCues{IDs: ids, Fields: f})
+}
+
+func (p *inspectorPanel) secondsEntry(field func(v float64) core.CueFields) *fieldEntry {
+	return newFieldEntry(false, func(ids []string, s string) bool {
+		v, err := parseSeconds(s)
+		if err != nil {
+			p.m.showWarning(i18n.T("warn.bad_number", s))
+			return false
+		}
+		return p.update(ids, field(v))
+	})
+}
+
+func (p *inspectorPanel) timeEntry(end bool) *fieldEntry {
+	return newFieldEntry(false, func(ids []string, s string) bool {
+		v, err := parseTime(s)
+		if err != nil {
+			p.m.showWarning(i18n.T("warn.bad_time", s))
+			return false
+		}
+		if end {
+			return p.update(ids, core.CueFields{End: &v})
+		}
+		return p.update(ids, core.CueFields{Start: &v})
+	})
+}
+
+func (p *inspectorPanel) duration() float64 {
+	if len(p.cues) == 1 && p.cues[0].Analysis != nil {
+		return p.cues[0].Analysis.Duration
+	}
+	return 0
+}
+
+func (p *inspectorPanel) audition(end bool) {
+	if len(p.ids) == 1 {
+		p.m.exec(core.AuditionCue{ID: p.ids[0], End: end})
+	}
+}
+
+// ---------------------------------------------------------------- aggiornamento
+
 func (p *inspectorPanel) refresh() {
-	q := p.m.selectedCue()
-	if q == nil {
-		p.form.Hide()
+	ids := p.m.selectedIDs()
+	cues := make([]*show.Cue, 0, len(ids))
+	for _, id := range ids {
+		if q, _, _ := p.m.snap.Show.FindCue(id); q != nil {
+			cues = append(cues, q)
+		}
+	}
+	p.ids, p.cues = ids, cues
+	if len(cues) == 0 {
+		p.flushEntries()
+		p.title.SetText("")
+		p.body.Hide()
 		p.placeholder.Show()
 		return
 	}
 	p.placeholder.Hide()
-	p.form.Show()
-	set := func(k, v string) { p.values[k].SetText(v) }
-	set("name", q.Name)
-	set("number", q.Number)
-	file := ""
-	if q.AudioFile != nil {
-		file = *q.AudioFile
-	}
-	set("file", file)
-	if a := q.Analysis; a != nil && a.SampleRate > 0 {
-		set("format", i18n.T("inspector.format_value", a.SampleRate, a.Channels))
+	p.body.Show()
+	q := cues[0]
+	multi := len(cues) > 1
+	p.syncing = true
+	defer func() { p.syncing = false }()
+
+	if multi {
+		p.title.SetText(i18n.T("inspector.multi", len(cues)))
+		p.single.Hide()
+		p.trim.Hide()
+		p.notesBx.Hide()
 	} else {
-		set("format", "—")
+		p.title.SetText(q.Number + " · " + q.Name)
+		p.single.Show()
+		p.trim.Show()
+		p.notesBx.Show()
+		p.name.bind(ids, q.Name, "")
+		p.number.bind(ids, q.Number, "")
+		p.notes.bind(ids, q.Notes, i18n.T("inspector.notes_placeholder"))
+		file := ""
+		if q.AudioFile != nil {
+			file = *q.AudioFile
+		}
+		p.file.SetText(file)
+		p.info.SetText(p.infoText(q))
+		p.refreshTrim(q)
+	}
+
+	mixed := i18n.T("inspector.mixed")
+	// Volume.
+	vol, same := common(cues, func(q *show.Cue) float64 { return q.VolumeDB })
+	if time.Since(p.volDrag) > 500*time.Millisecond {
+		p.volSlider.SetValue(math.Max(cueVolMinDB, math.Min(cueVolMaxDB, vol)))
+		if same {
+			p.volEntry.bind(ids, formatVolume(vol), "")
+		} else {
+			p.volEntry.bind(ids, "", mixed)
+		}
+	}
+	bindNumber := func(e *fieldEntry, get func(q *show.Cue) float64) {
+		if v, same := common(cues, get); same {
+			e.bind(ids, formatNumber(v, 3), "")
+		} else {
+			e.bind(ids, "", mixed)
+		}
+	}
+	bindNumber(p.fadeIn, func(q *show.Cue) float64 { return q.FadeIn })
+	bindNumber(p.fadeOut, func(q *show.Cue) float64 { return q.FadeOut })
+	if c, same := common(cues, func(q *show.Cue) string { return q.FadeCurve }); same && slices.Contains(curveNames, c) {
+		p.curve.SetSelectedIndex(slices.Index(curveNames, c))
+	} else {
+		p.curve.ClearSelected()
+	}
+	bindCheck(p.atEnd, cues, func(q *show.Cue) bool { return q.FadeOutAtEnd })
+	bindCheck(p.loop, cues, func(q *show.Cue) bool { return q.Loop })
+	col, same := common(cues, func(q *show.Cue) string { return q.Color })
+	for _, s := range p.swatches {
+		s.setSelected(same && s.name == col)
+	}
+}
+
+// flushEntries applica i campi in modifica prima che spariscano.
+func (p *inspectorPanel) flushEntries() {
+	for _, e := range []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.start, p.end, p.notes} {
+		e.commit()
+	}
+}
+
+func (p *inspectorPanel) infoText(q *show.Cue) string {
+	parts := []string{}
+	if a := q.Analysis; a != nil && a.SampleRate > 0 {
+		parts = append(parts, i18n.T("inspector.format_value", a.SampleRate, a.Channels))
+		parts = append(parts, i18n.T("inspector.file_duration", formatTimeMS(a.Duration)))
 	}
 	if d, ok := q.Duration(); ok {
-		set("duration", formatTime(d))
-	} else {
-		set("duration", "—")
+		parts = append(parts, i18n.T("inspector.cue_duration", formatTimeMS(d)))
 	}
-	set("volume", formatVolume(q.GainDB())+" dB")
-	set("fades", fmt.Sprintf("%s s / %s s", formatSeconds(q.FadeIn), formatSeconds(q.FadeOut)))
-	set("status", statusLabel(p.m.snap.Status[q.ID], p.m.snap.Active[q.ID]))
+	parts = append(parts, statusLabel(p.m.snap.Status[q.ID], p.m.snap.Active[q.ID]))
+	return strings.Join(parts, " · ")
 }
+
+func (p *inspectorPanel) refreshTrim(q *show.Cue) {
+	dur := 0.0
+	src := ""
+	if a := q.Analysis; a != nil {
+		dur, src = a.Duration, a.Waveform
+	}
+	if src != p.waveSrc {
+		p.waveSrc = src
+		p.wavePeaks, p.waveOK = waveform.Decode(src)
+	}
+	p.wave.set(p.wavePeaks, p.waveOK, dur, q.Start, q.EndSeconds())
+	p.start.bind(p.ids, formatTimeMS(q.Start), "")
+	if q.End != nil {
+		p.end.bind(p.ids, formatTimeMS(*q.End), "")
+	} else {
+		p.end.bind(p.ids, "", i18n.T("inspector.end_of_file"))
+	}
+	p.updateLive()
+}
+
+// updateLive sposta la posizione di riproduzione sulla forma d'onda (~30 Hz).
+func (p *inspectorPanel) updateLive() {
+	if len(p.ids) != 1 {
+		return
+	}
+	if a, ok := p.m.live[p.ids[0]]; ok {
+		p.wave.setPlayhead(a.FilePos)
+	} else {
+		p.wave.setPlayhead(-1)
+	}
+}
+
+func common[T comparable](cues []*show.Cue, get func(q *show.Cue) T) (T, bool) {
+	v := get(cues[0])
+	for _, q := range cues[1:] {
+		if get(q) != v {
+			return v, false
+		}
+	}
+	return v, true
+}
+
+func bindCheck(c *widget.Check, cues []*show.Cue, get func(q *show.Cue) bool) {
+	v, same := common(cues, get)
+	if same {
+		c.SetChecked(v)
+	} else {
+		c.Partial = true
+		c.Refresh()
+	}
+}
+
+// ---------------------------------------------------------------- colori
+
+// swatch è un quadratino di colore cliccabile.
+type swatch struct {
+	widget.BaseWidget
+	name     string
+	selected bool
+	onTap    func()
+	rect     *canvas.Rectangle
+}
+
+func newSwatch(name string, onTap func()) *swatch {
+	s := &swatch{name: name, onTap: onTap}
+	fill := color.Color(color.Transparent)
+	if c, ok := cueColors[name]; ok {
+		fill = c
+	}
+	s.rect = canvas.NewRectangle(fill)
+	s.rect.CornerRadius = 4
+	s.rect.StrokeColor = theme.Color(theme.ColorNameDisabled)
+	s.rect.StrokeWidth = 1
+	s.ExtendBaseWidget(s)
+	return s
+}
+
+func (s *swatch) setSelected(on bool) {
+	if on == s.selected {
+		return
+	}
+	s.selected = on
+	if on {
+		s.rect.StrokeColor, s.rect.StrokeWidth = theme.Color(theme.ColorNameForeground), 3
+	} else {
+		s.rect.StrokeColor, s.rect.StrokeWidth = theme.Color(theme.ColorNameDisabled), 1
+	}
+	s.rect.Refresh()
+}
+
+func (s *swatch) Tapped(*fyne.PointEvent) {
+	if s.onTap != nil {
+		s.onTap()
+	}
+}
+
+func (s *swatch) MinSize() fyne.Size { return fyne.NewSize(26, 26) }
+
+func (s *swatch) CreateRenderer() fyne.WidgetRenderer {
+	var cross fyne.CanvasObject = layout.NewSpacer()
+	if s.name == "" { // "nessun colore": una barra diagonale
+		l := canvas.NewLine(theme.Color(theme.ColorNameDisabled))
+		l.StrokeWidth = 2
+		l.Position1, l.Position2 = fyne.NewPos(5, 21), fyne.NewPos(21, 5)
+		cross = container.NewWithoutLayout(l)
+	}
+	return widget.NewSimpleRenderer(container.NewStack(s.rect, cross))
+}
+
+// ---------------------------------------------------------------- stato
 
 func statusLabel(s core.CueStatus, active bool) string {
 	if active {

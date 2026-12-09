@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -171,6 +172,8 @@ type cueRow struct {
 	follow   *widget.Label
 	content  fyne.CanvasObject
 	wasLive  bool
+	color    string
+	mods     fyne.KeyModifier // modificatori dell'ultimo click
 }
 
 func newCueRow(l *cueList) *cueRow {
@@ -198,6 +201,7 @@ func (r *cueRow) CreateRenderer() fyne.WidgetRenderer {
 
 func (r *cueRow) bind(q *show.Cue) {
 	r.cueID = q.ID
+	r.color = q.Color
 	r.number.SetText(q.Number)
 	r.name.SetText(q.Name)
 	if d, ok := q.Duration(); ok {
@@ -223,10 +227,12 @@ func (r *cueRow) applyStyle() {
 	status := m.snap.Status[r.cueID]
 	_, live := m.live[r.cueID]
 	switch {
-	case r.cueID == m.selCueID:
+	case m.sel[r.cueID]:
 		r.bg.FillColor = theme.Color(theme.ColorNameSelection)
 	case status == core.StatusMissing || status == core.StatusError:
 		r.bg.FillColor = withAlpha(ColorError, 0x30)
+	case r.color != "":
+		r.bg.FillColor = withAlpha(cueColors[r.color], 0x38)
 	default:
 		r.bg.FillColor = color.Transparent
 	}
@@ -279,8 +285,12 @@ func (r *cueRow) updateLive() {
 	r.bar.Refresh() // rifà il layout della barra con la nuova frazione
 }
 
+func (r *cueRow) MouseDown(e *desktop.MouseEvent) { r.mods = e.Modifier }
+func (r *cueRow) MouseUp(*desktop.MouseEvent)     {}
+
 func (r *cueRow) Tapped(*fyne.PointEvent) {
-	r.l.m.selectCue(r.cueID)
+	r.l.m.win.Canvas().Unfocus() // i tasti tornano alla lista
+	r.l.m.clickCue(r.cueID, r.mods)
 }
 
 func (r *cueRow) DoubleTapped(*fyne.PointEvent) {
@@ -290,15 +300,25 @@ func (r *cueRow) DoubleTapped(*fyne.PointEvent) {
 
 func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	m := r.l.m
-	m.selectCue(r.cueID)
+	m.win.Canvas().Unfocus()
+	if !m.sel[r.cueID] { // il tasto destro su una cue fuori selezione la seleziona
+		m.selectCue(r.cueID)
+	}
 	id := r.cueID
+	paste := item(i18n.T("menu.edit.paste"), m.paste)
+	paste.Disabled = len(m.clipboard) == 0
 	menu := fyne.NewMenu("",
 		item(i18n.T("menu.playback.toggle"), func() { m.exec(core.ToggleCue{ID: id}) }),
+		item(i18n.T("menu.playback.pause_cue"), func() { m.exec(core.PauseCue{ID: id}) }),
 		item(i18n.T("menu.playback.stop_cue"), func() { m.exec(core.StopCue{ID: id}) }),
 		item(i18n.T("menu.playback.cut_cue"), func() { m.exec(core.CutCue{ID: id}) }),
 		fyne.NewMenuItemSeparator(),
-		item(i18n.T("menu.edit.move_up"), func() { m.exec(core.MoveCue{ID: id, Delta: -1}) }),
-		item(i18n.T("menu.edit.move_down"), func() { m.exec(core.MoveCue{ID: id, Delta: +1}) }),
+		item(i18n.T("menu.edit.cut"), m.cutSelected),
+		item(i18n.T("menu.edit.copy"), m.copySelected),
+		paste,
+		fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.edit.move_up"), func() { m.moveSelected(-1) }),
+		item(i18n.T("menu.edit.move_down"), func() { m.moveSelected(+1) }),
 		fyne.NewMenuItemSeparator(),
 		item(i18n.T("menu.edit.remove_cue"), m.removeSelected),
 	)

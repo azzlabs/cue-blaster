@@ -28,3 +28,13 @@ func (t darkTheme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Co
 	}
 	return t.Theme.Color(name, theme.VariantDark)
 }
+
+// cueColors sono i colori delle cue (Cue.Color), nell'ordine di show.CueColors.
+var cueColors = map[string]color.NRGBA{
+	"red":    {R: 0xe5, G: 0x48, B: 0x4d, A: 0xff},
+	"orange": {R: 0xf7, G: 0x6b, B: 0x15, A: 0xff},
+	"yellow": {R: 0xff, G: 0xc5, B: 0x3d, A: 0xff},
+	"green":  {R: 0x46, G: 0xa7, B: 0x58, A: 0xff},
+	"blue":   {R: 0x00, G: 0x90, B: 0xff, A: 0xff},
+	"purple": {R: 0x8e, G: 0x4e, B: 0xc6, A: 0xff},
+}

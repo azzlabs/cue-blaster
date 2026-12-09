@@ -2,6 +2,7 @@
 package main
 
 import (
+	"fmt"
 	"image/png"
 	"log/slog"
 	"os"
@@ -48,6 +49,13 @@ func main() {
 
 	if len(os.Args) > 1 {
 		w.OpenAtStartup(os.Args[1])
+	}
+	var ww, wh float32
+	if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_WINSIZE"), "%fx%f", &ww, &wh); err == nil {
+		w.Window().Resize(fyne.NewSize(ww, wh))
+	}
+	if os.Getenv("CUEBLASTER_SELECT") != "" {
+		go func() { time.Sleep(1500 * time.Millisecond); w.DevSelectFirst() }()
 	}
 	if os.Getenv("CUEBLASTER_AUTOPLAY") != "" {
 		go devAutoplay(c)

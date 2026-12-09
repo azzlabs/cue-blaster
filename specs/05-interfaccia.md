@@ -44,7 +44,8 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 - Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
 - Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive; trascinare un'immagine **sopra** una cue audio (o viceversa) le unisce in una cue immagine + audio.
 - Riordino con `⌥↑`/`⌥↓` o dal menu contestuale (tasto destro), taglia/copia/incolla tra collezioni (M3), elimina con `Canc` (con conferma se attiva).
-- Selezione multipla per modificare insieme volume, fade e concatenazione.
+- Selezione multipla: `Cmd/Ctrl+click` aggiunge o toglie una cue, `Shift+click` seleziona l'intervallo, `Cmd/Ctrl+A` tutta la collezione. Con più cue l'inspector mostra solo i campi comuni (volume, fade, curva, fade a fine cue, loop, colore; concatenazione da M4); un campo con valori diversi resta vuoto con la scritta "(diversi)" e scriverci lo applica a tutte.
+- Taglia/copia/incolla (`Cmd/Ctrl+X/C/V`, anche dal menu contestuale): si incolla dopo l'ultima cue selezionata, anche in un'altra collezione. Le copie hanno ID nuovi; il numero resta se è libero nella collezione di arrivo, altrimenti diventa il primo intero libero. Il colore della cue tinge la riga.
 - "Imposta playhead qui" (click sul margine o `Shift+Invio`).
 
 ### Pannello "In riproduzione"
@@ -53,7 +54,11 @@ Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzament
 
 ### Inspector
 
-Modifica della cue selezionata: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsante "Ascolta" per provare il punto di inizio/fine.
+Modifica della cue selezionata: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsanti "Ascolta inizio" e "Ascolta fine" per provare i punti di taglio.
+
+- I campi si applicano con `Invio` o uscendo dal campo; i tempi accettano `m:ss.mmm`, `h:mm:ss.mmm` o secondi, con virgola o punto. Un valore non valido torna a quello precedente con un avviso nella barra di stato.
+- Volume, loop e fine valgono subito anche sulla cue in riproduzione; il cursore del volume va da −∞ (in fondo, −60 dB) a +12 dB.
+- La forma d'onda è scalata sul picco del file, così anche i brani bassi restano leggibili. Il punto di riproduzione si muove sopra.
 
 Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
 
@@ -88,8 +93,13 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
 | `Cmd/Ctrl+1…9`     | Passa alla collezione N                        |
 | `Cmd/Ctrl+S`, `O`, `N` | Salva, apri, nuovo show                    |
 | `Cmd/Ctrl+Z` / `Shift+Z` | Annulla / ripeti modifiche al modello   |
+| `Cmd/Ctrl+X` / `C` / `V` / `A` | Taglia / copia / incolla / seleziona tutte le cue |
 
-La barra spaziatrice deve funzionare come GO anche se il focus è sulla lista; nei campi di testo dell'inspector torna al comportamento normale. `Esc` funziona **sempre**.
+La barra spaziatrice deve funzionare come GO anche se il focus è sulla lista; nei campi di testo dell'inspector torna al comportamento normale, e così le scorciatoie di modifica (`Cmd/Ctrl+Z`, `X`, `C`, `V`, `A` agiscono sul testo). `Esc` funziona **sempre**: in un campo applica il valore, esce dal campo e ferma tutto.
+
+### Annulla / ripeti
+
+Ogni modifica al modello (proprietà delle cue, aggiunta, eliminazione, spostamento, incolla, collezioni, `I`/`O`) è un'operazione invertibile con ID stabili. Le regolazioni continue (cursore del volume, campi numerici) sugli stessi campi delle stesse cue, a meno di 2 s l'una dall'altra, si annullano in un passo solo. Riproduzione e volume master non entrano nella cronologia. Nuovo show e apertura svuotano la cronologia; il salvataggio no.
 
 ⏭ Fase 2: tasti personalizzabili, hotkey per singola cue (modalità "soundboard"), controllo MIDI/OSC.
 

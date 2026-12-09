@@ -50,10 +50,12 @@ type MainWindow struct {
 	audio   AudioInfo
 	version string
 
-	snap     core.Snapshot
-	live     map[string]core.ActiveCue
-	colID    string // collezione attiva
-	selCueID string // cue selezionata
+	snap      core.Snapshot
+	live      map[string]core.ActiveCue
+	colID     string          // collezione attiva
+	selCueID  string          // cue principale della selezione (ancora per Shift+click)
+	sel       map[string]bool // cue selezionate (contiene selCueID)
+	clipboard []show.Cue      // cue copiate
 
 	menu      *fyne.MainMenu
 	sidebar   *collectionsPanel
@@ -64,6 +66,7 @@ type MainWindow struct {
 	status    *widget.Label
 	warning   string
 	warnUntil time.Time
+	warnIsErr bool
 
 	lastEsc        time.Time
 	refreshPending atomic.Bool
@@ -79,6 +82,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, version string) 
 		audio:   audio,
 		version: version,
 		live:    map[string]core.ActiveCue{},
+		sel:     map[string]bool{},
 		stop:    make(chan struct{}),
 	}
 	m.snap = c.Snapshot()
@@ -119,7 +123,7 @@ func (m *MainWindow) buildContent() fyne.CanvasObject {
 	center := container.NewVSplit(m.cues.object(), m.active.object())
 	center.Offset = 0.68
 	right := container.NewHSplit(center, m.inspector.object())
-	right.Offset = 0.76
+	right.Offset = 0.72
 	main := container.NewHSplit(m.sidebar.object(), right)
 	main.Offset = 0.17
 
@@ -163,13 +167,23 @@ func (m *MainWindow) refresh(reset bool) {
 	cols := m.snap.Show.Collections
 	if reset || m.collection() == nil {
 		m.colID, m.selCueID = "", ""
+		clear(m.sel)
 		if len(cols) > 0 {
 			m.colID = cols[0].ID
 		}
 	}
-	if m.selCueID != "" {
-		if q, _, _ := m.snap.Show.FindCue(m.selCueID); q == nil {
-			m.selCueID = ""
+	// La selezione resta solo sulle cue ancora presenti nella collezione attiva.
+	col := m.collection()
+	for id := range m.sel {
+		if col == nil || col.IndexOf(id) < 0 {
+			delete(m.sel, id)
+		}
+	}
+	if !m.sel[m.selCueID] {
+		m.selCueID = ""
+		for _, id := range m.selectedIDs() {
+			m.selCueID = id
+			break
 		}
 	}
 	m.sidebar.refresh()
@@ -197,14 +211,73 @@ func (m *MainWindow) selectCollection(id string) {
 		return
 	}
 	m.colID, m.selCueID = id, ""
+	clear(m.sel)
 	m.cues.refresh()
 	m.inspector.refresh()
+	m.refreshMenu()
 }
 
+// selectCue seleziona una sola cue.
 func (m *MainWindow) selectCue(id string) {
+	clear(m.sel)
+	if id != "" {
+		m.sel[id] = true
+	}
 	m.selCueID = id
+	m.selectionChanged()
+}
+
+// clickCue gestisce il click su una cue: Cmd/Ctrl aggiunge o toglie, Shift
+// seleziona l'intervallo dall'ultima cue scelta.
+func (m *MainWindow) clickCue(id string, mods fyne.KeyModifier) {
+	col := m.collection()
+	switch {
+	case mods&fyne.KeyModifierShortcutDefault != 0:
+		if m.sel[id] && len(m.sel) > 1 {
+			delete(m.sel, id)
+			if m.selCueID == id {
+				m.selCueID = m.selectedIDs()[0]
+			}
+		} else {
+			m.sel[id] = true
+			m.selCueID = id
+		}
+		m.selectionChanged()
+	case mods&fyne.KeyModifierShift != 0 && col != nil && m.selCueID != "":
+		a, b := col.IndexOf(m.selCueID), col.IndexOf(id)
+		if a < 0 || b < 0 {
+			m.selectCue(id)
+			return
+		}
+		clear(m.sel)
+		for i := min(a, b); i <= max(a, b); i++ {
+			m.sel[col.Cues[i].ID] = true
+		}
+		m.selectionChanged() // l'ancora resta dov'era
+	default:
+		m.selectCue(id)
+	}
+}
+
+func (m *MainWindow) selectionChanged() {
 	m.cues.refreshSelection()
 	m.inspector.refresh()
+	m.refreshMenu()
+}
+
+// selectedIDs restituisce le cue selezionate nell'ordine della collezione.
+func (m *MainWindow) selectedIDs() []string {
+	col := m.collection()
+	if col == nil {
+		return nil
+	}
+	out := []string{}
+	for _, q := range col.Cues {
+		if m.sel[q.ID] {
+			out = append(out, q.ID)
+		}
+	}
+	return out
 }
 
 func (m *MainWindow) updateTitle() {
@@ -238,6 +311,7 @@ func (m *MainWindow) runLive() {
 				m.transport.meter.Push(peak, now)
 				m.active.update(live, now)
 				m.cues.updateLive()
+				m.inspector.updateLive()
 				if slowTick {
 					m.refreshStatus()
 				}
@@ -251,6 +325,10 @@ func (m *MainWindow) runLive() {
 // exec esegue un comando e mostra l'eventuale errore.
 func (m *MainWindow) exec(cmd core.Command) bool {
 	if err := m.core.Execute(cmd); err != nil {
+		if errors.Is(err, core.ErrNotPlaying) {
+			m.showWarning(i18n.T("warn.not_playing"))
+			return false
+		}
 		var ign *core.IgnoredFilesError
 		if errors.As(err, &ign) {
 			m.showWarning(i18n.T("warn.ignored_files", len(ign.Files)))
@@ -293,27 +371,24 @@ func (m *MainWindow) panic() {
 }
 
 func (m *MainWindow) removeSelected() {
-	q := m.selectedCue()
-	if q == nil {
+	ids := m.selectedIDs()
+	if len(ids) == 0 {
 		return
 	}
-	id := q.ID
-	do := func() {
-		col := m.collection()
-		next := ""
-		if col != nil {
-			if i := col.IndexOf(id); i >= 0 && i+1 < len(col.Cues) {
-				next = col.Cues[i+1].ID
-			} else if i > 0 {
-				next = col.Cues[i-1].ID
-			}
-		}
-		if m.exec(core.RemoveCues{IDs: []string{id}}) {
-			m.selCueID = next
+	active := 0
+	for _, id := range ids {
+		if m.snap.Active[id] {
+			active++
 		}
 	}
-	if m.snap.Active[id] {
-		dialog.ShowConfirm(i18n.T("confirm.remove_active.title"), i18n.T("confirm.remove_active.body", q.Name),
+	do := func() {
+		next := m.neighbourAfterRemoval(ids)
+		if m.exec(core.RemoveCues{IDs: ids}) {
+			m.selectCue(next)
+		}
+	}
+	if active > 0 {
+		dialog.ShowConfirm(i18n.T("confirm.remove_active.title"), i18n.T("confirm.remove_active.body", active),
 			func(ok bool) {
 				if ok {
 					do()
@@ -324,9 +399,34 @@ func (m *MainWindow) removeSelected() {
 	do()
 }
 
+// neighbourAfterRemoval sceglie la cue da selezionare dopo aver tolto ids:
+// la prima che segue l'ultima tolta, altrimenti quella prima della prima.
+func (m *MainWindow) neighbourAfterRemoval(ids []string) string {
+	col := m.collection()
+	if col == nil || len(ids) == 0 {
+		return ""
+	}
+	gone := map[string]bool{}
+	for _, id := range ids {
+		gone[id] = true
+	}
+	last := col.IndexOf(ids[len(ids)-1])
+	for i := last + 1; i < len(col.Cues); i++ {
+		if !gone[col.Cues[i].ID] {
+			return col.Cues[i].ID
+		}
+	}
+	for i := col.IndexOf(ids[0]) - 1; i >= 0; i-- {
+		if !gone[col.Cues[i].ID] {
+			return col.Cues[i].ID
+		}
+	}
+	return ""
+}
+
 func (m *MainWindow) moveSelected(delta int) {
-	if m.selCueID != "" {
-		m.exec(core.MoveCue{ID: m.selCueID, Delta: delta})
+	if ids := m.selectedIDs(); len(ids) > 0 {
+		m.exec(core.MoveCues{IDs: ids, Delta: delta})
 	}
 }
 
@@ -381,14 +481,25 @@ func (m *MainWindow) stepMaster(delta float64) {
 // ---------------------------------------------------------------- stato e avvisi
 
 func (m *MainWindow) showWarning(msg string) {
-	m.warning, m.warnUntil = msg, time.Now().Add(8*time.Second)
+	m.warning, m.warnUntil, m.warnIsErr = msg, time.Now().Add(8*time.Second), true
+	m.refreshStatus()
+}
+
+// showInfo mostra un messaggio informativo nella barra di stato.
+func (m *MainWindow) showInfo(msg string) {
+	m.warning, m.warnUntil, m.warnIsErr = msg, time.Now().Add(4*time.Second), false
 	m.refreshStatus()
 }
 
 func (m *MainWindow) refreshStatus() {
 	if m.warning != "" && time.Now().Before(m.warnUntil) {
-		m.status.Importance = widget.WarningImportance
-		m.status.SetText("⚠ " + m.warning)
+		if m.warnIsErr {
+			m.status.Importance = widget.WarningImportance
+			m.status.SetText("⚠ " + m.warning)
+		} else {
+			m.status.Importance = widget.SuccessImportance
+			m.status.SetText(m.warning)
+		}
 		return
 	}
 	m.status.Importance = widget.MediumImportance
@@ -423,12 +534,21 @@ func (m *MainWindow) registerKeys() {
 			m.moveSelection(-1)
 		case fyne.KeyDown:
 			m.moveSelection(+1)
+		case fyne.KeyP:
+			m.pauseSelected()
+		case fyne.KeyI:
+			m.setPointHere(false)
+		case fyne.KeyO:
+			m.setPointHere(true)
 		}
 	})
 	add := func(key fyne.KeyName, mod fyne.KeyModifier, f func()) {
 		c.AddShortcut(&desktop.CustomShortcut{KeyName: key, Modifier: mod}, func(fyne.Shortcut) { f() })
 	}
 	add(fyne.KeyS, fyne.KeyModifierShift, func() { m.stopSelected(true) })
+	add(fyne.KeyP, fyne.KeyModifierShift, func() { m.exec(core.PauseAll{}) })
+	add(fyne.KeyI, fyne.KeyModifierAlt, func() { m.resetPoint(false) })
+	add(fyne.KeyO, fyne.KeyModifierAlt, func() { m.resetPoint(true) })
 	add(fyne.KeyUp, fyne.KeyModifierAlt, func() { m.moveSelected(-1) })
 	add(fyne.KeyDown, fyne.KeyModifierAlt, func() { m.moveSelected(+1) })
 	add(fyne.KeyUp, fyne.KeyModifierShortcutDefault, func() { m.stepMaster(+1) })
@@ -487,3 +607,13 @@ func (m *MainWindow) DeviceLost(name string) {
 
 // OpenAtStartup apre uno show passato da riga di comando.
 func (m *MainWindow) OpenAtStartup(path string) { m.openPath(path) }
+
+// DevSelectFirst seleziona la prima cue della collezione attiva (solo
+// sviluppo: screenshot dell'inspector).
+func (m *MainWindow) DevSelectFirst() {
+	fyne.Do(func() {
+		if c := m.collection(); c != nil && len(c.Cues) > 0 {
+			m.selectCue(c.Cues[0].ID)
+		}
+	})
+}

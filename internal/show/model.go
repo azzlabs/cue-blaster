@@ -288,3 +288,34 @@ func (c *Collection) IndexOf(cueID string) int {
 	}
 	return -1
 }
+
+// Clone restituisce una copia profonda della cue.
+func (q *Cue) Clone() *Cue { return cloneJSON(q) }
+
+// Clone restituisce una copia profonda della collezione.
+func (c *Collection) Clone() *Collection { return cloneJSON(c) }
+
+func cloneJSON[T any](v *T) *T {
+	data, err := json.Marshal(v)
+	if err != nil {
+		panic(err) // il modello è sempre serializzabile
+	}
+	var out T
+	if err := json.Unmarshal(data, &out); err != nil {
+		panic(err)
+	}
+	return &out
+}
+
+// HasNumber dice se un numero è già usato nella collezione.
+func (c *Collection) HasNumber(n string) bool {
+	for _, q := range c.Cues {
+		if q.Number == n {
+			return true
+		}
+	}
+	return false
+}
+
+// Colori delle cue (Cue.Color). "" = nessun colore.
+var CueColors = []string{"", "red", "orange", "yellow", "green", "blue", "purple"}
