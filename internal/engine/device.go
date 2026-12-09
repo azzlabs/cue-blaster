@@ -55,7 +55,7 @@ func (s *System) PlaybackDevices() ([]DeviceInfo, error) {
 // OutputConfig configura l'apertura di un'uscita.
 type OutputConfig struct {
 	DeviceID     string // vuoto = dispositivo predefinito
-	BufferFrames int    // dimensione del periodo; 0 = 512
+	BufferFrames int    // dimensione del periodo; 0 = 1024
 	SampleRate   int    // 0 = frequenza nativa del dispositivo
 }
 
@@ -78,7 +78,7 @@ var ErrNoDevice = errors.New("dispositivo audio non trovato")
 // OpenOutput apre e avvia un'uscita stereo float32.
 func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 	if cfg.BufferFrames <= 0 {
-		cfg.BufferFrames = 512
+		cfg.BufferFrames = 1024
 	}
 
 	dc := malgo.DefaultDeviceConfig(malgo.Playback)

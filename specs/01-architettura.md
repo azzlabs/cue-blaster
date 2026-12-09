@@ -103,8 +103,8 @@ Quando una collezione viene aperta, per ogni cue si **pre-decodificano i primi s
 
 ## Requisiti non funzionali
 
-- Latenza comando → uscita < 20 ms con buffer di default (**512 frame** a 48 kHz ≈ 11 ms, più la latenza del driver). Buffer configurabile da **Audio → Buffer** (128–2048).
-  - Nota M0: su macOS, con 256 frame, all'avvio si sono sentiti tagli su un monitor HDMI/DisplayPort e sugli altoparlanti integrati, senza ritardi misurati nel callback; dopo un passaggio a 512 il problema non si è ripresentato nemmeno tornando a 256. Default prudente a 512 finché la causa non è chiara.
+- Latenza comando → uscita ≈ 25 ms con il buffer di default (**1024 frame** a 48 kHz ≈ 21 ms, più la latenza del driver). Buffer configurabile da **Audio → Buffer** (128–2048): con schede audio dedicate si può scendere a 256 (≈ 5 ms).
+  - Nota M0–M1 (macOS, Mac mini M4, monitor HDMI/DisplayPort e altoparlanti integrati): con 256 e 512 frame la **prima** riproduzione dopo un periodo di inattività può scattare, mentre le successive sono pulite; con 1024 è sempre pulita. Il callback non registra ritardi (intervalli regolari, mixer < 2 % del periodo, nessun underrun di voce) e su macOS il periodo di miniaudio coincide con il buffer di I/O di CoreAudio: il problema è a valle del nostro codice. Da qui il default prudente a 1024.
 - Almeno **32 voci simultanee** senza underrun su un portatile di fascia media.
 - Underrun del dispositivo contati e mostrati nella barra di stato.
 - La UI resta reattiva durante analisi loudness e caricamenti: queste attività girano in background con avanzamento.

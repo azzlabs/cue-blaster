@@ -25,6 +25,8 @@ Il volume master si cambia con una rampa di 50 ms; un volume master a −∞ sil
 
 Per sincronizzare i video (vedi [08](08-video.md#sincronizzazione)) il motore pubblica, per ogni voce, la **posizione udibile**: frame letti dal file meno la latenza di uscita del dispositivo (riportata da miniaudio), insieme all'istante di sistema a cui si riferisce. Così chi legge può stimare la posizione corrente senza interrogare il thread audio.
 
+> Stato M1: viene pubblicata la posizione dei frame consumati dal mixer (`VoiceStatus.Position`); la correzione per la latenza del dispositivo e l'istante di riferimento arrivano con il video (M8), che è l'unico a richiedere quella precisione.
+
 Anche le cue immagine senza audio hanno una voce, **silenziosa**: non legge file, avanza e basta. In questo modo durata, fade, concatenazione e fine cue sono gestiti tutti dal motore, nello stesso modo.
 
 ## Mixer
@@ -81,10 +83,12 @@ Il fade-out è la curva speculare. Il guadagno si calcola **per frame** (non per
 
 ### Regole
 
-- Uno stop durante un fade-in parte dal guadagno corrente (nessun salto).
+- La dissolvenza è una posizione `x` ∈ [0, 1] sulla curva che si muove a velocità costante (`1/durata` per frame). Uno stop durante un fade-in parte dal guadagno corrente (nessun salto): da metà fade-in, uno stop con fade di 2 s arriva a zero in 1 s.
 - Uno stop durante un fade-out già in corso: si tiene il fade che termina prima.
 - Uno stop secco interrompe qualsiasi fade con la rampa di 5 ms.
-- Fade-out automatico a fine cue (`fade_out_at_end`): il motore lo avvia quando mancano `fade_out` secondi a `end`. Se la cue è più corta di `fade_in + fade_out`, i due fade vengono scalati in proporzione.
+- Fade-out automatico a fine cue (`fade_out_at_end`): il motore lo avvia quando mancano `fade_out` secondi a `end`. Se la cue è più corta di `fade_in + fade_out`, i due fade vengono scalati in proporzione. La voce finisce con motivo **fine naturale**, non stop: la concatenazione scatta (vedi [04](04-cue-riproduzione.md#concatenazione)).
+- Seek: il nuovo stream viene aperto e riempito (fino a 200 ms di audio, massimo 300 ms di attesa) **prima** dello scambio, che avviene con una micro-rampa di 5 ms in uscita e 5 ms in entrata.
+- Il mixer legge a sotto-blocchi: durante una micro-rampa di pausa o di seek legge solo fino alla fine della rampa, così nessun campione va perso e la ripresa riparte esattamente dove si era fermata.
 
 ## Meter
 

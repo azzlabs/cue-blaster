@@ -17,9 +17,9 @@ const (
 	prefBuffer   = "audio.buffer_frames"
 )
 
-// defaultBuffer: 512 frame (≈ 11 ms a 48 kHz). Vedi la nota M0 in
+// defaultBuffer: 1024 frame (≈ 21 ms a 48 kHz). Vedi la nota in
 // specs/01-architettura.md#requisiti-non-funzionali.
-const defaultBuffer = 512
+const defaultBuffer = 1024
 
 const (
 	toneFreq    = 440

@@ -79,3 +79,31 @@ func TestSineFrequency(t *testing.T) {
 		t.Fatalf("attraversamenti = %d, voglio ~1000", crossings)
 	}
 }
+
+func TestCurves(t *testing.T) {
+	for _, c := range []Curve{CurveEqualPower, CurveLinear, CurveExponential} {
+		if c.Shape(0) != 0 || c.Shape(1) != 1 || c.Shape(-1) != 0 || c.Shape(2) != 1 {
+			t.Errorf("%s: estremi errati", c)
+		}
+		prev := 0.0
+		for i := 1; i <= 100; i++ {
+			v := c.Shape(float64(i) / 100)
+			if v < prev {
+				t.Fatalf("%s: non monotona a %d", c, i)
+			}
+			prev = v
+		}
+		if got, ok := ParseCurve(c.String()); !ok || got != c {
+			t.Errorf("ParseCurve(%q) = %v", c.String(), got)
+		}
+	}
+	// Equal power: a metà la somma delle potenze di entrata e uscita è 1.
+	in, out := CurveEqualPower.Shape(0.5), CurveEqualPower.Shape(0.5)
+	if math.Abs(in*in+out*out-1) > 1e-9 {
+		t.Error("equal power: potenza non costante a metà")
+	}
+	// Esponenziale: a metà vale −30 dB.
+	if db := LinearToDB(CurveExponential.Shape(0.5)); math.Abs(db+30) > 1e-9 {
+		t.Errorf("esponenziale a metà = %.2f dB, voglio −30", db)
+	}
+}

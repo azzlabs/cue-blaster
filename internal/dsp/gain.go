@@ -72,5 +72,8 @@ func (r *Ramp) Value() float64 { return r.current }
 // Target restituisce l'obiettivo della rampa.
 func (r *Ramp) Target() float64 { return r.target }
 
+// Remaining restituisce i frame che mancano all'obiettivo.
+func (r *Ramp) Remaining() int { return r.left }
+
 // Done indica se la rampa ha raggiunto l'obiettivo.
 func (r *Ramp) Done() bool { return r.left == 0 }
