@@ -25,7 +25,7 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 ├─────────────────────────────────────────────────────────────────┴──────────────────┤
 │ [  GO  ]  prossima: 2 · Ingresso coro   [■ STOP TUTTO]  Sala ──●── 0 dB ▮▮▮  Cuffia ─●─ │ trasporto
 ├────────────────────────────────────────────────────────────────────────────────────┤
-│ Dispositivo: MacBook Speakers · 48 kHz · buffer 256 · voci 2 · underrun 0          │ stato
+│ Dispositivo: MacBook Speakers · 48 kHz · buffer 512 · voci 2 · ritardi driver 0    │ stato
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -103,4 +103,4 @@ Tema scuro di default (ambienti bui), tema chiaro selezionabile. Colori di stato
 
 ## Lingua
 
-**Solo italiano** in v1. Tutte le stringhe dell'interfaccia passano dal sistema di localizzazione di Fyne (`fyne.io/fyne/v2/lang`, file `internal/ui/translations/it.json`): nessun testo scritto direttamente nei widget, così aggiungere una lingua significa solo aggiungere un file. Date e numeri in formato italiano (virgola decimale nei campi dB e secondi, che accettano comunque anche il punto).
+**Solo italiano** in v1. Tutte le stringhe dell'interfaccia passano da `i18n.T("chiave")` (`internal/ui/i18n`, file `translations/it.json` incorporato nel binario): nessun testo scritto direttamente nei widget, così aggiungere una lingua significa solo aggiungere un file. Un test controlla che ogni chiave usata nel codice esista nel file. Non si usa `fyne.io/fyne/v2/lang` perché sceglie la lingua da quella del sistema operativo, mentre in v1 l'italiano è fisso. Date e numeri in formato italiano (virgola decimale nei campi dB e secondi, che accettano comunque anche il punto).

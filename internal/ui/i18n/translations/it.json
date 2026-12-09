@@ -1,0 +1,62 @@
+{
+  "app.title": "Cue Blaster",
+  "app.about": "Riproduttore musicale e cue launcher.\nVersione %s",
+
+  "menu.show": "Show",
+  "menu.show.new": "Nuovo show",
+  "menu.show.open": "Apri…",
+  "menu.show.save": "Salva",
+  "menu.show.save_as": "Salva con nome…",
+  "menu.edit": "Modifica",
+  "menu.edit.undo": "Annulla",
+  "menu.edit.redo": "Ripeti",
+  "menu.playback": "Riproduzione",
+  "menu.playback.go": "GO",
+  "menu.playback.stop_all": "Stop tutto",
+  "menu.audio": "Audio",
+  "menu.audio.device": "Dispositivo di uscita",
+  "menu.audio.device_default": "Predefinito di sistema",
+  "menu.audio.refresh": "Aggiorna elenco",
+  "menu.audio.buffer": "Buffer",
+  "menu.audio.buffer_item": "%d campioni",
+  "menu.audio.test_tone": "Tono di prova",
+  "menu.video": "Video",
+  "menu.video.outputs": "Uscite video",
+  "menu.tools": "Strumenti",
+  "menu.tools.loudness": "Analizza loudness",
+  "menu.help": "Aiuto",
+  "menu.help.about": "Informazioni su Cue Blaster",
+
+  "sidebar.collections": "Collezioni",
+  "sidebar.no_collections": "Nessuna collezione",
+
+  "cues.no_collection": "Nessuna collezione aperta",
+  "cues.empty": "Apri o crea uno show per aggiungere cue.",
+  "cues.col.number": "#",
+  "cues.col.name": "Nome",
+  "cues.col.duration": "Durata",
+  "cues.col.volume": "Vol",
+  "cues.col.fade_in": "In",
+  "cues.col.fade_out": "Out",
+
+  "active.title": "In riproduzione",
+  "active.empty": "Nessuna cue in riproduzione",
+
+  "inspector.title": "Inspector",
+  "inspector.empty": "Nessuna cue selezionata",
+
+  "transport.go": "GO",
+  "transport.next": "prossima: %s",
+  "transport.next_none": "prossima: —",
+  "transport.stop_all": "STOP TUTTO",
+  "transport.master_main": "Sala",
+
+  "status.device": "Dispositivo: %s · %d Hz · buffer %d",
+  "status.no_device": "Nessun dispositivo audio",
+  "status.driver": "ritardi driver %d (intervallo max %.1f ms)",
+  "status.device_lost": "Dispositivo audio scollegato: «%s». Uso il predefinito.",
+  "status.device_error": "Errore audio: %s",
+
+  "level.minus_inf": "−∞ dB",
+  "level.db": "%+.1f dB"
+}

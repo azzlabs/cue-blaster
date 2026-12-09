@@ -1,0 +1,16 @@
+# Build
+/bin/
+/dist/
+/cueblaster
+/cueblaster.exe
+/spike-video
+/spike-video.exe
+
+# Show di prova e file di recupero
+*.cueshow.autosave
+*.cueshow.tmp
+
+# Sistema / editor
+.DS_Store
+.idea/
+*.swp

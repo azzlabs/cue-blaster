@@ -22,6 +22,10 @@ Requisiti: Go ≥ 1.24, toolchain C (cgo, richiesta da Fyne e miniaudio).
 - Windows: MSYS2 / MinGW-w64
 
 ```sh
-make run    # avvia l'app
-make test   # test
+make run                          # avvia l'app
+make test                         # test
+make lint                         # golangci-lint (o go vet)
+make spike-video FILE=video.mov   # prototipo video di M0 (richiede VLC 3 installato)
 ```
+
+Su macOS la libreria di VLC viene cercata in `/Applications/VLC.app`; si può indicare un'altra cartella con `CUEBLASTER_LIBVLC`.
