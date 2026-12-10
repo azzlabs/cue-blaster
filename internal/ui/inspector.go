@@ -66,6 +66,7 @@ type inspectorPanel struct {
 	overlap   *fieldEntry
 	loudInfo  *widget.Label
 	levelInfo *widget.Label
+	comp      *compSection
 	swatches  []*swatch
 	entries   []*fieldEntry
 	inputs    []fyne.Disableable // da disattivare in modalità scena
@@ -77,7 +78,8 @@ type inspectorPanel struct {
 	wavePeaks waveform.Peaks
 	waveOK    bool
 
-	root fyne.CanvasObject
+	scroll *container.Scroll
+	root   fyne.CanvasObject
 }
 
 func newInspectorPanel(m *MainWindow) *inspectorPanel {
@@ -204,6 +206,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		container.NewGridWithColumns(3, analyze, level, clearLevel),
 	)
 
+	// --- compressore (comune)
+	p.comp = newCompSection(p)
+
 	// --- taglio rapido (cue singola)
 	p.wave = newWaveView()
 	p.start = p.timeEntry(false)
@@ -264,8 +269,10 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	for _, e := range p.entries {
 		e.onEscape = esc
 	}
+	p.entries = append(p.entries, p.comp.entries...)
 	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
-	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace, level, clearLevel}
+	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace, level, clearLevel,
+		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove}
 	for _, e := range p.entries {
 		p.inputs = append(p.inputs, e)
 	}
@@ -276,15 +283,17 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		common, checks,
 		widget.NewSeparator(),
 		loud,
+		widget.NewSeparator(),
+		p.comp.root,
 		p.trim,
 		widget.NewSeparator(),
 		sectionTitle(i18n.T("inspector.color")), swatchRow,
 		p.notesBx,
 	)
 	p.placeholder = placeholder(i18n.T("inspector.empty"))
-	scroll := container.NewVScroll(container.NewPadded(p.body))
+	p.scroll = container.NewVScroll(container.NewPadded(p.body))
 	p.root = container.NewBorder(container.NewVBox(sectionTitle(i18n.T("inspector.title")), p.title), nil, nil, nil,
-		container.NewStack(p.placeholder, scroll))
+		container.NewStack(p.placeholder, p.scroll))
 	return p
 }
 
@@ -422,6 +431,7 @@ func (p *inspectorPanel) refresh() {
 	bindNumber(p.overlap, func(q *show.Cue) float64 { return q.FollowOverlap })
 	p.loudInfo.SetText(p.m.loudnessText(cues))
 	p.levelInfo.SetText(p.m.levelText(cues))
+	p.comp.refresh(cues, ids)
 	p.setLocked(p.m.snap.SceneMode)
 	col, same := common(cues, func(q *show.Cue) string { return q.Color })
 	for _, s := range p.swatches {

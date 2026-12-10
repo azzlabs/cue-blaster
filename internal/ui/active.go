@@ -31,6 +31,8 @@ type activeRow struct {
 	state    *widget.Label
 	bar      *widget.ProgressBar
 	meter    *Meter
+	gr       *ReductionMeter
+	grBox    fyne.CanvasObject
 	pause    *widget.Button
 	paused   bool
 	pos, len float64
@@ -61,11 +63,16 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 		return formatTime(r.pos) + "  /  −" + formatTime(r.len-r.pos)
 	}
 	r.meter = NewMeter()
+	r.gr = NewReductionMeter(compMeterMaxDB, 40)
+	grLabel := widget.NewLabel(i18n.T("active.reduction"))
+	grLabel.SizeName = theme.SizeNameCaptionText
+	grLabel.Importance = widget.LowImportance
+	r.grBox = container.NewHBox(grLabel, container.NewVBox(layout.NewSpacer(), r.gr, layout.NewSpacer()))
 	r.pause = widget.NewButtonWithIcon("", theme.MediaPauseIcon(), func() { p.m.exec(core.PauseCue{ID: id}) })
 	stop := widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() { p.m.exec(core.StopCue{ID: id}) })
 	cut := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { p.m.exec(core.CutCue{ID: id}) })
 	r.pause.Importance, stop.Importance, cut.Importance = widget.LowImportance, widget.LowImportance, widget.LowImportance
-	right := container.NewHBox(fixedWidth(120, r.state), r.pause, stop, cut,
+	right := container.NewHBox(fixedWidth(120, r.state), r.pause, stop, cut, r.grBox,
 		container.NewVBox(layout.NewSpacer(), r.meter, layout.NewSpacer()))
 	top := container.NewBorder(nil, nil, nil, right, r.name)
 	r.obj = container.NewVBox(top, r.bar, widget.NewSeparator())
@@ -113,8 +120,17 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 			r.bar.SetValue(a.Position / a.Length)
 		}
 		r.meter.Push(a.Peak, now)
+		if a.Compressor || a.Reduction > 0 {
+			r.grBox.Show()
+			r.gr.Push(a.Reduction, now)
+		} else {
+			r.grBox.Hide()
+		}
 	}
 }
+
+// compMeterMaxDB è il fondo scala del meter di riduzione del compressore.
+const compMeterMaxDB = 20.0
 
 func stateLabel(s engine.VoiceState, loop bool) string {
 	switch s {

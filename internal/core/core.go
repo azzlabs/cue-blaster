@@ -348,6 +348,7 @@ func (c *Core) changedLocked() {
 func (c *Core) applyMasterLocked() {
 	if c.audio != nil {
 		c.audio.SetMasterDB(c.show.Settings.Outputs.Main.VolumeDB)
+		c.audio.SetLimiter(c.show.Settings.Outputs.Main.Limiter)
 	}
 }
 

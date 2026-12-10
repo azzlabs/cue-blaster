@@ -51,7 +51,7 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 
 ### Pannello "In riproduzione"
 
-Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzamento con tempo trascorso e rimanente, stato (fade-in/out, pausa, loop), pulsanti pausa/stop/stop secco, meter. Il tempo rimanente lampeggia negli ultimi 10 s.
+Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzamento con tempo trascorso e rimanente, stato (fade-in/out, pausa, loop), pulsanti pausa/stop/stop secco, meter. Per le cue con compressore acceso, accanto al meter, la riduzione di guadagno ("rid.", barra arancio che cresce da destra, fondo scala 20 dB). Il tempo rimanente lampeggia negli ultimi 10 s.
 
 ### Inspector
 
@@ -61,13 +61,14 @@ Modifica della cue selezionata: nome, numero, note, file (sostituisci), volume, 
 - Volume, loop e fine valgono subito anche sulla cue in riproduzione; il cursore del volume va da −∞ (in fondo, −60 dB) a +12 dB.
 - La forma d'onda è scalata sul picco del file, così anche i brani bassi restano leggibili. Il punto di riproduzione si muove sopra.
 - Sezione **Loudness** (anche con più cue): misura (`−14,2 LUFS · picco −1,3 dBTP`, oppure "non misurato", "in analisi…", "vecchia" se inizio o fine sono cambiati; con più cue "N di M misurate"), guadagno di livellamento ("non livellata", "+2,1 dB"), pulsanti **Analizza** (rimisura), **Livella** (al target dello show) e **Azzera** (toglie il livellamento). Livella e Azzera sono bloccati in modalità scena.
+- Sezione **Compressore** (anche con più cue): casella **Attivo**, menu dei preset (o "Personalizzato"), soglia, rapporto, attacco, rilascio, ginocchio e makeup (vuoti se diversi tra le cue), pulsanti **Rianalizza con compressore** (solo se acceso) e **Togli**. I parametri compaiono solo se almeno una cue ha un compressore. Accendendolo su cue già livellate propone di rianalizzarle.
 
 Menu legati al loudness (M5):
 
 - **Strumenti → Analizza loudness** › cue selezionate / collezione / tutto lo show (rimisura anche quelle già misurate).
 - **Strumenti → Livella…** (`Cmd/Ctrl+Shift+L`): sceglie l'ambito (selezione, collezione attiva, show) e ricorda target e limiti. Il risultato ("livellate N cue…", cue limitate o senza misura) va nella barra di stato.
 - **Strumenti → Analizza automaticamente le cue aggiunte**: spunta, impostazione dell'app (default attiva). Vale per le cue aggiunte e per quelle a cui cambiano file, inizio o fine; all'apertura di uno show non si analizza nulla da solo.
-- **Show → Impostazioni dello show…** (`Cmd/Ctrl+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
+- **Show → Impostazioni dello show…** (`Cmd/Ctrl+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue; limiter master della sala. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
 - Durante le analisi la barra di stato mostra "Analisi loudness 3/12".
 
 Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
@@ -78,7 +79,7 @@ Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, fi
 
 GO grande, con il nome della prossima cue; STOP TUTTO; **volumi master** sempre visibili:
 
-- **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter. Doppio click = torna a 0 dB.
+- **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter ("LIM" con la riduzione in arancio; avviso giallo "LIM: abbassa il master"; "LIM spento"). Doppio click = torna a 0 dB.
 - **Master preascolto**: fader più piccolo con meter, visibile quando il preascolto è attivo (⏭ Fase 2; in v1 lo spazio è previsto ma nascosto).
 
 Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.

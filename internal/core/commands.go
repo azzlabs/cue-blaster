@@ -24,6 +24,7 @@ type ShowSettingsFields struct {
 	PanicFade          *float64 `json:"panic_fade,omitempty"`
 	DefaultFadeIn      *float64 `json:"default_fade_in,omitempty"`
 	DefaultFadeOut     *float64 `json:"default_fade_out,omitempty"`
+	Limiter            *bool    `json:"limiter,omitempty"` // limiter master della sala
 }
 
 // UpdateShowSettings modifica le impostazioni dello show. Cambiare il target
@@ -119,6 +120,18 @@ type CueFields struct {
 	// toglie (la cue torna "non livellata").
 	LevelGainDB    *float64 `json:"level_gain_db,omitempty"`
 	ClearLevelGain bool     `json:"clear_level_gain,omitempty"`
+	// Compressore: i singoli parametri creano il compressore (con i valori
+	// di DefaultCompressor) se la cue non ce l'ha. Compressor lo sostituisce
+	// intero; ClearCompressor lo toglie.
+	CompEnabled     *bool            `json:"comp_enabled,omitempty"`
+	CompThresholdDB *float64         `json:"comp_threshold_db,omitempty"`
+	CompRatio       *float64         `json:"comp_ratio,omitempty"`
+	CompAttackMS    *float64         `json:"comp_attack_ms,omitempty"`
+	CompReleaseMS   *float64         `json:"comp_release_ms,omitempty"`
+	CompKneeDB      *float64         `json:"comp_knee_db,omitempty"`
+	CompMakeupDB    *float64         `json:"comp_makeup_db,omitempty"`
+	Compressor      *show.Compressor `json:"compressor,omitempty"`
+	ClearCompressor bool             `json:"clear_compressor,omitempty"`
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche

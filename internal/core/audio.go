@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/engine"
 )
 
@@ -19,6 +20,7 @@ type Mixer interface {
 	Pause(id engine.VoiceID)
 	Resume(id engine.VoiceID)
 	SetGain(id engine.VoiceID, db float64)
+	SetCompressor(id engine.VoiceID, p *dsp.CompParams)
 	SetLoop(id engine.VoiceID, on bool)
 	StopAll(fade float64)
 	CutAll()
@@ -31,6 +33,7 @@ type Audio interface {
 	Mixer() Mixer
 	SetMixerListener(func(Mixer))
 	SetMasterDB(db float64)
+	SetLimiter(on bool)
 	SelectDevice(id string) error
 	DeviceID() string
 	SetBufferFrames(n int) error
@@ -76,6 +79,7 @@ type AudioOutput struct {
 	deviceID string
 	toneOn   bool
 	masterDB float64
+	limiter  bool
 	closing  bool
 	listener func(Mixer)
 
@@ -90,7 +94,7 @@ func NewAudioOutput(prefs Prefs) (*AudioOutput, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &AudioOutput{sys: sys, prefs: prefs}, nil
+	return &AudioOutput{sys: sys, prefs: prefs, limiter: true}, nil
 }
 
 // Start apre il dispositivo salvato nelle preferenze, o il predefinito.
@@ -157,6 +161,7 @@ func (a *AudioOutput) SelectDevice(id string) error {
 	a.mix = newMixRenderer(a.eng, tone)
 	out.Bus().SetRenderer(a.mix)
 	out.Bus().SetMasterDB(a.masterDB)
+	out.Bus().SetLimiter(a.limiter)
 	listener, eng := a.listener, a.eng
 	go a.watch(out)
 	a.mu.Unlock()
@@ -230,6 +235,27 @@ func (a *AudioOutput) SetMasterDB(db float64) {
 	if a.out != nil {
 		a.out.Bus().SetMasterDB(db)
 	}
+}
+
+// SetLimiter accende o spegne il limiter master della sala.
+func (a *AudioOutput) SetLimiter(on bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.limiter = on
+	if a.out != nil {
+		a.out.Bus().SetLimiter(on)
+	}
+}
+
+// TakeLimiterReduction restituisce la riduzione massima del limiter (dB)
+// dall'ultima lettura.
+func (a *AudioOutput) TakeLimiterReduction() float64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.out == nil {
+		return 0
+	}
+	return a.out.Bus().TakeLimiterReduction()
 }
 
 // TakePeak restituisce il picco dell'uscita dall'ultima lettura.

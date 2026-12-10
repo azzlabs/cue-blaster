@@ -43,6 +43,7 @@ type VoiceStatus struct {
 	Position  float64 // secondi dall'inizio della clip
 	Length    float64 // secondi
 	Peak      float64 // picco lineare dall'ultima lettura
+	Reduction float64 // riduzione massima del compressore in dB dall'ultima lettura
 	Underruns uint64
 }
 
@@ -62,6 +63,7 @@ const (
 	cmdSeek
 	cmdStopAll
 	cmdCutAll
+	cmdComp
 )
 
 type command struct {
@@ -72,6 +74,7 @@ type command struct {
 	value  float64
 	flag   bool
 	s      *stream
+	comp   dsp.CompParams
 }
 
 // Engine è il mixer multi-voce. Implementa Renderer: va collegato al bus di
@@ -172,6 +175,11 @@ func (e *Engine) Start(c *Clip, p VoiceParams) (VoiceID, error) {
 		declick: dsp.NewRamp(1),
 		env:     1,
 	}
+	cp := dsp.NeutralComp
+	if p.Compressor != nil {
+		cp = *p.Compressor
+	}
+	v.comp = dsp.NewCompressor(cp, e.rate)
 
 	fadeIn, fadeOut := e.secondsToFrames(p.FadeIn), e.secondsToFrames(p.FadeOut)
 	if p.FadeOutAtEnd && !p.Loop && fadeOut > 0 {
@@ -232,6 +240,16 @@ func (e *Engine) SetGain(id VoiceID, db float64) {
 	e.cmds <- command{kind: cmdGain, id: id, value: dsp.DBToLinear(db)}
 }
 
+// SetCompressor cambia i parametri del compressore di una voce (nil = spento:
+// la riduzione in corso si rilascia senza salti).
+func (e *Engine) SetCompressor(id VoiceID, p *dsp.CompParams) {
+	cp := dsp.NeutralComp
+	if p != nil {
+		cp = *p
+	}
+	e.cmds <- command{kind: cmdComp, id: id, comp: cp}
+}
+
 // SetLoop attiva o disattiva il loop di una voce.
 func (e *Engine) SetLoop(id VoiceID, on bool) { e.cmds <- command{kind: cmdLoop, id: id, flag: on} }
 
@@ -289,6 +307,7 @@ func (e *Engine) Voices() []VoiceStatus {
 			Position:  e.framesToSeconds(v.posPub.Load()),
 			Length:    e.framesToSeconds(v.length),
 			Peak:      float64(math.Float32frombits(v.peakPub.Swap(0))),
+			Reduction: float64(math.Float32frombits(v.grPub.Swap(0))),
 			Underruns: v.underrunPub.Load(),
 		})
 	}
@@ -375,6 +394,8 @@ func (e *Engine) apply(c command) {
 		}
 	case cmdGain:
 		v.gain.Set(c.value, v.rampFrames(gainRampSeconds))
+	case cmdComp:
+		v.comp.SetParams(c.comp)
 	case cmdLoop:
 		v.loop = c.flag
 		v.loopPub.Store(c.flag)

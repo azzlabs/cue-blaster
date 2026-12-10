@@ -22,9 +22,10 @@ type Renderer interface {
 	Render(buf []float32)
 }
 
-// Bus è la parte finale di un'uscita: chiama il renderer e applica il volume
-// master con una rampa. Non dipende dal dispositivo, quindi si usa anche per il
-// render offline nei test.
+// Bus è la parte finale di un'uscita: chiama il renderer, applica il volume
+// master con una rampa, il limiter (se attivo) e il clip finale a ±1 (vedi
+// specs/03-motore-audio.md#mixer). Non dipende dal dispositivo, quindi si usa
+// anche per il render offline nei test.
 type Bus struct {
 	sampleRate int
 	renderer   atomic.Pointer[rendererBox]
@@ -34,14 +35,19 @@ type Bus struct {
 	lastDB   float64       // solo thread audio
 
 	peak atomic.Uint32 // float32 bits: picco dall'ultima lettura (vedi TakePeak)
+
+	limiter   *dsp.Limiter // solo thread audio
+	limiterOn atomic.Bool
+	limitGR   atomic.Uint32 // float32 bits: riduzione massima del limiter (dB) dall'ultima lettura
 }
 
 type rendererBox struct{ r Renderer }
 
 // NewBus crea un bus alla frequenza indicata, con volume master a 0 dB.
 func NewBus(sampleRate int) *Bus {
-	b := &Bus{sampleRate: sampleRate, ramp: dsp.NewRamp(1)}
+	b := &Bus{sampleRate: sampleRate, ramp: dsp.NewRamp(1), limiter: dsp.NewLimiter(sampleRate)}
 	b.masterDB.Store(math.Float64bits(0))
+	b.limiterOn.Store(true)
 	return b
 }
 
@@ -61,6 +67,19 @@ func (b *Bus) SetRenderer(r Renderer) {
 // il cambio viene applicato con una rampa di 50 ms.
 func (b *Bus) SetMasterDB(db float64) {
 	b.masterDB.Store(math.Float64bits(db))
+}
+
+// SetLimiter accende o spegne il limiter master (acceso di default). Sicuro da
+// qualsiasi goroutine.
+func (b *Bus) SetLimiter(on bool) { b.limiterOn.Store(on) }
+
+// Limiter indica se il limiter è acceso.
+func (b *Bus) Limiter() bool { return b.limiterOn.Load() }
+
+// TakeLimiterReduction restituisce la riduzione massima del limiter (dB, ≥ 0)
+// dall'ultima chiamata e la azzera. Pensato per la UI.
+func (b *Bus) TakeLimiterReduction() float64 {
+	return float64(math.Float32frombits(b.limitGR.Swap(0)))
 }
 
 // MasterDB restituisce il volume master impostato.
@@ -90,8 +109,20 @@ func (b *Bus) Process(buf []float32) {
 		}
 	}
 
+	b.limiter.SetEnabled(b.limiterOn.Load())
+	b.limiter.Process(buf)
+	if gr := b.limiter.TakeMaxReduction(); gr > 0 {
+		publishMax(&b.limitGR, float32(gr))
+	}
+
 	var p float32
-	for _, v := range buf {
+	for i, v := range buf {
+		switch {
+		case v > 1:
+			buf[i] = 1
+		case v < -1:
+			buf[i] = -1
+		}
 		if v < 0 {
 			v = -v
 		}
@@ -99,12 +130,7 @@ func (b *Bus) Process(buf []float32) {
 			p = v
 		}
 	}
-	for {
-		old := b.peak.Load()
-		if p <= math.Float32frombits(old) || b.peak.CompareAndSwap(old, math.Float32bits(p)) {
-			break
-		}
-	}
+	publishMax(&b.peak, p)
 }
 
 // TakePeak restituisce il picco assoluto (lineare) dall'ultima chiamata e lo

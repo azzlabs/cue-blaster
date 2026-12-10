@@ -35,7 +35,7 @@ Per ogni blocco richiesto dal driver:
 
 1. legge i comandi in coda (non bloccante);
 2. per ogni voce attiva: legge i frame dal suo ring buffer → applica guadagno e rampa di fade → compressore della cue (se presente) → somma sul bus dell'uscita;
-3. bus dell'uscita: volume master → limiter (se attivo) → clip finale a ±1;
+3. bus dell'uscita: volume master → limiter (se attivo) → clip finale a ±1. Il limiter ritarda sempre l'audio del suo lookahead (1,5 ms), anche da spento, così accenderlo o spegnerlo non sposta il suono nel tempo; il ritardo va contato nella posizione udibile;
 4. aggiorna meter (picco e RMS) per voce e master in strutture atomiche;
 5. emette eventi (voce finita, voce che ha raggiunto il punto di concatenazione o di fade-out automatico).
 
@@ -50,6 +50,7 @@ Tutto il buffer per il mixaggio è preallocato al massimo numero di voci (defaul
 | `Cut(voiceID)`                           | Rampa anti-click di 5 ms e rimozione                                                             |
 | `Pause(voiceID, fade)` / `Resume(voiceID, fade)` | Pausa con micro-fade (default 20 ms)                                                     |
 | `SetGain(voiceID, db, ramp)`             | Cambio di volume a caldo, con rampa (default 50 ms) per evitare zipper noise                     |
+| `SetCompressor(voiceID, params)`         | Parametri del compressore a caldo; `nil` = spento (la riduzione in corso si rilascia senza salti) |
 | `Seek(voiceID, seconds)`                 | Salto con micro-fade                                                                             |
 | `SetMaster(output, db, ramp)`            | Volume master di un'uscita                                                                       |
 | `StopAll(fade)` / `CutAll()`             | Su tutte le uscite                                                                               |
@@ -93,7 +94,7 @@ Il fade-out è la curva speculare. Il guadagno si calcola **per frame** (non per
 ## Meter
 
 - Per voce e per master: **picco** con decadimento (≈ 20 dB/s) e indicatore di clip mantenuto per 2 s.
-- Per ogni uscita anche la riduzione di guadagno del limiter.
+- Per voce anche la riduzione di guadagno del compressore, e per ogni uscita quella del limiter (massimo dall'ultima lettura, in dB).
 - Pubblicati come snapshot atomico, letti dalla UI a ~30 Hz.
 
 ## Prese sul bus

@@ -53,13 +53,13 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - Analisi in background con avanzamento e cache nel file di show.
 - Comando "Livella…" su selezione/collezione/show, target nelle impostazioni.
 - Finestra **Impostazioni dello show** (target, fade di panico, fade proposti alle nuove cue) e target di default per i nuovi show nelle impostazioni dell'app.
-- Nota: senza limiter master (M6) il livellamento limita sempre il guadagno sul true peak.
 
 ## M6 — Dinamica
 
 - Compressore per cue con preset e meter di riduzione.
 - Limiter master con indicatore e avviso.
 - "Rianalizza con compressore".
+- Nota: "Rianalizza con compressore" è un livellamento che misura il segnale compresso e cerca il guadagno per iterazioni (vedi [06](06-dinamica-livellamento.md#livellare-attraverso-il-compressore)); con il limiter attivo il livellamento non limita più il guadagno sul true peak.
 
 ## M7 — Rifiniture e distribuzione
 

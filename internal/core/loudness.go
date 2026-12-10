@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/loudness"
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
@@ -28,9 +29,8 @@ const (
 )
 
 // masterLimiterActive dice se il limiter master protegge dai picchi: in quel
-// caso il livellamento non limita il guadagno sul true peak. Il limiter
-// arriva con M6: fino ad allora il guadagno si limita sempre.
-func masterLimiterActive(*show.Show) bool { return false }
+// caso il livellamento non limita il guadagno sul true peak.
+func masterLimiterActive(s *show.Show) bool { return s.Settings.Outputs.Main.Limiter }
 
 // AnalysisProgress è l'avanzamento delle analisi loudness in corso.
 type AnalysisProgress struct {
@@ -42,21 +42,45 @@ type loudJob struct {
 	start, end  float64
 	size        int64
 	mtime, key  string
+
+	// Ricerca del guadagno attraverso il compressore (comp != nil).
+	comp        *dsp.CompParams
+	target, raw float64
+	req         *levelReq
+	gen         int
+}
+
+// levelReq è una richiesta di livellamento: aspetta le misure del file, poi
+// cerca il guadagno delle cue con compressore, e applica tutto insieme.
+type levelReq struct {
+	ids      []string
+	launched bool                  // ricerche col compressore avviate
+	waiting  int                   // ricerche in corso
+	comp     map[string]compResult // cueID → guadagno trovato
+}
+
+type compResult struct {
+	gain    float64
+	limited bool
+	ok      bool
+	key     string // stato della cue quando è partita la ricerca
 }
 
 // analyzer misura il loudness in background (un worker per CPU, max 4).
 type analyzer struct {
-	c       *Core
-	jobs    chan loudJob
-	pending map[string]string // cueID → chiave del job in coda (con c.mu)
-	done    int
-	total   int
-	auto    bool       // analisi automatica delle cue aggiunte o modificate
-	levels  [][]string // richieste di livellamento in attesa delle misure
+	c        *Core
+	jobs     chan loudJob
+	pending  map[string]string // cueID → chiave del job di misura in coda (con c.mu)
+	compBusy map[string]int    // cueID → ricerche col compressore in corso
+	gen      int               // cambia a ogni reset: i risultati vecchi si scartano
+	done     int
+	total    int
+	auto     bool        // analisi automatica delle cue aggiunte o modificate
+	levels   []*levelReq // richieste di livellamento in corso
 }
 
 func newAnalyzer(c *Core, quit <-chan struct{}) *analyzer {
-	a := &analyzer{c: c, jobs: make(chan loudJob, 4096), pending: map[string]string{}, auto: true}
+	a := &analyzer{c: c, jobs: make(chan loudJob, 4096), pending: map[string]string{}, compBusy: map[string]int{}, auto: true}
 	for range min(runtime.NumCPU(), 4) {
 		go a.worker(quit)
 	}
@@ -99,8 +123,36 @@ func (a *analyzer) autoLocked(q *show.Cue) {
 
 func (a *analyzer) resetLocked() {
 	clear(a.pending) // i job in coda vengono scartati
+	clear(a.compBusy)
+	a.gen++
 	a.done, a.total = 0, 0
 	a.levels = nil
+}
+
+func (a *analyzer) idleLocked() bool { return len(a.pending) == 0 && len(a.compBusy) == 0 }
+
+// compKey descrive ciò da cui dipende il guadagno trovato attraverso il
+// compressore: se cambia durante la ricerca, il risultato non vale più.
+func compKey(q *show.Cue) string {
+	file := ""
+	if q.AudioFile != nil {
+		file = *q.AudioFile
+	}
+	return fmt.Sprintf("%s|%g|%g|%+v", file, q.Start, q.EndSeconds(), compParams(q))
+}
+
+// requestCompLocked mette in coda la ricerca del guadagno di livellamento
+// attraverso il compressore della cue.
+func (a *analyzer) requestCompLocked(q *show.Cue, req *levelReq, target float64) {
+	j := loudJob{cueID: q.ID, path: *q.AudioFile, start: q.Start, end: q.EndSeconds(),
+		comp: compParams(q), target: target, raw: *q.Analysis.IntegratedLUFS, req: req, gen: a.gen, key: compKey(q)}
+	select {
+	case a.jobs <- j:
+		a.compBusy[q.ID]++
+		a.total++
+		req.waiting++
+	default: // coda piena: la cue resta senza livellamento
+	}
 }
 
 func (a *analyzer) worker(quit <-chan struct{}) {
@@ -109,6 +161,17 @@ func (a *analyzer) worker(quit <-chan struct{}) {
 		case <-quit:
 			return
 		case j := <-a.jobs:
+			if j.comp != nil {
+				gain, lim, err := levelThroughCompressor(j, quit)
+				if errors.Is(err, loudness.ErrStopped) {
+					return
+				}
+				if err != nil {
+					slog.Warn("livellamento col compressore", "file", j.path, "err", err)
+				}
+				a.finishComp(j, compResult{gain: gain, limited: lim, ok: err == nil, key: j.key})
+				continue
+			}
 			a.c.mu.Lock()
 			current := a.pending[j.cueID] == j.key
 			a.c.mu.Unlock()
@@ -150,12 +213,86 @@ func (a *analyzer) finish(j loudJob, r loudness.Result, ok bool) {
 			c.version++ // è una cache: non rende lo show "modificato"
 		}
 	}
-	if len(a.pending) == 0 {
+	if a.idleLocked() {
 		a.done, a.total = 0, 0
 	}
 	a.checkLevelsLocked()
 	c.mu.Unlock()
 	c.emit(Event{Kind: EvAnalysis})
+}
+
+func (a *analyzer) finishComp(j loudJob, r compResult) {
+	c := a.c
+	c.mu.Lock()
+	if j.gen != a.gen { // show cambiato nel frattempo
+		c.mu.Unlock()
+		return
+	}
+	a.done++
+	if a.compBusy[j.cueID]--; a.compBusy[j.cueID] <= 0 {
+		delete(a.compBusy, j.cueID)
+	}
+	j.req.comp[j.cueID] = r
+	j.req.waiting--
+	if a.idleLocked() {
+		a.done, a.total = 0, 0
+	}
+	a.checkLevelsLocked()
+	c.mu.Unlock()
+	c.emit(Event{Kind: EvAnalysis})
+}
+
+// Ricerca del guadagno attraverso il compressore.
+const (
+	compSearchPasses    = 4
+	compSearchTolerance = 0.05 // LU
+)
+
+// levelThroughCompressor cerca il guadagno (prima del compressore) che porta
+// il loudness del segnale compresso al target. Il compressore rende la
+// relazione non lineare (la pendenza sta tra 1/ratio e 1): si parte dalla
+// stima sul file grezzo e si corregge con il metodo delle secanti.
+func levelThroughCompressor(j loudJob, stop <-chan struct{}) (gain float64, limited bool, err error) {
+	measure := func(g float64) (float64, error) {
+		r, err := loudness.MeasureFileProcessed(j.path, j.start, j.end, stop, func(rate int) loudness.Processor {
+			comp := dsp.NewCompressor(*j.comp, rate)
+			lin := float32(dsp.DBToLinear(g))
+			return func(buf []float32) {
+				for i := 0; i+1 < len(buf); i += 2 {
+					buf[i], buf[i+1] = comp.Process(buf[i]*lin, buf[i+1]*lin)
+				}
+			}
+		})
+		if err == nil && !r.HasLoudness {
+			err = errors.New("nessun loudness misurabile")
+		}
+		return r.IntegratedLUFS, err
+	}
+	clamp := func(g float64) float64 { return min(max(g, -60), MaxLevelGainDB) }
+
+	g := clamp(j.target - j.raw)
+	l, err := measure(g)
+	if err != nil {
+		return 0, false, err
+	}
+	prevG, prevL, havePrev := 0.0, 0.0, false
+	for pass := 1; pass < compSearchPasses && math.Abs(j.target-l) > compSearchTolerance; pass++ {
+		slope := 1.0
+		if havePrev && g != prevG {
+			slope = min(max((l-prevL)/(g-prevG), 1/dsp.MaxRatio), 1)
+		}
+		next := clamp(g + (j.target-l)/slope)
+		if next == g { // al massimo (o al minimo): più di così non si può
+			break
+		}
+		prevG, prevL, havePrev = g, l, true
+		g = next
+		if l, err = measure(g); err != nil {
+			return 0, false, err
+		}
+	}
+	limited = g >= MaxLevelGainDB && l < j.target-compSearchTolerance
+	return math.Round(g*10) / 10, limited, nil
 }
 
 // progressLocked restituisce l'avanzamento delle analisi.
@@ -164,8 +301,11 @@ func (a *analyzer) progressLocked() AnalysisProgress {
 }
 
 func (a *analyzer) analyzingCopy() map[string]bool {
-	out := make(map[string]bool, len(a.pending))
+	out := make(map[string]bool, len(a.pending)+len(a.compBusy))
 	for id := range a.pending {
+		out[id] = true
+	}
+	for id := range a.compBusy {
 		out[id] = true
 	}
 	return out
@@ -189,47 +329,63 @@ func (c *Core) analyzeLocked(ids []string, force bool) error {
 }
 
 // levelLocked livella le cue: quelle senza misura valida vengono prima
-// analizzate, e il livellamento si applica (in un solo passo di annulla)
-// quando tutte le misure sono pronte.
+// analizzate, quelle con compressore acceso vengono livellate misurando il
+// segnale compresso; il livellamento si applica (in un solo passo di
+// annulla) quando tutto è pronto.
 func (c *Core) levelLocked(ids []string) error {
-	var waiting []string
+	var waiting int
 	for _, id := range ids {
 		q, _, _ := c.show.FindCue(id)
 		if q == nil {
 			return ErrNotFound
 		}
 		if c.play.loud.requestLocked(q, false) {
-			waiting = append(waiting, id)
+			waiting++
 		}
 	}
-	if len(waiting) == 0 {
-		return c.applyLevelLocked(ids)
+	req := &levelReq{ids: slices.Clone(ids), comp: map[string]compResult{}}
+	a := c.play.loud
+	a.levels = append(a.levels, req)
+	a.checkLevelsLocked()
+	if slices.Contains(a.levels, req) {
+		c.emit(Event{Kind: EvAnalysis})
+		c.emit(Event{Kind: EvInfo, Message: fmt.Sprintf("analisi di %d cue prima del livellamento…", max(waiting, req.waiting))})
 	}
-	c.play.loud.levels = append(c.play.loud.levels, slices.Clone(ids))
-	c.emit(Event{Kind: EvAnalysis})
-	c.emit(Event{Kind: EvInfo, Message: fmt.Sprintf("analisi di %d cue prima del livellamento…", len(waiting))})
 	return nil
 }
 
-// checkLevelsLocked applica le richieste di livellamento le cui misure sono
-// tutte pronte (o fallite).
+// checkLevelsLocked fa avanzare le richieste di livellamento: a misure del
+// file pronte avvia le ricerche col compressore, a ricerche finite applica.
 func (a *analyzer) checkLevelsLocked() {
 	keep := a.levels[:0]
-	var ready [][]string
-	for _, ids := range a.levels {
-		if slices.ContainsFunc(ids, func(id string) bool { _, ok := a.pending[id]; return ok }) {
-			keep = append(keep, ids)
+	var ready []*levelReq
+	for _, req := range a.levels {
+		if slices.ContainsFunc(req.ids, func(id string) bool { _, ok := a.pending[id]; return ok }) {
+			keep = append(keep, req)
+			continue
+		}
+		if !req.launched {
+			req.launched = true
+			target := a.c.show.Settings.LoudnessTargetLUFS
+			for _, id := range req.ids {
+				if q, _, _ := a.c.show.FindCue(id); q != nil && compActive(q) && measured(q) && q.Analysis.IntegratedLUFS != nil {
+					a.requestCompLocked(q, req, target)
+				}
+			}
+		}
+		if req.waiting > 0 {
+			keep = append(keep, req)
 		} else {
-			ready = append(ready, ids)
+			ready = append(ready, req)
 		}
 	}
 	a.levels = keep
-	for _, ids := range ready {
+	for _, req := range ready {
 		if a.c.locked {
 			a.c.emit(Event{Kind: EvWarning, Message: "livellamento annullato: " + ErrLocked.Error()})
 			continue
 		}
-		if err := a.c.applyLevelLocked(ids); err != nil {
+		if err := a.c.applyLevelLocked(req.ids, req.comp); err != nil {
 			a.c.emit(Event{Kind: EvWarning, Message: err.Error()})
 		}
 	}
@@ -249,7 +405,7 @@ func LevelGain(target, integrated, truePeak float64, peakLimit bool) (gain float
 	return math.Round(gain*10) / 10, limited
 }
 
-func (c *Core) applyLevelLocked(ids []string) error {
+func (c *Core) applyLevelLocked(ids []string, comp map[string]compResult) error {
 	target := c.show.Settings.LoudnessTargetLUFS
 	var g opGroup
 	var leveled, limited int
@@ -263,8 +419,21 @@ func (c *Core) applyLevelLocked(ids []string) error {
 			skipped = append(skipped, q.Name)
 			continue
 		}
-		peakLimit := !masterLimiterActive(c.show) && (q.Compressor == nil || !q.Compressor.Enabled) &&
-			q.Analysis.TruePeakDBTP != nil
+		if compActive(q) {
+			r, ok := comp[id]
+			if !ok || !r.ok || r.key != compKey(q) { // ricerca fallita o cue cambiata nel frattempo
+				skipped = append(skipped, q.Name)
+				continue
+			}
+			if r.limited {
+				limited++
+			}
+			leveled++
+			gain := r.gain
+			g = append(g, opSetCue{id: id, f: CueFields{LevelGainDB: &gain}})
+			continue
+		}
+		peakLimit := !masterLimiterActive(c.show) && q.Analysis.TruePeakDBTP != nil
 		tp := 0.0
 		if peakLimit {
 			tp = *q.Analysis.TruePeakDBTP
@@ -286,7 +455,7 @@ func (c *Core) applyLevelLocked(ids []string) error {
 		msg += fmt.Sprintf(" (%d limitate dal picco o dal massimo di +%g dB)", limited, MaxLevelGainDB)
 	}
 	if len(skipped) > 0 {
-		msg += fmt.Sprintf("; senza misura (silenzio, troppo corte o file illeggibili): %s", strings.Join(skipped, ", "))
+		msg += fmt.Sprintf("; senza misura (silenzio, troppo corte, file illeggibili o modificate durante l'analisi): %s", strings.Join(skipped, ", "))
 		c.emit(Event{Kind: EvWarning, Message: msg})
 	} else {
 		c.emit(Event{Kind: EvInfo, Message: msg})

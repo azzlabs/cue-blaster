@@ -26,11 +26,10 @@ L'ordine nella catena di una voce è: `file → guadagno (volume + livellamento)
 
 1. analizza le cue senza misura valida, e applica il livellamento quando tutte le misure sono pronte (le cue silenziose, più corte di 400 ms o illeggibili restano fuori e vengono elencate);
 2. per ogni cue calcola `level_gain_db = target − integrated_lufs`;
-3. **limita** il guadagno in modo che `true_peak + level_gain_db ≤ −1 dBTP`, a meno che la cue non abbia un compressore o che sia attivo il limiter master (in quel caso il guadagno è applicato pieno e il limiter fa da rete di sicurezza); il limite viene segnalato;
+3. **limita** il guadagno in modo che `true_peak + level_gain_db ≤ −1 dBTP`, a meno che sia attivo il limiter master (in quel caso il guadagno è applicato pieno e il limiter fa da rete di sicurezza); il limite viene segnalato;
+   - per le cue con **compressore acceso** il guadagno si cerca sul segnale compresso (vedi *Livellare attraverso il compressore*), senza limite sul picco;
 4. guadagno massimo applicabile: +12 dB;
 5. il guadagno si arrotonda a 0,1 dB; tutte le cue livellate insieme sono un solo passo di annulla.
-
-Il limiter master arriva con M6: fino ad allora il guadagno si limita **sempre** sul true peak (tranne le cue con compressore attivo, che arriva con M6 anche lui).
 
 - Il livellamento **non tocca** `volume_db`: il volume manuale resta una regolazione artistica relativa ("questa traccia la voglio 3 dB sotto le altre").
 - Nell'inspector: loudness misurato, guadagno di livellamento, pulsante per azzerarlo.
@@ -61,16 +60,29 @@ Compressore feed-forward, stereo collegato (la riduzione è la stessa su L e R p
 | `knee_db`      | 0 … 24          | 6        |
 | `makeup_db`    | 0 … 24          | 0 (manuale) |
 
-- Rilevamento: picco con inviluppo attack/release in dominio logaritmico.
-- **Preset** nell'inspector: "Leggero" (2:1, −12 dB), "Voce/parlato" (3:1, −20 dB), "Contenimento" (6:1, −10 dB, attack 2 ms).
+- Rilevamento: picco con inviluppo attack/release in dominio logaritmico (rilevatore "decoupled" sulla riduzione di guadagno), ginocchio morbido quadratico.
+- **Preset** nell'inspector: "Leggero" (2:1, −12 dB), "Voce/parlato" (3:1, −20 dB), "Contenimento" (6:1, −10 dB, attack 2 ms); tutti con rilascio 150 ms e ginocchio 6 dB. Un preset imposta tutto tranne il makeup e accende il compressore; se i valori non coincidono con un preset il menu mostra "Personalizzato".
+- Modificabile a caldo durante la riproduzione: i cambi di makeup seguono l'obiettivo in ~20 ms (niente click trascinando), spegnere il compressore lascia rilasciare la riduzione in corso con il suo tempo di rilascio.
+- Un parametro modificato su una cue senza compressore lo crea con i valori di default; **Togli** lo elimina (annullabile).
 - Meter della riduzione di guadagno nel pannello "In riproduzione".
-- Il makeup automatico va d'accordo male col livellamento: proposta di **non** prevederlo e, quando si attiva il compressore su una cue già livellata, offrire "Rianalizza con compressore" (misura del loudness sul segnale compresso, tramite il render offline).
+- Niente makeup automatico (va d'accordo male col livellamento): quando si accende il compressore su cue già livellate, l'inspector propone "Rianalizzarle con il compressore?".
+
+### Livellare attraverso il compressore
+
+Il compressore viene dopo il guadagno di livellamento, quindi cambiare il guadagno cambia anche quanto comprime: la relazione tra guadagno e loudness in uscita non è lineare (la pendenza sta tra 1/ratio e 1). Per le cue con compressore acceso il livellamento:
+
+1. parte dalla stima sul file grezzo (`target − integrated_lufs`);
+2. misura il loudness del segnale **guadagno → compressore** con il render offline (stesso decoder, alla frequenza del file);
+3. corregge il guadagno con il metodo delle secanti, fino a 4 misure o a ±0,05 LU dal target; massimo +12 dB (segnalato come limite);
+4. applica il guadagno insieme a quello delle altre cue, in un solo passo di annulla. Se durante la ricerca la cue cambia (file, inizio, fine, compressore) resta fuori ed è elencata.
+
+Il volume della cue non entra nella ricerca (come per il livellamento normale). La misura salvata in `analysis` resta quella del file grezzo. **Rianalizza con compressore** nell'inspector rifà questo livellamento sulle cue selezionate con compressore acceso.
 
 ## Limiter master
 
 Uno per ogni uscita (sala e preascolto), dopo il volume master dell'uscita.
 
 - Attivo di default: protegge l'impianto quando più voci si sommano.
-- Limiter con lookahead di 1,5 ms, ceiling −1 dBFS, release 50 ms; misura sul picco campione.
-- Indicatore di riduzione accanto al meter master; se lavora più di 3 dB per più di 1 s si accende un avviso giallo ("abbassa il master").
-- Disattivabile dalle impostazioni dello show.
+- Limiter con lookahead di 1,5 ms, ceiling −1 dBFS, release 50 ms; misura sul picco campione. Il guadagno richiesto da ogni campione è tenuto al minimo per la durata del lookahead, rilasciato e poi mediato sulla stessa durata: scende in modo graduale e raggiunge il valore richiesto quando il campione esce, quindi nessun campione supera il ceiling.
+- Indicatore di riduzione ("LIM") accanto al meter master; se lavora più di 3 dB per più di 1 s si accende un avviso giallo ("LIM: abbassa il master"), che resta acceso 2 s.
+- Disattivabile dalle impostazioni dello show ("LIM spento" accanto al meter). Da spento resta il clip finale a ±1.

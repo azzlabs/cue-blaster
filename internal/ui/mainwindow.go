@@ -38,6 +38,7 @@ type AudioInfo interface {
 	BufferFrames() int
 	TestTone() bool
 	TakePeak() float64
+	TakeLimiterReduction() float64
 	Status() (name string, rate, buffer int, ok bool)
 	Stats() (engine.Stats, bool)
 }
@@ -308,6 +309,7 @@ func (m *MainWindow) runLive() {
 			return
 		case now := <-t.C:
 			peak := m.audio.TakePeak()
+			limit := m.audio.TakeLimiterReduction()
 			live := m.core.Live()
 			slowTick := n%30 == 0
 			fyne.Do(func() {
@@ -316,6 +318,7 @@ func (m *MainWindow) runLive() {
 					m.live[a.CueID] = a
 				}
 				m.transport.meter.Push(peak, now)
+				m.transport.limiter.update(m.snap.Show.Settings.Outputs.Main.Limiter, limit, now)
 				m.active.update(live, now)
 				m.cues.updateLive()
 				m.inspector.updateLive()
@@ -659,12 +662,18 @@ func (m *MainWindow) OpenAtStartup(path string) { m.openPath(path) }
 
 // DevSelectFirst seleziona la prima cue della collezione attiva (solo
 // sviluppo: screenshot dell'inspector).
-func (m *MainWindow) DevSelectFirst() {
+func (m *MainWindow) DevSelectFirst(scrollBottom bool) {
 	fyne.Do(func() {
 		if c := m.collection(); c != nil && len(c.Cues) > 0 {
 			m.selectCue(c.Cues[0].ID)
 		}
 	})
+	if scrollBottom {
+		time.Sleep(500 * time.Millisecond)
+		fyne.Do(func() { // fino alla sezione del compressore
+			m.inspector.scroll.ScrollToOffset(fyne.NewPos(0, m.inspector.comp.root.Position().Y))
+		})
+	}
 }
 
 // ---------------------------------------------------------------- playhead e GO

@@ -176,6 +176,16 @@ var ErrStopped = errors.New("analisi interrotta")
 // di un file audio, decodificato alla sua frequenza. stop, se chiuso,
 // interrompe la misura.
 func MeasureFile(path string, start, end float64, stop <-chan struct{}) (Result, error) {
+	return MeasureFileProcessed(path, start, end, stop, nil)
+}
+
+// Processor elabora sul posto un blocco stereo interleaved prima della misura.
+type Processor func(buf []float32)
+
+// MeasureFileProcessed è come MeasureFile, ma prima di misurare passa il
+// segnale a un'elaborazione creata da newProc per la frequenza del file (per
+// esempio guadagno e compressore). newProc nil = nessuna elaborazione.
+func MeasureFileProcessed(path string, start, end float64, stop <-chan struct{}, newProc func(rate int) Processor) (Result, error) {
 	src, err := decode.Open(path, 0)
 	if err != nil {
 		return Result{}, err
@@ -196,6 +206,10 @@ func MeasureFile(path string, start, end float64, stop <-chan struct{}) (Result,
 	}
 
 	m := NewMeter(rate)
+	var proc Processor
+	if newProc != nil {
+		proc = newProc(rate)
+	}
 	buf := make([]float32, 8192*channels)
 	for left != 0 {
 		select {
@@ -209,6 +223,9 @@ func MeasureFile(path string, start, end float64, stop <-chan struct{}) (Result,
 		}
 		n, err := src.Read(buf[:want*channels])
 		if n > 0 {
+			if proc != nil {
+				proc(buf[:n*channels])
+			}
 			m.Write(buf[:n*channels])
 			if left > 0 {
 				left -= int64(n)

@@ -109,8 +109,12 @@ func (m *MainWindow) levelDialog() {
 	}
 	radio.SetSelected(labels[start])
 	target := m.snap.Show.Settings.LoudnessTargetLUFS
+	peak := i18n.T("loudness.level_info_peak", formatSigned(core.LevelCeilingDBTP, 0, false))
+	if m.snap.Show.Settings.Outputs.Main.Limiter {
+		peak = i18n.T("loudness.level_info_limiter")
+	}
 	info := widget.NewLabel(i18n.T("loudness.level_info", formatSigned(target, 1, false),
-		formatSigned(core.MaxLevelGainDB, 0, true), formatSigned(core.LevelCeilingDBTP, 0, false)))
+		formatSigned(core.MaxLevelGainDB, 0, true), peak))
 	info.Wrapping = fyne.TextWrapWord
 	body := container.NewVBox(radio, info)
 	d := dialog.NewCustomConfirm(i18n.T("loudness.level_title"), i18n.T("loudness.level_ok"), i18n.T("dialog.cancel"), body,
@@ -163,6 +167,8 @@ func (m *MainWindow) showSettingsDialog() {
 	fadeIn.SetText(formatNumber(s.DefaultFadeIn, 3))
 	fadeOut := widget.NewEntry()
 	fadeOut.SetText(formatNumber(s.DefaultFadeOut, 3))
+	limiter := widget.NewCheck(i18n.T("settings.limiter"), nil)
+	limiter.SetChecked(s.Outputs.Main.Limiter)
 
 	form := widget.NewForm(
 		widget.NewFormItem(i18n.T("settings.target"), target),
@@ -171,24 +177,26 @@ func (m *MainWindow) showSettingsDialog() {
 		widget.NewFormItem(i18n.T("settings.panic_fade"), panicFade),
 		widget.NewFormItem(i18n.T("settings.default_fade_in"), fadeIn),
 		widget.NewFormItem(i18n.T("settings.default_fade_out"), fadeOut),
+		widget.NewFormItem("", limiter),
+		widget.NewFormItem("", hint(i18n.T("settings.limiter_hint"))),
 	)
 	locked := m.snap.SceneMode
 	if locked {
-		for _, w := range []fyne.Disableable{target, asDefault, panicFade, fadeIn, fadeOut} {
+		for _, w := range []fyne.Disableable{target, asDefault, panicFade, fadeIn, fadeOut, limiter} {
 			w.Disable()
 		}
 	}
 	d := dialog.NewCustomConfirm(i18n.T("settings.title"), i18n.T("settings.apply"), i18n.T("dialog.cancel"), form,
 		func(ok bool) {
 			if ok && !locked {
-				m.applyShowSettings(target.Text, panicFade.Text, fadeIn.Text, fadeOut.Text, asDefault.Checked)
+				m.applyShowSettings(target.Text, panicFade.Text, fadeIn.Text, fadeOut.Text, asDefault.Checked, limiter.Checked)
 			}
 		}, m.win)
 	d.Resize(fyne.NewSize(480, d.MinSize().Height))
 	d.Show()
 }
 
-func (m *MainWindow) applyShowSettings(targetText, panicText, inText, outText string, asDefault bool) {
+func (m *MainWindow) applyShowSettings(targetText, panicText, inText, outText string, asDefault, limiter bool) {
 	old := m.snap.Show.Settings
 	var f core.ShowSettingsFields
 	t, err := parseDB(strings.TrimSuffix(strings.TrimSpace(targetText), "LUFS"))
@@ -212,6 +220,9 @@ func (m *MainWindow) applyShowSettings(targetText, panicText, inText, outText st
 		if v != x.cur {
 			*x.dst = &v
 		}
+	}
+	if limiter != old.Outputs.Main.Limiter {
+		f.Limiter = &limiter
 	}
 	if asDefault {
 		m.app.Preferences().SetFloat(PrefDefaultTarget, t)

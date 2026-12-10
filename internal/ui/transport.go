@@ -24,6 +24,7 @@ type transportBar struct {
 	slider      *widget.Slider
 	masterLabel *widget.Label
 	meter       *Meter
+	limiter     *limiterIndicator
 	lastDrag    time.Time
 	syncing     bool
 	root        fyne.CanvasObject
@@ -63,12 +64,14 @@ func newTransportBar(m *MainWindow) *transportBar {
 	}
 	t.slider.OnChangeEnded = func(float64) { m.win.Canvas().Unfocus() }
 	t.meter = NewMeter()
+	t.limiter = newLimiterIndicator()
 
 	master := container.NewHBox(
 		widget.NewLabelWithStyle(i18n.T("transport.master_main"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		fixedWidth(200, t.slider),
 		fixedWidth(80, t.masterLabel),
 		container.NewVBox(layout.NewSpacer(), t.meter, layout.NewSpacer()),
+		t.limiter.root,
 	)
 	left := container.NewHBox(t.goBtn.obj, container.NewCenter(stopAll), container.NewCenter(t.scene))
 	t.root = container.NewBorder(nil, nil, left, master, t.next)

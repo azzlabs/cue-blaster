@@ -67,8 +67,8 @@ func main() {
 	if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_WINSIZE"), "%fx%f", &ww, &wh); err == nil {
 		w.Window().Resize(fyne.NewSize(ww, wh))
 	}
-	if os.Getenv("CUEBLASTER_SELECT") != "" {
-		go func() { time.Sleep(1500 * time.Millisecond); w.DevSelectFirst() }()
+	if sel := os.Getenv("CUEBLASTER_SELECT"); sel != "" {
+		go func() { time.Sleep(1500 * time.Millisecond); w.DevSelectFirst(sel == "bottom") }()
 	}
 	if os.Getenv("CUEBLASTER_LEVEL") != "" {
 		go devLevel(c)

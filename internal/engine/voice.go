@@ -79,7 +79,8 @@ type VoiceParams struct {
 	FadeOutAtEnd bool    // la dissolvenza di uscita parte da sola FadeOut secondi prima della fine
 	Curve        dsp.Curve
 	Loop         bool
-	Marks        []float64 // secondi dall'inizio della clip: generano EventMark (solo al primo passaggio)
+	Marks        []float64       // secondi dall'inizio della clip: generano EventMark (solo al primo passaggio)
+	Compressor   *dsp.CompParams // nil = nessun compressore
 }
 
 // voice è lo stato di una voce. I campi non atomici appartengono al thread
@@ -116,6 +117,8 @@ type voice struct {
 	marks    []int64
 	nextMark int
 
+	comp *dsp.Compressor // sempre presente; da spento è neutro e viene saltato
+
 	done   bool
 	reason EndReason
 	err    error
@@ -124,6 +127,7 @@ type voice struct {
 	posPub      atomic.Int64
 	statePub    atomic.Uint32
 	peakPub     atomic.Uint32 // float32 bits, azzerato da chi legge
+	grPub       atomic.Uint32 // riduzione del compressore in dB (float32 bits), azzerata da chi legge
 	underrunPub atomic.Uint64
 }
 
@@ -131,6 +135,15 @@ func (v *voice) publishPeak(p float32) {
 	for {
 		old := v.peakPub.Load()
 		if p <= math.Float32frombits(old) || v.peakPub.CompareAndSwap(old, math.Float32bits(p)) {
+			return
+		}
+	}
+}
+
+func publishMax(a *atomic.Uint32, p float32) {
+	for {
+		old := a.Load()
+		if p <= math.Float32frombits(old) || a.CompareAndSwap(old, math.Float32bits(p)) {
 			return
 		}
 	}
@@ -235,6 +248,9 @@ func (v *voice) process(out, scratch []float32) {
 		}
 	}
 	v.publishPeak(peak)
+	if gr := v.comp.TakeMaxReduction(); gr > 0 {
+		publishMax(&v.grPub, float32(gr))
+	}
 	v.posPub.Store(v.pos)
 	v.statePub.Store(uint32(v.state()))
 }
@@ -244,6 +260,10 @@ func (v *voice) process(out, scratch []float32) {
 // stream. Restituisce i frame consumati.
 func (v *voice) mix(out, src []float32, peak *float32) int {
 	n := len(src) / Channels
+	comp := v.comp
+	if comp.Idle() {
+		comp = nil
+	}
 	for i := range n {
 		g := v.gain.Next() * v.curve.Shape(v.env) * v.declick.Next()
 
@@ -260,6 +280,9 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 		}
 
 		l, r := src[2*i]*float32(g), src[2*i+1]*float32(g)
+		if comp != nil {
+			l, r = comp.Process(l, r)
+		}
 		out[2*i] += l
 		out[2*i+1] += r
 		if a := float32(math.Abs(float64(l))); a > *peak {

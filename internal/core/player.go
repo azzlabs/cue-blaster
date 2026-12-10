@@ -32,6 +32,8 @@ type ActiveCue struct {
 	FilePos      float64 // posizione nel file (secondi)
 	State        engine.VoiceState
 	Peak         float64
+	Reduction    float64 // riduzione del compressore (dB) dall'ultima lettura; 0 senza compressore
+	Compressor   bool    // la cue ha un compressore acceso
 	Loop         bool
 }
 
@@ -290,6 +292,7 @@ func voiceParams(q *show.Cue) engine.VoiceParams {
 		FadeOutAtEnd: q.FadeOutAtEnd,
 		Curve:        curve,
 		Loop:         q.Loop,
+		Compressor:   compParams(q),
 	}
 }
 
@@ -415,7 +418,7 @@ func (p *player) live() []ActiveCue {
 			CueID: cueID, CollectionID: col.ID, Collection: col.Name,
 			Number: q.Number, Name: q.Name,
 			Position: v.Position, Length: v.Length, FilePos: p.offset[v.ID] + v.Position,
-			State: state, Peak: v.Peak, Loop: q.Loop,
+			State: state, Peak: v.Peak, Reduction: v.Reduction, Compressor: compActive(q), Loop: q.Loop,
 		})
 	}
 	return out

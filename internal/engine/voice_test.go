@@ -459,3 +459,34 @@ func TestPlayRealFile(t *testing.T) {
 	}
 	waitEvent(t, e, EventEnded, id)
 }
+
+func TestVoiceCompressor(t *testing.T) {
+	e := newTestEngine(t)
+	// −6 dB costanti, soglia −18, 3:1, attacco 1 ms: a regime −14 dB.
+	c := prepare(t, e, 2000, constant(0.5), 0, -1)
+	cp := dsp.CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 1, ReleaseMS: 10}
+	id := start(t, e, c, VoiceParams{Compressor: &cp})
+	out := render(e, 300)
+	if got := dsp.LinearToDB(float64(out[len(out)-1])); math.Abs(got+14) > 0.05 {
+		t.Fatalf("uscita compressa %.2f dB, voglio −14", got)
+	}
+	v := e.Voices()
+	if len(v) != 1 || math.Abs(v[0].Reduction-8) > 0.05 {
+		t.Fatalf("riduzione pubblicata: %+v", v)
+	}
+	if e.Voices()[0].Reduction > 8.05 {
+		t.Fatal("la riduzione si azzera alla lettura")
+	}
+
+	// Spento a caldo: la riduzione si rilascia senza salti fino a 0 dB.
+	e.SetCompressor(id, nil)
+	out = render(e, 1500) // rilascio del compressore spento: 150 ms
+	for i := 1; i < len(out); i++ {
+		if out[i] < out[i-1]-1e-6 {
+			t.Fatalf("salto in discesa al frame %d: %v → %v", i, out[i-1], out[i])
+		}
+	}
+	if !near(out[len(out)-1], 0.5, 1e-3) {
+		t.Fatalf("compressore spento: %v", out[len(out)-1])
+	}
+}

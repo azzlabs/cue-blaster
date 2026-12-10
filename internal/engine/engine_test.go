@@ -36,18 +36,21 @@ func TestBusSilentWithoutRenderer(t *testing.T) {
 
 func TestBusMasterRamp(t *testing.T) {
 	b := NewBus(rate)
+	b.SetLimiter(false) // qui si prova solo la rampa del master
 	b.SetRenderer(constRenderer(1))
 	rampFrames := int(masterRampSeconds * rate)
+	lat := b.limiter.Latency()
 
 	buf := make([]float32, 256*Channels)
 	b.Process(buf)
-	if buf[0] != 1 {
-		t.Fatalf("a 0 dB il segnale passa invariato, ho %v", buf[0])
+	if buf[len(buf)-1] != 1 {
+		t.Fatalf("a 0 dB il segnale passa invariato, ho %v", buf[len(buf)-1])
 	}
 
 	b.SetMasterDB(-6.0206)
-	buf = make([]float32, (rampFrames+10)*Channels)
+	buf = make([]float32, (lat+rampFrames+10)*Channels)
 	b.Process(buf)
+	buf = buf[lat*Channels:] // il lookahead del limiter ritarda l'audio
 
 	// Primo frame: appena sotto 1 (niente salti).
 	if buf[0] >= 1 || buf[0] < 0.99 {
@@ -79,12 +82,37 @@ func TestBusMasterSilence(t *testing.T) {
 func TestBusTakePeak(t *testing.T) {
 	b := NewBus(rate)
 	b.SetRenderer(constRenderer(-0.5))
-	b.Process(make([]float32, 64))
+	b.Process(make([]float32, 256*Channels))
 	if p := b.TakePeak(); p != 0.5 {
 		t.Fatalf("picco = %v, voglio 0.5", p)
 	}
 	if p := b.TakePeak(); p != 0 {
 		t.Fatalf("dopo la lettura il picco va azzerato, ho %v", p)
+	}
+}
+
+func TestBusLimiterAndClip(t *testing.T) {
+	ceil := dsp.DBToLinear(dsp.LimiterCeilingDB)
+
+	b := NewBus(rate)
+	b.SetRenderer(constRenderer(1.5))
+	b.Process(make([]float32, 4096*Channels))
+	if p := b.TakePeak(); p > ceil*(1+1e-6) {
+		t.Fatalf("con il limiter il picco resta sotto −1 dBFS, ho %v", p)
+	}
+	if r := b.TakeLimiterReduction(); math.Abs(r-(dsp.LinearToDB(1.5)+1)) > 0.01 {
+		t.Fatalf("riduzione del limiter %.3f dB", r)
+	}
+	if r := b.TakeLimiterReduction(); r != 0 {
+		t.Fatalf("dopo la lettura la riduzione va azzerata, ho %v", r)
+	}
+
+	// Spento: niente limiter, ma il clip finale a ±1 resta.
+	b.SetLimiter(false)
+	buf := make([]float32, rate/2*Channels) // il rilascio del limiter si esaurisce
+	b.Process(buf)
+	if buf[len(buf)-1] != 1 {
+		t.Fatalf("senza limiter il segnale va tagliato a 1, ho %v", buf[len(buf)-1])
 	}
 }
 

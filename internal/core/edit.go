@@ -149,7 +149,7 @@ func validateFields(f CueFields) error {
 	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
 		return bad("il nome non può essere vuoto")
 	}
-	return nil
+	return validateCompressor(f)
 }
 
 func (o opSetCue) apply(c *Core) (op, error) {
@@ -231,6 +231,8 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		}
 	}
 
+	applyCompressor(q, f, &inv)
+
 	c.play.cueEditedLocked(q, f)
 	if f.AudioFile != nil || f.Start != nil || f.End != nil {
 		c.play.loud.autoLocked(q)
@@ -254,6 +256,9 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"atend", f.FadeOutAtEnd != nil}, {"loop", f.Loop != nil}, {"start", f.Start != nil},
 		{"end", f.End != nil}, {"follow", f.Follow != nil}, {"overlap", f.FollowOverlap != nil},
 		{"level", f.LevelGainDB != nil || f.ClearLevelGain},
+		{"comp", f.CompEnabled != nil || f.Compressor != nil || f.ClearCompressor},
+		{"cthr", f.CompThresholdDB != nil}, {"crat", f.CompRatio != nil}, {"catk", f.CompAttackMS != nil},
+		{"crel", f.CompReleaseMS != nil}, {"cknee", f.CompKneeDB != nil}, {"cmk", f.CompMakeupDB != nil},
 	} {
 		if x.set {
 			b.WriteString(x.name)
@@ -497,10 +502,15 @@ func (o opSetSettings) apply(c *Core) (op, error) {
 		}
 	}
 	s := &c.show.Settings
-	return opSetSettings{f: ShowSettingsFields{
+	inv := opSetSettings{f: ShowSettingsFields{
 		LoudnessTargetLUFS: swapField(&s.LoudnessTargetLUFS, f.LoudnessTargetLUFS),
 		PanicFade:          swapField(&s.PanicFade, f.PanicFade),
 		DefaultFadeIn:      swapField(&s.DefaultFadeIn, f.DefaultFadeIn),
 		DefaultFadeOut:     swapField(&s.DefaultFadeOut, f.DefaultFadeOut),
-	}}, nil
+		Limiter:            swapField(&s.Outputs.Main.Limiter, f.Limiter),
+	}}
+	if f.Limiter != nil {
+		c.applyMasterLocked()
+	}
+	return inv, nil
 }
