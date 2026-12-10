@@ -131,7 +131,12 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 - Il file contiene solo riferimenti ai media, non i media. L'audio estratto dai video sta nella cache dell'utente, non accanto allo show (si rigenera).
 - Scrittura atomica: si scrive su `<nome>.tmp` e poi si rinomina.
 - **Migrazioni**: al caricamento, se `version` è inferiore a quella corrente si applicano le migrazioni in ordine; se è superiore si rifiuta con un messaggio chiaro.
-- **File mancanti**: lo show si apre comunque; le cue senza file sono segnalate in rosso e non avviabili. Comando "Ricollega file mancanti…" che cerca per nome in una cartella scelta e ricollega in blocco.
+- **File mancanti**: lo show si apre comunque; le cue senza file sono segnalate in rosso e non avviabili. All'apertura, se mancano file, la UI propone di cercarli. Comando **Show → Ricollega file mancanti…** (`RelinkMissing`), che cerca per nome in una cartella scelta e ricollega in blocco:
+  - ricerca ricorsiva, saltando le cartelle nascoste, nomi confrontati senza distinguere maiuscole e minuscole (lo show può venire da un altro sistema; anche i percorsi Windows con `\` sono riconosciuti); si ferma dopo 200 000 voci per non bloccarsi su un disco intero;
+  - se più file hanno lo stesso nome vince quello che condivide più cartelle finali con il percorso originale, a parità il primo in ordine alfabetico;
+  - tutte le cue ricollegate sono un solo passo di annulla; se il file trovato ha la stessa dimensione, l'analisi (loudness, forma d'onda) resta valida;
+  - la scansione del disco avviene senza bloccare il nucleo; il risultato arriva come messaggio ("ricollegati N file, M ancora mancanti");
+  - sostituendo a mano il file di una cue mancante (**Sostituisci…**), la UI propone di cercare gli altri nella stessa cartella.
 - ⏭ Fase 2: "Raccogli show" — copia tutti gli audio in una cartella `audio/` accanto allo show e aggiorna i percorsi.
 
 ### Esempio

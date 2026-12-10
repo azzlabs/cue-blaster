@@ -15,18 +15,46 @@ var (
 	ColorError    = color.NRGBA{R: 0xef, G: 0x44, B: 0x44, A: 0xff} // rosso
 )
 
-// darkTheme forza la variante scura del tema di Fyne, indipendentemente dalle
-// impostazioni del sistema: in scena si lavora al buio.
-type darkTheme struct{ fyne.Theme }
+// PrefLightTheme è la preferenza dell'app per il tema chiaro.
+const PrefLightTheme = "ui.light_theme"
 
-// NewTheme restituisce il tema dell'applicazione.
-func NewTheme() fyne.Theme { return darkTheme{theme.DefaultTheme()} }
+// appTheme forza una variante del tema di Fyne, indipendentemente dalle
+// impostazioni del sistema: scuro di default (in scena si lavora al buio),
+// chiaro a scelta dal menu Vista.
+type appTheme struct {
+	fyne.Theme
+	variant fyne.ThemeVariant
+}
 
-func (t darkTheme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
-	if name == theme.ColorNamePrimary {
-		return ColorPlayhead
+// NewTheme restituisce il tema dell'applicazione secondo le preferenze.
+func NewTheme(prefs fyne.Preferences) fyne.Theme { return ThemeFor(prefs.Bool(PrefLightTheme)) }
+
+// ThemeFor restituisce il tema chiaro o scuro.
+func ThemeFor(light bool) fyne.Theme {
+	v := theme.VariantDark
+	if light {
+		v = theme.VariantLight
 	}
-	return t.Theme.Color(name, theme.VariantDark)
+	return appTheme{Theme: theme.DefaultTheme(), variant: v}
+}
+
+func (t appTheme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
+	switch {
+	case name == theme.ColorNamePrimary:
+		return ColorPlayhead
+	case t.variant == theme.VariantLight && name == theme.ColorNameDisabled:
+		// Il grigio di Fyne sul bianco è quasi invisibile (etichette secondarie).
+		return color.NRGBA{A: 0x80}
+	}
+	return t.Theme.Color(name, t.variant)
+}
+
+// toggleTheme passa dal tema scuro a quello chiaro e viceversa.
+func (m *MainWindow) toggleTheme() {
+	p := m.app.Preferences()
+	p.SetBool(PrefLightTheme, !p.Bool(PrefLightTheme))
+	m.app.Settings().SetTheme(NewTheme(p))
+	m.refreshMenu()
 }
 
 // cueColors sono i colori delle cue (Cue.Color), nell'ordine di show.CueColors.

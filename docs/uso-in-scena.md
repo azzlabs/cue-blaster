@@ -1,0 +1,83 @@
+# Uso in scena
+
+## Prima di andare in scena
+
+- [ ] Show salvato, aperto dalla sua cartella, nessuna cue rossa (file mancante).
+- [ ] **Audio → Dispositivo di uscita** sulla scheda giusta; **Tono di prova** arriva all'impianto.
+- [ ] Volume della sala (**Sala**, in basso) regolato con l'impianto acceso.
+- [ ] Le cue sono livellate (sezione **Loudness** dell'inspector) e i tagli ascoltati.
+- [ ] Playhead sulla prima cue di ogni collezione che userai con GO.
+- [ ] **Riproduzione → Blocca modifiche** attivo.
+- [ ] Sul computer: notifiche disattivate (modalità Non disturbare), stop della sospensione e dello screensaver, altre app chiuse, alimentatore collegato.
+
+## Modalità scena
+
+**Riproduzione → Blocca modifiche** impedisce di modificare per sbaglio lo show durante lo spettacolo: niente modifiche alle cue, eliminazioni, trascinamenti, annulla. Restano attivi tutti i comandi di riproduzione, il volume della sala e il salvataggio. Nel titolo compare 🔒 e nella barra in basso "SCENA". Non si salva nello show: alla riapertura è spento.
+
+## GO e playhead
+
+Il **playhead** (riga con bordo blu) indica la prossima cue di ogni collezione. **GO** (`Spazio` o il pulsante verde) la avvia e passa alla successiva. Accanto al pulsante si legge quale cue partirà.
+
+- `Shift+↑/↓` sposta il playhead; `Shift+Invio` lo porta sulla cue selezionata; anche un click sul margine sinistro della riga.
+- GO su una cue già in riproduzione la fa ripartire (la vecchia sfuma).
+- Le cue concatenate partono da sole a fine cue: con GO lanci solo la prima della catena.
+- Se una cue non può partire (file mancante) il playhead avanza comunque, con un avviso: lo spettacolo non si blocca.
+
+## Avvio diretto
+
+Si possono lanciare cue fuori sequenza, anche più insieme: seleziona la cue e premi `Invio` (avvia, o ferma se sta suonando), oppure fai doppio click. Utile per effetti e stacchi improvvisati.
+
+## Fermare
+
+| Tasto                 | Azione                                                          |
+| --------------------- | --------------------------------------------------------------- |
+| `S`                   | Stop della cue selezionata, con il suo fade-out                  |
+| `Shift+S`             | Stop secco della cue selezionata                                 |
+| `P` / `Shift+P`       | Pausa / riprendi la cue selezionata / tutte                      |
+| `Esc`                 | **Stop tutto**: tutte le cue sfumano col fade di panico          |
+| `Esc` due volte (entro 1 s) | **Stop secco di tutto**: silenzio immediato               |
+
+`Esc` funziona sempre, anche mentre stai scrivendo in un campo. Uno stop annulla la concatenazione: la cue successiva non parte.
+
+## Il pannello "In riproduzione"
+
+Mostra tutte le cue che suonano, di tutte le collezioni: tempo trascorso e mancante, stato (fade, loop, pausa), meter e pulsanti pausa/stop/stop secco. Con il compressore acceso c'è anche la riduzione ("rid.").
+
+## Volume della sala e limiter
+
+Il cursore **Sala** è il volume generale (anche `Cmd/Ctrl+↑/↓`, ±1 dB). Accanto c'è il meter dell'uscita: il rettangolo a destra si accende in rosso se il segnale tocca il massimo.
+
+Il **limiter** (acceso di default) impedisce che la somma di più cue superi −1 dBFS e distorca. L'indicatore **LIM** mostra quanto sta lavorando:
+
+- una barra che si muove ogni tanto sui picchi è normale;
+- se compare l'avviso giallo **"LIM: abbassa il master"**, il limiter sta schiacciando il suono da più di un secondo: abbassa il volume della sala (o della cue) e alza l'amplificatore.
+
+Si spegne in **Show → Impostazioni dello show…**, ad esempio se a valle c'è già un limiter sul mixer.
+
+## Se qualcosa va storto
+
+- **Il suono si interrompe o scatta**: alza il buffer (**Audio → Buffer**, 1024) e chiudi le altre app. La barra di stato conta i "ritardi driver".
+- **La scheda audio si scollega**: l'audio passa all'uscita predefinita e compare un avviso; ricollegala e sceglila di nuovo da **Audio → Dispositivo di uscita**.
+- **L'app si chiude**: riaprila; propone il salvataggio di recupero delle modifiche non salvate.
+
+## Scorciatoie
+
+| Tasto                     | Azione                                   |
+| ------------------------- | ---------------------------------------- |
+| `Spazio`                  | GO                                       |
+| `Invio`                   | Avvia / ferma la cue selezionata         |
+| `↑` / `↓`                 | Selezione precedente / successiva        |
+| `Shift+↑/↓`               | Sposta il playhead                       |
+| `Shift+Invio`             | Playhead sulla cue selezionata           |
+| `S` / `Shift+S`           | Stop / stop secco della cue selezionata  |
+| `P` / `Shift+P`           | Pausa cue / pausa tutto                  |
+| `Esc` / `Esc Esc`         | Stop tutto / stop secco di tutto         |
+| `Cmd/Ctrl+↑/↓`            | Volume della sala ±1 dB                  |
+| `Cmd/Ctrl+1…9`            | Collezione N                             |
+| `I` / `O`                 | Inizio / fine alla posizione corrente    |
+| `Alt+I` / `Alt+O`         | Azzera inizio / fine                     |
+| `Alt+↑/↓`                 | Sposta la cue                            |
+| `Cmd/Ctrl+S` / `O` / `N`  | Salva / apri / nuovo show                |
+| `Cmd/Ctrl+,`              | Impostazioni dello show                  |
+| `Cmd/Ctrl+Shift+L`        | Livella…                                 |
+| `Cmd/Ctrl+Z` / `Shift+Z`  | Annulla / ripeti                         |

@@ -395,6 +395,10 @@ func (p *inspectorPanel) refresh() {
 		if q.AudioFile != nil {
 			file = *q.AudioFile
 		}
+		p.file.Importance = widget.MediumImportance
+		if p.m.snap.Status[q.ID] == core.StatusMissing {
+			p.file.Importance = widget.DangerImportance
+		}
 		p.file.SetText(file)
 		p.info.SetText(p.infoText(q))
 		p.refreshTrim(q)

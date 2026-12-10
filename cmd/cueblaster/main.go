@@ -2,6 +2,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"image/png"
 	"log/slog"
@@ -22,6 +23,12 @@ var version = "dev"
 
 const appID = "com.azzlabs.cueblaster"
 
+// Icon.png è generata da assets/icon.svg con `go run ./tools/mkicon`; la usa
+// anche `fyne package`.
+//
+//go:embed Icon.png
+var iconPNG []byte
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 
@@ -30,7 +37,14 @@ func main() {
 	}
 
 	a := app.NewWithID(appID)
-	a.Settings().SetTheme(ui.NewTheme())
+	a.SetIcon(fyne.NewStaticResource("Icon.png", iconPNG))
+	if md := a.Metadata(); version == "dev" && md.Release && md.Version != "" {
+		version = md.Version // pacchetto di `fyne package --release --app-version …`
+	}
+	a.Settings().SetTheme(ui.NewTheme(a.Preferences()))
+	if t := os.Getenv("CUEBLASTER_THEME"); t != "" { // sviluppo: tema senza toccare le preferenze
+		a.Settings().SetTheme(ui.ThemeFor(t == "light"))
+	}
 
 	audio, err := core.NewAudioOutput(a.Preferences())
 	if err != nil {

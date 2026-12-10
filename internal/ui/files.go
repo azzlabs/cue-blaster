@@ -55,6 +55,7 @@ func (m *MainWindow) openPath(path string) {
 		if m.exec(core.OpenShow{Path: path, Recover: recover}) {
 			m.addRecent(path)
 			m.rememberDir(filepath.Dir(path))
+			m.checkMissing()
 		}
 	}
 	if auto, ok := m.core.RecoveryFile(path); ok {
@@ -85,7 +86,9 @@ func (m *MainWindow) CheckUntitledRecovery() {
 	}
 	m.askRecover(i18n.T("show.untitled"), auto, func(recover bool) {
 		if recover {
-			m.exec(core.OpenShow{Recover: true})
+			if m.exec(core.OpenShow{Recover: true}) {
+				m.checkMissing()
+			}
 		} else {
 			_ = os.Remove(auto)
 		}
@@ -233,9 +236,61 @@ func (m *MainWindow) replaceFileDialog(ids []string) {
 		_ = r.Close()
 		path := r.URI().Path()
 		m.rememberDir(filepath.Dir(path))
-		m.exec(core.UpdateCues{IDs: ids, Fields: core.CueFields{AudioFile: &path}})
+		wasMissing := slices.ContainsFunc(ids, func(id string) bool { return m.snap.Status[id] == core.StatusMissing })
+		if m.exec(core.UpdateCues{IDs: ids, Fields: core.CueFields{AudioFile: &path}}) && wasMissing {
+			m.offerRelinkIn(filepath.Dir(path))
+		}
 	}, m.win)
 	d.SetFilter(storage.NewExtensionFileFilter(decode.SupportedExtensions()))
 	m.setDialogLocation(d)
+	d.Show()
+}
+
+// ---------------------------------------------------------------- file mancanti
+
+// relinkDialog sceglie la cartella in cui cercare i file mancanti.
+func (m *MainWindow) relinkDialog() {
+	d := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
+		if err != nil || u == nil {
+			return
+		}
+		m.rememberDir(u.Path())
+		m.exec(core.RelinkMissing{Folder: u.Path()})
+	}, m.win)
+	m.setDialogLocation(d)
+	d.Show()
+}
+
+// checkMissing, dopo l'apertura di uno show, propone di cercare i file che
+// non si trovano.
+func (m *MainWindow) checkMissing() {
+	n := len(m.core.MissingFiles())
+	if n == 0 {
+		return
+	}
+	d := dialog.NewConfirm(i18n.T("relink.title"), i18n.T("relink.on_open", n), func(ok bool) {
+		if ok {
+			m.relinkDialog()
+		}
+	}, m.win)
+	d.SetConfirmText(i18n.T("relink.search"))
+	d.SetDismissText(i18n.T("relink.later"))
+	d.Show()
+}
+
+// offerRelinkIn propone, dopo aver ricollegato a mano un file mancante, di
+// cercare gli altri nella stessa cartella.
+func (m *MainWindow) offerRelinkIn(dir string) {
+	n := len(m.core.MissingFiles())
+	if n == 0 {
+		return
+	}
+	d := dialog.NewConfirm(i18n.T("relink.title"), i18n.T("relink.same_folder", n, filepath.Base(dir)), func(ok bool) {
+		if ok {
+			m.exec(core.RelinkMissing{Folder: dir})
+		}
+	}, m.win)
+	d.SetConfirmText(i18n.T("relink.search"))
+	d.SetDismissText(i18n.T("relink.later"))
 	d.Show()
 }

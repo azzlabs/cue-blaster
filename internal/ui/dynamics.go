@@ -76,6 +76,7 @@ func (r *reductionRenderer) Layout(size fyne.Size) {
 func (r *reductionRenderer) MinSize() fyne.Size { return fyne.NewSize(r.m.width, meterMinHeight) }
 
 func (r *reductionRenderer) Refresh() {
+	r.bg.FillColor = theme.Color(theme.ColorNameInputBackground)
 	r.Layout(r.m.Size())
 	canvas.Refresh(r.m)
 }

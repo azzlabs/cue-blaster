@@ -183,6 +183,13 @@ type LevelCues struct {
 	IDs []string `json:"ids"`
 }
 
+// RelinkMissing cerca nella cartella Folder (e nelle sottocartelle) i file
+// delle cue che non si trovano più, per nome, e li ricollega in un solo
+// passo di annulla. Il risultato arriva come EvInfo o EvWarning.
+type RelinkMissing struct {
+	Folder string `json:"folder"`
+}
+
 // --- annulla/ripeti
 
 // Undo annulla l'ultima modifica al modello.
@@ -302,6 +309,7 @@ func (SetBufferFrames) commandName() string  { return "set_buffer_frames" }
 func (SetTestTone) commandName() string      { return "set_test_tone" }
 func (AnalyzeLoudness) commandName() string  { return "analyze_loudness" }
 func (LevelCues) commandName() string        { return "level_cues" }
+func (RelinkMissing) commandName() string    { return "relink_missing" }
 func (UpdateShowSettings) commandName() string {
 	return "update_show_settings"
 }

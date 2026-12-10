@@ -1,0 +1,81 @@
+name: Release
+
+# Pacchetti per macOS, Windows e Linux (vedi scripts/package.sh).
+# - tag vX.Y.Z: costruisce i pacchetti e li pubblica in una release GitHub;
+# - avvio manuale: costruisce i pacchetti e li lascia come artifact del run.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versione (x.y.z); vuoto = quella di FyneApp.toml"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux su 22.04: l'AppImage richiede la glibc della macchina di build
+        # o più recente, quindi più è vecchia più distribuzioni la aprono.
+        os: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Dipendenze di sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libasound2-dev
+
+      - name: Test
+        run: go test ./...
+
+      - name: Strumento fyne
+        run: go install fyne.io/tools/cmd/fyne@v1.7.5
+
+      - name: Versione
+        run: |
+          v="${{ github.event.inputs.version }}"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#v}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Pacchetto
+        run: scripts/package.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cueblaster-${{ runner.os }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "Cue Blaster ${GITHUB_REF_NAME#v}" --generate-notes

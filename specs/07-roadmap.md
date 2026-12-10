@@ -67,6 +67,7 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - Tema chiaro, rifiniture grafiche, icone.
 - Pacchetti per macOS (`.app`, firma ad-hoc), Windows (`.exe`), Linux (tarball / AppImage).
 - Guide in `docs/`: installazione, preparazione di uno show, uso in scena.
+- Nota: i pacchetti si costruiscono ognuno sul proprio sistema (`scripts/package.sh`), in CI con il workflow `release.yml` su tag `vX.Y.Z` (o avvio manuale, che lascia i pacchetti come artifact). Su macOS il `.app` è universale (Intel + Apple Silicon) con firma ad-hoc, non notarizzato: al primo avvio serve "Apri comunque". L'AppImage Linux si costruisce su Ubuntu 22.04 per funzionare anche con glibc meno recenti. La versione dell'app nei pacchetti viene dai metadati di `fyne package`.
 
 ## M8 — Immagini, video e finestre di uscita
 

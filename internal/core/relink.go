@@ -1,0 +1,203 @@
+package core
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/azzlabs/cue-blaster/internal/show"
+)
+
+// Ricollegamento dei file mancanti (vedi specs/02-modello-dati.md#regole).
+
+// relinkMaxEntries limita la scansione di cartelle molto grandi (es. il disco
+// intero scelto per sbaglio).
+const relinkMaxEntries = 200_000
+
+// MissingFiles restituisce le cue (ID) il cui file non si trova.
+func (c *Core) MissingFiles() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Sorted(func(yield func(string) bool) {
+		for id := range c.missingLocked() {
+			if !yield(id) {
+				return
+			}
+		}
+	})
+}
+
+// missingLocked restituisce, per ogni cue con il file mancante, il percorso
+// salvato.
+func (c *Core) missingLocked() map[string]string {
+	out := map[string]string{}
+	for _, col := range c.show.Collections {
+		for _, q := range col.Cues {
+			if q.AudioFile == nil || *q.AudioFile == "" {
+				continue
+			}
+			if _, _, ok := fileStamp(*q.AudioFile); !ok {
+				out[q.ID] = *q.AudioFile
+			}
+		}
+	}
+	return out
+}
+
+func (c *Core) relinkMissing(folder string) error {
+	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: %s non è una cartella", ErrInvalid, folder)
+	}
+	c.mu.Lock()
+	missing := c.missingLocked()
+	c.mu.Unlock()
+	if len(missing) == 0 {
+		c.emit(Event{Kind: EvInfo, Message: "nessun file mancante"})
+		return nil
+	}
+
+	// La scansione del disco avviene senza il lock del nucleo.
+	wanted := map[string]bool{}
+	for _, p := range missing {
+		wanted[strings.ToLower(baseName(p))] = true
+	}
+	found, truncated := scanFolder(folder, wanted)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var g opGroup
+	for id, old := range missing {
+		q, _, _ := c.show.FindCue(id)
+		if q == nil || q.AudioFile == nil || *q.AudioFile != old {
+			continue // cambiata nel frattempo
+		}
+		path := bestMatch(old, found[strings.ToLower(baseName(old))])
+		if path == "" {
+			continue
+		}
+		g = append(g, opRelink{id: id, path: path, analysis: keptAnalysis(q.Analysis, path)})
+	}
+	slices.SortFunc(g, func(a, b op) int { return strings.Compare(a.(opRelink).id, b.(opRelink).id) })
+	left := len(missing) - len(g)
+	if len(g) > 0 {
+		if err := c.doLocked(g, ""); err != nil {
+			return err
+		}
+	}
+	msg := fmt.Sprintf("ricollegati %d file", len(g))
+	switch {
+	case len(g) == 0:
+		msg = fmt.Sprintf("nessuno dei %d file mancanti trovato in %s", len(missing), filepath.Base(folder))
+	case left > 0:
+		msg += fmt.Sprintf(", %d ancora mancanti", left)
+	}
+	if truncated {
+		msg += " (cartella troppo grande: ricerca interrotta)"
+	}
+	kind := EvInfo
+	if left > 0 {
+		kind = EvWarning
+	}
+	c.emit(Event{Kind: kind, Message: msg})
+	return nil
+}
+
+// baseName è il nome del file anche per percorsi salvati su un altro sistema
+// (separatori / e \).
+func baseName(p string) string {
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
+		return p[i+1:]
+	}
+	return p
+}
+
+// scanFolder cerca nella cartella (ricorsivamente, saltando quelle nascoste)
+// i file con i nomi indicati (in minuscolo).
+func scanFolder(root string, wanted map[string]bool) (found map[string][]string, truncated bool) {
+	found = map[string][]string{}
+	n := 0
+	errStop := errors.New("stop")
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // cartella illeggibile: si va avanti
+		}
+		if n++; n > relinkMaxEntries {
+			truncated = true
+			return errStop
+		}
+		if d.IsDir() {
+			if path != root && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if k := strings.ToLower(d.Name()); wanted[k] {
+			found[k] = append(found[k], path)
+		}
+		return nil
+	})
+	return found, truncated
+}
+
+// bestMatch sceglie tra i candidati quello che condivide con il vecchio
+// percorso più cartelle finali (es. "musica/atto1/x.wav" preferisce
+// ".../atto1/x.wav" a ".../atto2/x.wav"); a parità, il primo in ordine
+// alfabetico.
+func bestMatch(old string, candidates []string) string {
+	split := func(p string) []string {
+		return strings.FieldsFunc(strings.ToLower(p), func(r rune) bool { return r == '/' || r == '\\' })
+	}
+	oldParts := split(old)
+	best, bestScore := "", -1
+	for _, cand := range slices.Sorted(slices.Values(candidates)) {
+		parts := split(cand)
+		score := 0
+		for score < len(parts) && score < len(oldParts) &&
+			parts[len(parts)-1-score] == oldParts[len(oldParts)-1-score] {
+			score++
+		}
+		if score > bestScore {
+			best, bestScore = cand, score
+		}
+	}
+	return best
+}
+
+// keptAnalysis conserva l'analisi della cue se il file trovato ha la stessa
+// dimensione (è lo stesso file spostato o copiato): niente nuova analisi.
+func keptAnalysis(a *show.Analysis, path string) *show.Analysis {
+	size, mtime, ok := fileStamp(path)
+	if a == nil || !ok || a.FileSize != size {
+		return nil
+	}
+	b := *a
+	b.FileMtime = mtime
+	return &b
+}
+
+// opRelink cambia il file di una cue sostituendone anche l'analisi.
+type opRelink struct {
+	id       string
+	path     string
+	analysis *show.Analysis
+}
+
+func (o opRelink) apply(c *Core) (op, error) {
+	q, _, _ := c.show.FindCue(o.id)
+	if q == nil {
+		return nil, ErrNotFound
+	}
+	inv := opRelink{id: o.id, analysis: q.Analysis}
+	if q.AudioFile != nil {
+		inv.path = *q.AudioFile
+	}
+	path := o.path
+	q.AudioFile, q.Analysis = &path, o.analysis
+	c.play.cueEditedLocked(q, CueFields{AudioFile: &path})
+	c.play.loud.autoLocked(q)
+	return inv, nil
+}

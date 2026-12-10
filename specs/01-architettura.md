@@ -22,10 +22,10 @@
 | Video e immagini  | **libVLC 3.0.x**, caricata **a runtime** con `github.com/ebitengine/purego` | Binding minimali propri (`internal/video/vlc`). Se libVLC manca, le funzioni video sono disattivate. Dalla milestone M8 |
 | Finestre native   | codice proprio per OS (`internal/winctl`)            | Schermi, posizione, bordi, tutto schermo: Fyne non li espone                                  |
 | File di show      | JSON (`encoding/json`)                               | Leggibile, versionato con campo `version`                                                     |
-| Impostazioni app  | `fyne.Preferences`                                   | Dispositivo audio, buffer, file recenti                                                       |
+| Impostazioni app  | `fyne.Preferences`                                   | Dispositivo audio, buffer, file recenti, tema                                                 |
 | Test              | `go test`, `testify` facoltativo                     | Il motore si testa con rendering offline (senza dispositivo)                                  |
 | Lint              | `golangci-lint`                                      |                                                                                               |
-| Pacchetti         | `fyne package` / `fyne-cross`                        | `.app` per macOS, `.exe` per Windows, tarball per Linux                                        |
+| Pacchetti         | `fyne package` (`scripts/package.sh`)                | `.app` universale per macOS (firma ad-hoc), `.exe` per Windows, tarball e AppImage per Linux. Ogni sistema si costruisce sul proprio runner di GitHub Actions (`release.yml`, su tag `vX.Y.Z`) |
 
 ## Struttura del repository
 
@@ -53,6 +53,9 @@ cue-blaster/
 │   │                         #   traduce le azioni dell'utente in comandi al motore audio e al video
 │   └── ui/                   # finestre, pannelli, widget custom (meter, waveform, timeline),
 │                             #   finestre di uscita e pannello "Uscite video"
+├── assets/                   # sorgenti grafiche (icon.svg)
+├── tools/mkicon/             # genera cmd/cueblaster/Icon.png da assets/icon.svg
+├── scripts/package.sh        # pacchetto per il sistema corrente (make package, release.yml)
 ├── testdata/                 # file audio brevi per i test
 ├── Makefile
 └── go.mod

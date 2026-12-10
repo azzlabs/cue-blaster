@@ -1,0 +1,14 @@
+Website = "https://github.com/azzlabs/cue-blaster"
+
+[Details]
+Icon = "Icon.png"
+Name = "Cue Blaster"
+ID = "com.azzlabs.cueblaster"
+Version = "0.7.0"
+Build = 4
+
+[LinuxAndBSD]
+GenericName = "Cue launcher"
+Categories = ["AudioVideo", "Audio"]
+Comment = "Riproduttore di cue audio per spettacoli ed eventi"
+Keywords = ["cue", "teatro", "audio", "show"]

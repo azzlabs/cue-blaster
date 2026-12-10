@@ -1,0 +1,9 @@
+# Guide di Cue Blaster
+
+Cue Blaster è un riproduttore di cue audio per spettacoli ed eventi: si preparano le tracce in collezioni, si regolano volumi, fade e punti di inizio/fine, e in scena si lanciano con GO o direttamente, anche più insieme.
+
+1. [Installazione](installazione.md): scaricare e aprire l'app su macOS, Windows e Linux, scegliere la scheda audio.
+2. [Preparare uno show](preparare-uno-show.md): collezioni, cue, taglio, fade, concatenazione, livellamento, compressore.
+3. [Uso in scena](uso-in-scena.md): GO e playhead, stop e panico, volume della sala, limiter, controlli prima di andare in scena.
+
+Le specifiche tecniche sono in [specs/](../specs/README.md).

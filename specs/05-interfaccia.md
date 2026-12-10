@@ -127,7 +127,9 @@ Opzione **Riproduzione → Blocca modifiche**: disattiva modifica, eliminazione 
 
 ## Tema
 
-Tema scuro di default (ambienti bui), tema chiaro selezionabile. Colori di stato coerenti: verde = in riproduzione, giallo = fade, blu = playhead, rosso = errore/clip.
+Tema scuro di default (ambienti bui), tema chiaro selezionabile da **Vista → Tema chiaro**. La scelta è una preferenza dell'app (non dello show) e non segue il tema del sistema operativo: in scena il buio non deve dipendere da un'impostazione esterna. Colori di stato coerenti: verde = in riproduzione, giallo = fade, blu = playhead, rosso = errore/clip.
+
+Icona dell'app: pulsante play verde con onde sonore su fondo scuro; la sorgente è `assets/icon.svg`, il PNG usato dai pacchetti e dalla finestra si rigenera con `make icon`.
 
 ## Lingua
 

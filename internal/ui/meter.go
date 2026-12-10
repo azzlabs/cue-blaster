@@ -102,6 +102,7 @@ func (r *meterRenderer) Layout(size fyne.Size) {
 func (r *meterRenderer) MinSize() fyne.Size { return fyne.NewSize(meterMinWidth, meterMinHeight) }
 
 func (r *meterRenderer) Refresh() {
+	r.bg.FillColor = theme.Color(theme.ColorNameInputBackground) // anche al cambio di tema
 	r.bar.FillColor = r.m.barColor()
 	if time.Now().Before(r.m.clipTill) {
 		r.clip.FillColor = ColorError

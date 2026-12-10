@@ -1,0 +1,76 @@
+# Preparare uno show
+
+Uno **show** è un file `.cueshow` con tutte le cue, divise in **collezioni** (ad esempio "Atto 1", "Atto 2", "Effetti"). Il file contiene solo le impostazioni: l'audio resta nei file originali.
+
+## I file audio e la cartella dello show
+
+Formati supportati: WAV, MP3, FLAC, OGG Vorbis.
+
+Il consiglio più importante: **tieni i file audio nella cartella dello show** (o in sottocartelle) e salva lo show lì. I percorsi dei file che stanno dentro quella cartella vengono salvati come relativi, quindi basta copiare la cartella intera su un altro computer o su una chiavetta e lo show funziona così com'è.
+
+Se apri uno show e alcuni file non si trovano (cartella spostata, disco diverso), le cue mancanti diventano rosse e l'app propone di cercarli:
+
+- **Show → Ricollega file mancanti…**: scegli una cartella; l'app cerca i file per nome in quella cartella e in tutte le sottocartelle e li ricollega in un colpo solo. Se due file hanno lo stesso nome, sceglie quello con le cartelle più simili all'originale. Si annulla con `Cmd/Ctrl+Z`.
+- Per una singola cue: **Sostituisci…** nell'inspector. Se era mancante, l'app propone di cercare gli altri file mancanti nella stessa cartella.
+
+Le misure di loudness già fatte restano valide se il file ricollegato è lo stesso (stessa dimensione).
+
+## Collezioni e cue
+
+- Barra laterale: `+` nuova collezione, `−` elimina, matita per rinominare, frecce per riordinare. `Cmd/Ctrl+1…9` passa alla collezione N.
+- Aggiungere cue: pulsanti **File…** e **Cartella…**, menu **Modifica**, oppure trascinando file e cartelle sulla lista. Le cue nuove vanno dopo quella selezionata. Una cartella aggiunge i suoi file audio in ordine alfabetico.
+- Selezione multipla con `Cmd/Ctrl+click` e `Shift+click`; le modifiche nell'inspector valgono per tutte le cue selezionate.
+- Riordinare: `Alt+↑/↓`. Eliminare: `Canc`. Taglia/copia/incolla funzionano anche tra collezioni.
+- Ogni modifica si annulla con `Cmd/Ctrl+Z` e si ripete con `Cmd/Ctrl+Shift+Z`.
+
+## L'inspector
+
+Il pannello a destra mostra le proprietà delle cue selezionate.
+
+- **Nome, numero, note, colore**: per riconoscere le cue in scena. Le note sono un promemoria (ad esempio "parte sull'uscita dell'attore").
+- **Volume**: regolazione artistica in dB, anche mentre la cue suona.
+- **Fade-in / Fade-out** in secondi e **Curva** (lineare, potenza costante, esponenziale). **Fade-out a fine cue** sfuma la coda invece di finire di netto.
+- **Loop**: la cue ricomincia finché non la fermi.
+
+### Taglio rapido
+
+Per far partire una traccia dal punto giusto o fermarla prima della fine:
+
+- trascina i marcatori sulla forma d'onda, oppure scrivi i tempi nei campi **Inizio** e **Fine** (`m:ss.mmm` o secondi);
+- mentre la cue suona, premi `I` per mettere l'inizio alla posizione corrente e `O` per la fine; `Alt+I` / `Alt+O` li azzerano;
+- **Ascolta inizio** / **Ascolta fine** fanno sentire i primi o gli ultimi 5 secondi del taglio.
+
+### Concatenazione
+
+**Avvia la successiva a fine cue** fa partire da sola la cue seguente quando questa finisce. **Anticipo** la fa partire qualche secondo prima, sovrapponendo le due tracce (con i fade diventa una dissolvenza incrociata). Una freccia nella lista segnala le cue concatenate.
+
+## Volume uniforme: il livellamento
+
+Tracce prese da fonti diverse hanno volumi percepiti molto diversi. Il livellamento calcola per ogni cue un guadagno che porta tutte allo stesso **loudness** (misurato in LUFS, come in radio e TV).
+
+1. Le cue vengono analizzate in background quando le aggiungi (la barra di stato mostra l'avanzamento). Si può disattivare da **Strumenti → Analizza automaticamente le cue aggiunte**.
+2. **Strumenti → Livella…** (`Cmd/Ctrl+Shift+L`) livella le cue selezionate, la collezione o tutto lo show.
+3. Il guadagno trovato si vede nella sezione **Loudness** dell'inspector e si può togliere. Il **Volume** della cue resta tuo: se una traccia la vuoi 3 dB sotto le altre, abbassa il volume dopo aver livellato.
+
+Il target si sceglie in **Show → Impostazioni dello show…** (`Cmd/Ctrl+,`): −16 LUFS va bene per il live, −23 per il broadcast, −14 per lo streaming. Cambiando il target l'app propone di rilivellare le cue già livellate.
+
+## Il compressore
+
+Per le tracce con dinamica troppo ampia (un parlato con picchi, una musica con un finale molto più forte dell'inizio) c'è un compressore per cue, nella sezione **Compressore** dell'inspector.
+
+- Scegli un preset (**Leggero**, **Voce/parlato**, **Contenimento**) oppure regola soglia, rapporto, attacco, rilascio, ginocchio e makeup.
+- Mentre la cue suona, il pannello **In riproduzione** mostra quanto il compressore sta riducendo ("rid.", barra arancio).
+- Il compressore abbassa il volume percepito: se la cue era livellata, l'app propone di **rianalizzarla con il compressore**, per trovare il guadagno giusto tenendo conto della compressione. Lo stesso pulsante è nell'inspector.
+
+## Impostazioni dello show
+
+In **Show → Impostazioni dello show…**:
+
+- **Target loudness** del livellamento (e se usarlo per i nuovi show);
+- **Fade di panico**: quanto dura la sfumatura di "Stop tutto" (default 1 s);
+- **Fade-in / Fade-out** proposti alle cue nuove;
+- **Limiter master della sala** (vedi [Uso in scena](uso-in-scena.md#volume-della-sala-e-limiter)).
+
+## Salvare
+
+`Cmd/Ctrl+S` salva, `Cmd/Ctrl+Shift+S` salva con nome. Ogni minuto l'app fa anche un **salvataggio di recupero** accanto allo show: se il computer si spegne o l'app si chiude male, alla riapertura propone di ripristinare le modifiche non salvate.

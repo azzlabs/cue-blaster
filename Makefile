@@ -1,8 +1,9 @@
 GO      ?= go
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+PKG_VERSION ?=
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: run build test lint spike-video package clean
+.PHONY: run build test lint spike-video package icon clean
 
 ## run: avvia l'applicazione
 run:
@@ -24,9 +25,13 @@ lint:
 spike-video:
 	$(GO) run ./cmd/spike-video "$(FILE)"
 
-## package: pacchetti per macOS, Windows e Linux (milestone M7)
+## package: pacchetto per il sistema corrente in dist/ (VERSION=x.y.z per sceglierla)
 package:
-	@echo "Pacchetti previsti in M7 (vedi specs/07-roadmap.md)"
+	scripts/package.sh $(PKG_VERSION)
+
+## icon: rigenera cmd/cueblaster/Icon.png da assets/icon.svg
+icon:
+	$(GO) run ./tools/mkicon
 
 clean:
 	rm -rf bin dist

@@ -201,6 +201,11 @@ func (c *Core) Execute(cmd Command) error {
 			return ErrLocked
 		}
 		return c.openShow(x.Path, x.Recover)
+	case RelinkMissing:
+		if c.isLocked() {
+			return ErrLocked
+		}
+		return c.relinkMissing(x.Folder)
 	}
 
 	c.mu.Lock()
@@ -312,7 +317,7 @@ func isEdit(cmd Command) bool {
 	switch cmd.(type) {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection,
 		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
-		LevelCues, UpdateShowSettings:
+		LevelCues, UpdateShowSettings, RelinkMissing:
 		return true
 	}
 	return false
