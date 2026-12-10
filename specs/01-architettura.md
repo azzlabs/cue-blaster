@@ -92,7 +92,7 @@ Così in v2 la rete ([09](09-rete.md)) è soltanto un'altra sorgente di comandi 
 
 ### Thread e concorrenza
 
-- **Thread audio** (callback di miniaudio): chiama il mixer per riempire un blocco di frame. Regole ferree: niente allocazioni, niente lock bloccanti, niente I/O, niente log. Legge i comandi da un canale con `select` non bloccante all'inizio di ogni blocco.
+- **Thread audio** (callback di miniaudio): chiama il mixer per riempire un blocco di frame. Regole ferree: niente allocazioni, niente lock bloccanti, niente I/O, niente log. Legge i comandi da un canale con `select` non bloccante all'inizio di ogni blocco. Su macOS e Linux, alla prima chiamata, il callback blocca sul proprio thread il segnale **SIGURG**, che il runtime Go usa per la prelazione asincrona delle goroutine. Se il segnale colpisce il thread di I/O del driver mentre attende il ciclo successivo, CoreAudio perde la sincronia e scarta l'audio per decine o centinaia di millisecondi (scatti), anche se il callback è puntuale e i campioni sono corretti. Il callback resta prelazionabile nei punti sicuri, e dura pochi microsecondi.
 - **Goroutine di lettura** (una per voce attiva): decodifica dal disco e riempie un ring buffer della voce, restando avanti di almeno 2 s. Il thread audio legge solo dal ring buffer.
 - **Goroutine del player**: riceve gli eventi del motore (fine voce, errore, raggiunto il punto di concatenazione) e prende le decisioni di show control.
 - **UI**: un ticker a ~30 Hz legge uno snapshot atomico di posizioni e meter pubblicato dal motore e aggiorna i widget con `fyne.Do`.
@@ -105,7 +105,7 @@ Quando una collezione viene aperta, per ogni cue si **pre-decodificano i primi s
 ## Requisiti non funzionali
 
 - Latenza comando → uscita ≈ 25 ms con il buffer di default (**1024 frame** a 48 kHz ≈ 21 ms, più la latenza del driver). Buffer configurabile da **Audio → Buffer** (128–2048): con schede audio dedicate si può scendere a 256 (≈ 5 ms).
-  - Nota M0–M1 (macOS, Mac mini M4, monitor HDMI/DisplayPort e altoparlanti integrati): con 256 e 512 frame la **prima** riproduzione dopo un periodo di inattività può scattare, mentre le successive sono pulite; con 1024 è sempre pulita. Il callback non registra ritardi (intervalli regolari, mixer < 2 % del periodo, nessun underrun di voce) e su macOS il periodo di miniaudio coincide con il buffer di I/O di CoreAudio: il problema è a valle del nostro codice. Da qui il default prudente a 1024.
+  - Nota M0–M5 (macOS, Mac mini M4): gli scatti con 256 e 512 frame, che sembravano legati alla prima riproduzione, erano causati dai segnali di prelazione del runtime Go sul thread audio (vedi *Thread audio* sopra), più probabili quanto più codice Go gira nel callback e quanto più breve è il periodo. Il callback non registrava ritardi: il difetto si vede solo catturando l'audio a valle con `audioprobe -tap`. Il default resta 1024 per margine.
 - Almeno **32 voci simultanee** senza underrun su un portatile di fascia media.
 - Underrun del dispositivo contati e mostrati nella barra di stato.
 - La UI resta reattiva durante analisi loudness e caricamenti: queste attività girano in background con avanzamento.

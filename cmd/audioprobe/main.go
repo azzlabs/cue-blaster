@@ -4,6 +4,13 @@
 //
 // Uso: go run ./cmd/audioprobe [-device ID] [-buffers 128,256,512,1024] [-seconds 5] [-mute]
 //
+//	[-tap] [-watch] [-stress]
+//
+// -tap (macOS 14.2+) cattura con un process tap l'audio del processo come lo
+// riceve il sistema e cerca buchi e discontinuità: è l'unico modo di vedere
+// gli scatti che avvengono a valle del callback. La prima volta macOS chiede
+// il permesso di registrare l'audio.
+//
 // Con -play suona invece uno o più file insieme con il motore multi-voce:
 //
 //	go run ./cmd/audioprobe -play [-fadein 2] [-fadeout 3] [-start 10] [-end 40] [-seconds 20] file…
@@ -37,6 +44,8 @@ func main() {
 	buffer := flag.Int("buffer", 1024, "-play: dimensione del buffer")
 	master := flag.Float64("master", 0, "-play: volume master in dB")
 	offline := flag.Bool("offline", false, "-play: rende il mix senza dispositivo e misura picchi e clipping")
+	watch := flag.Bool("watch", false, "stampa le notifiche di CoreAudio (solo macOS)")
+	flag.BoolVar(&tapEnabled, "tap", false, "cattura l'audio a valle con un process tap e lo analizza (solo macOS 14.2+)")
 	flag.Parse()
 
 	sys, err := engine.NewSystem()
@@ -69,6 +78,9 @@ func main() {
 			time.Duration(*seconds*float64(time.Second)), *mute, *master)
 		return
 	}
+	if *watch {
+		startWatch()
+	}
 	if *stress {
 		startStress()
 	}
@@ -82,20 +94,25 @@ func main() {
 }
 
 func probe(sys *engine.System, device string, buffer int, d time.Duration, mute bool) {
+	watchMark(fmt.Sprintf("apro il dispositivo (buffer %d)", buffer))
 	out, err := sys.OpenOutput(engine.OutputConfig{DeviceID: device, BufferFrames: buffer})
 	if err != nil {
 		fail(err)
 	}
-	defer out.Close()
+	defer func() { out.Close(); watchMark("dispositivo chiuso") }()
 	tone := engine.NewTone(440, -18, out.SampleRate())
 	tone.SetEnabled(true)
 	out.Bus().SetRenderer(tone)
 	if mute {
 		out.Bus().SetMasterDB(dsp.MinDB)
 	}
+	time.Sleep(50 * time.Millisecond) // il processo audio esiste solo dopo l'avvio
+	tapBegin()
 	time.Sleep(d)
+	tapEnd()
 	s := out.Stats()
 	expected := time.Duration(int64(s.FramesLast) * int64(time.Second) / int64(out.SampleRate()))
+	fmt.Printf("interno: %s\n", out.Internal())
 	fmt.Printf("%-22s buffer %5d | %5d chiamate, %4d frame/chiamata (%.1f ms) | intervallo max %6.1f ms | ritardi %3d | mixer max %.3f ms, sforamenti %d\n",
 		out.Name(), buffer, s.Callbacks, s.FramesLast, ms(expected), ms(s.MaxInterval), s.Late, ms(s.MaxProcess), s.Overruns)
 }

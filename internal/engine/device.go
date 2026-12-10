@@ -116,6 +116,7 @@ func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 
 	callbacks := malgo.DeviceCallbacks{
 		Data: func(out, _ []byte, frames uint32) {
+			blockPreemptSignal()
 			start := time.Now()
 			if bus == nil || len(out) == 0 {
 				clear(out)
@@ -171,6 +172,16 @@ func (o *Output) Name() string { return o.name }
 
 // SampleRate restituisce la frequenza di lavoro.
 func (o *Output) SampleRate() int { return o.bus.SampleRate() }
+
+// Internal descrive il formato con cui miniaudio parla al dispositivo
+// (diagnostica: se differisce dal nostro, miniaudio converte).
+func (o *Output) Internal() string {
+	if o.dev == nil {
+		return ""
+	}
+	return fmt.Sprintf("%d Hz, %d canali, formato %d", o.dev.PlaybackInternalSampleRate(),
+		o.dev.PlaybackInternalChannels(), o.dev.PlaybackInternalFormat())
+}
 
 // BufferFrames restituisce la dimensione del periodo richiesta.
 func (o *Output) BufferFrames() int { return o.buffer }

@@ -161,7 +161,8 @@ func (a *AudioOutput) SelectDevice(id string) error {
 	go a.watch(out)
 	a.mu.Unlock()
 
-	slog.Info("uscita audio aperta", "device", out.Name(), "rate", out.SampleRate(), "buffer", out.BufferFrames())
+	slog.Info("uscita audio aperta", "device", out.Name(), "rate", out.SampleRate(), "buffer", out.BufferFrames(),
+		"interno", out.Internal())
 	if replaced {
 		if old != nil {
 			old.CutAll()
