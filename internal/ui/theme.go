@@ -66,3 +66,10 @@ var cueColors = map[string]color.NRGBA{
 	"blue":   {R: 0x00, G: 0x90, B: 0xff, A: 0xff},
 	"purple": {R: 0x8e, G: 0x4e, B: 0xc6, A: 0xff},
 }
+
+// imageAudioIcon è l'icona delle cue immagine + audio: un'immagine con una
+// nota (tema chiaro e scuro: il colore lo dà theme.NewThemedResource).
+var imageAudioIcon = theme.NewThemedResource(fyne.NewStaticResource("image-audio.svg", []byte(
+	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
+		`<path fill="#000" d="M3 4h13a1 1 0 0 1 1 1v6.5a4.5 4.5 0 0 0-2 .5V6H4v10l3.5-4.5 2.5 3 1.6-2.1A4.5 4.5 0 0 0 11 16.5V17H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>`+
+		`<path fill="#000" d="M21 11v7.5a2.5 2.5 0 1 1-1.5-2.3V13h-3v5.5a2.5 2.5 0 1 1-1.5-2.3V11z"/></svg>`)))

@@ -80,6 +80,15 @@ func (s *Show) normalize() {
 	if s.Settings.VideoOutputs == nil {
 		s.Settings.VideoOutputs = []VideoOutput{}
 	}
+	for i := range s.Settings.VideoOutputs {
+		o := &s.Settings.VideoOutputs[i]
+		if o.ID == "" {
+			o.ID = NewID()
+		}
+		if o.Fit == "" {
+			o.Fit = FitContain
+		}
+	}
 	for _, c := range s.Collections {
 		if c.ID == "" {
 			c.ID = NewID()
@@ -96,6 +105,9 @@ func (s *Show) normalize() {
 			}
 			if q.FadeCurve == "" {
 				q.FadeCurve = "equal_power"
+			}
+			if v := q.Visual; v != nil && v.Kind == "" {
+				v.Kind = VisualKindOf(v.File)
 			}
 		}
 	}

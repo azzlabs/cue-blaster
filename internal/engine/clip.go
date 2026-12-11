@@ -234,3 +234,38 @@ func (s *stream) run(c *Clip, from int64) {
 		}
 	}
 }
+
+// --------------------------------------------------------------- silenzio
+
+// PrepareSilence prepara una clip silenziosa di seconds secondi: è la traccia
+// delle cue senza audio (immagini), così dissolvenze, stop, panico e
+// concatenazione funzionano come per le altre (vedi specs/08-video.md).
+func (e *Engine) PrepareSilence(seconds float64) (*Clip, error) {
+	frames := max(e.secondsToFrames(seconds), 1)
+	rate := e.rate
+	open := func() (decode.Source, error) { return &silence{len: frames, rate: rate}, nil }
+	return e.PrepareSource(open, 0, -1)
+}
+
+type silence struct {
+	len, pos int64
+	rate     int
+}
+
+func (s *silence) Read(dst []float32) (int, error) {
+	n := min(int64(len(dst)/Channels), s.len-s.pos)
+	clear(dst[:n*Channels])
+	s.pos += n
+	if s.pos >= s.len {
+		return int(n), io.EOF
+	}
+	return int(n), nil
+}
+
+func (s *silence) SeekFrame(f int64) error { s.pos = min(max(f, 0), s.len); return nil }
+func (s *silence) Len() int64              { return s.len }
+func (s *silence) Close() error            { return nil }
+
+func (s *silence) Info() decode.Info {
+	return decode.Info{SampleRate: s.rate, Channels: Channels, Frames: s.len}
+}

@@ -14,6 +14,7 @@ import (
 type Mixer interface {
 	SampleRate() int
 	PrepareFile(path string, start, end float64) (*engine.Clip, error)
+	PrepareSilence(seconds float64) (*engine.Clip, error)
 	Start(c *engine.Clip, p engine.VoiceParams) (engine.VoiceID, error)
 	Stop(id engine.VoiceID, fade float64)
 	Cut(id engine.VoiceID)
@@ -25,6 +26,7 @@ type Mixer interface {
 	StopAll(fade float64)
 	CutAll()
 	Voices() []engine.VoiceStatus
+	Peek() []engine.VoiceStatus
 	Events() <-chan engine.Event
 }
 

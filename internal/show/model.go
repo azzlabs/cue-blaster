@@ -258,6 +258,12 @@ func (q *Cue) LoudnessMeasured() bool {
 
 // Duration restituisce la durata tagliata, se la durata del file è nota.
 func (q *Cue) Duration() (float64, bool) {
+	if q.ImageOnly() {
+		if d := q.Visual.ImageDuration; d != nil && *d > 0 {
+			return *d, true
+		}
+		return 0, false // finché non viene fermata
+	}
 	if q.Analysis == nil || q.Analysis.Duration <= 0 {
 		return 0, false
 	}

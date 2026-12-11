@@ -67,6 +67,10 @@ type inspectorPanel struct {
 	loudInfo  *widget.Label
 	levelInfo *widget.Label
 	comp      *compSection
+	visual    *visualSection
+	volForm   fyne.CanvasObject
+	audioOnly []fyne.CanvasObject // nascosti se nessuna cue selezionata ha audio
+	removeAud *widget.Button
 	swatches  []*swatch
 	entries   []*fieldEntry
 	inputs    []fyne.Disableable // da disattivare in modalità scena
@@ -102,6 +106,11 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		m.replaceFileDialog(p.ids)
 	})
 	replace.Importance = widget.LowImportance
+	p.removeAud = widget.NewButtonWithIcon(i18n.T("inspector.remove_audio"), theme.ContentClearIcon(), func() {
+		empty := ""
+		p.update(p.ids, core.CueFields{AudioFile: &empty})
+	})
+	p.removeAud.Importance = widget.LowImportance
 	p.info = widget.NewLabel("")
 	p.info.Importance = widget.LowImportance
 	p.info.Wrapping = fyne.TextWrapWord
@@ -109,7 +118,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.name"), p.name),
 		widget.NewFormItem(i18n.T("inspector.number"), p.number),
 	)
-	p.single = container.NewVBox(head, p.file, p.info, container.NewHBox(replace))
+	p.single = container.NewVBox(head, p.file, p.info, container.NewHBox(replace, p.removeAud))
 
 	// --- volume e fade (comuni)
 	p.volSlider = widget.NewSlider(cueVolMinDB, cueVolMaxDB)
@@ -174,9 +183,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		}
 	})
 	p.overlap = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FollowOverlap: &v} })
+	p.volForm = widget.NewForm(widget.NewFormItem(i18n.T("inspector.volume"),
+		container.NewBorder(nil, nil, nil, fixedWidth(72, p.volEntry), p.volSlider)))
 	common := widget.NewForm(
-		widget.NewFormItem(i18n.T("inspector.volume"),
-			container.NewBorder(nil, nil, nil, fixedWidth(72, p.volEntry), p.volSlider)),
 		widget.NewFormItem(i18n.T("inspector.fade_in"), p.fadeIn),
 		widget.NewFormItem(i18n.T("inspector.fade_out"), p.fadeOut),
 		widget.NewFormItem(i18n.T("inspector.curve"), p.curve),
@@ -206,8 +215,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		container.NewGridWithColumns(3, analyze, level, clearLevel),
 	)
 
-	// --- compressore (comune)
+	// --- compressore e visivo (comuni)
 	p.comp = newCompSection(p)
+	p.visual = newVisualSection(p)
 
 	// --- taglio rapido (cue singola)
 	p.wave = newWaveView()
@@ -270,20 +280,26 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		e.onEscape = esc
 	}
 	p.entries = append(p.entries, p.comp.entries...)
+	p.entries = append(p.entries, p.visual.duration)
 	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
 	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace, level, clearLevel,
-		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove}
+		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove, p.removeAud}
+	p.inputs = append(p.inputs, p.visual.inputs()...)
 	for _, e := range p.entries {
 		p.inputs = append(p.inputs, e)
 	}
 
+	loudSep, compSep := widget.NewSeparator(), widget.NewSeparator()
+	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loudSep, loud, compSep, p.comp.root}
 	p.body = container.NewVBox(
 		p.single,
 		widget.NewSeparator(),
-		common, checks,
+		p.volForm, common, checks,
 		widget.NewSeparator(),
+		p.visual.root,
+		loudSep,
 		loud,
-		widget.NewSeparator(),
+		compSep,
 		p.comp.root,
 		p.trim,
 		widget.NewSeparator(),
@@ -386,7 +402,21 @@ func (p *inspectorPanel) refresh() {
 	} else {
 		p.title.SetText(q.Number + " · " + q.Name)
 		p.single.Show()
-		p.trim.Show()
+		if q.HasAudioFile() {
+			p.trim.Show()
+		} else {
+			p.trim.Hide()
+		}
+		if q.Kind() == show.KindImageAudio {
+			p.removeAud.Show()
+		} else {
+			p.removeAud.Hide()
+		}
+		if q.HasAudioFile() {
+			p.replace.SetText(i18n.T("inspector.replace_file"))
+		} else {
+			p.replace.SetText(i18n.T("inspector.add_audio"))
+		}
 		p.notesBx.Show()
 		p.name.bind(ids, q.Name, "")
 		p.number.bind(ids, q.Number, "")
@@ -400,6 +430,11 @@ func (p *inspectorPanel) refresh() {
 			p.file.Importance = widget.DangerImportance
 		}
 		p.file.SetText(file)
+		if file == "" {
+			p.file.Hide()
+		} else {
+			p.file.Show()
+		}
 		p.info.SetText(p.infoText(q))
 		p.refreshTrim(q)
 	}
@@ -436,6 +471,15 @@ func (p *inspectorPanel) refresh() {
 	p.loudInfo.SetText(p.m.loudnessText(cues))
 	p.levelInfo.SetText(p.m.levelText(cues))
 	p.comp.refresh(cues, ids)
+	p.visual.refresh(cues, ids)
+	hasAudio := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.HasAudioFile() })
+	for _, o := range p.audioOnly {
+		if hasAudio {
+			o.Show()
+		} else {
+			o.Hide()
+		}
+	}
 	p.setLocked(p.m.snap.SceneMode)
 	col, same := common(cues, func(q *show.Cue) string { return q.Color })
 	for _, s := range p.swatches {
@@ -458,6 +502,13 @@ func (p *inspectorPanel) infoText(q *show.Cue) string {
 	}
 	if d, ok := q.Duration(); ok {
 		parts = append(parts, i18n.T("inspector.cue_duration", formatTimeMS(d)))
+	}
+	if q.Visual != nil {
+		kind := i18n.T("cue_kind." + q.Kind())
+		if o := p.m.snap.Show.OutputOf(q); o != nil {
+			kind += " → " + o.Name
+		}
+		parts = append(parts, kind)
 	}
 	parts = append(parts, statusLabel(p.m.snap.Status[q.ID], p.m.snap.Active[q.ID]))
 	return strings.Join(parts, " · ")

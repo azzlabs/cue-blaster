@@ -44,11 +44,15 @@ type clipEntry struct {
 	clip   *engine.Clip
 	status CueStatus
 	err    error
+	// visualMissing: il file del visivo non si trova (la cue resta
+	// avviabile se ha l'audio, ma è segnalata come mancante).
+	visualMissing bool
 }
 
 type prepJob struct {
 	cueID, key, path string
 	start, end       float64
+	silence          float64 // path == "": traccia silenziosa di questa durata
 	gen              int
 	mixer            Mixer
 }
@@ -68,6 +72,9 @@ type player struct {
 	stopping map[string]bool
 	follows  map[engine.VoiceID]bool // voci concatenate che non hanno ancora avviato la successiva
 
+	visualSeq map[string]uint64 // cue visive attive → ordine di avvio
+	seq       uint64
+
 	waves *waveforms
 	loud  *analyzer
 
@@ -77,15 +84,16 @@ type player struct {
 
 func newPlayer(c *Core) *player {
 	p := &player{
-		c:        c,
-		clips:    map[string]*clipEntry{},
-		cueVoice: map[string]engine.VoiceID{},
-		voiceCue: map[engine.VoiceID]string{},
-		offset:   map[engine.VoiceID]float64{},
-		stopping: map[string]bool{},
-		follows:  map[engine.VoiceID]bool{},
-		jobs:     make(chan prepJob, 4096),
-		quit:     make(chan struct{}),
+		c:         c,
+		clips:     map[string]*clipEntry{},
+		cueVoice:  map[string]engine.VoiceID{},
+		voiceCue:  map[engine.VoiceID]string{},
+		offset:    map[engine.VoiceID]float64{},
+		stopping:  map[string]bool{},
+		follows:   map[engine.VoiceID]bool{},
+		visualSeq: map[string]uint64{},
+		jobs:      make(chan prepJob, 4096),
+		quit:      make(chan struct{}),
 	}
 	for range prepWorkers {
 		go p.worker()
@@ -126,6 +134,7 @@ func (c *Core) SetMixer(m Mixer) {
 	clear(p.offset)
 	clear(p.stopping)
 	clear(p.follows)
+	clear(p.visualSeq)
 	clear(p.clips)
 	p.prepareAllLocked()
 	c.mu.Unlock()
@@ -148,28 +157,78 @@ func (p *player) prepareAllLocked() {
 	}
 }
 
+// track descrive la traccia audio di una cue: un file, oppure (immagini
+// senza audio) un silenzio della durata dell'immagine.
+type track struct {
+	path    string
+	silence float64
+}
+
+func trackOf(q *show.Cue) (track, bool) {
+	switch {
+	case q.HasAudioFile():
+		return track{path: *q.AudioFile}, true
+	case q.ImageOnly():
+		d := imageForever
+		if q.Visual.ImageDuration != nil {
+			d = *q.Visual.ImageDuration
+		}
+		return track{silence: d}, true
+	}
+	return track{}, false
+}
+
 func clipKey(q *show.Cue) string {
-	return fmt.Sprintf("%s|%g|%g", *q.AudioFile, q.Start, q.EndSeconds())
+	t, _ := trackOf(q)
+	visual := ""
+	if q.Visual != nil {
+		visual = q.Visual.File
+	}
+	return fmt.Sprintf("%s|%g|%g|%g|%s", t.path, t.silence, q.Start, q.EndSeconds(), visual)
+}
+
+func (p *player) prepareClip(m Mixer, t track, start, end float64) (*engine.Clip, error) {
+	if t.path == "" {
+		return m.PrepareSilence(t.silence)
+	}
+	return m.PrepareFile(t.path, start, end)
+}
+
+// visualMissing dice se il visivo della cue non si trova.
+func visualMissing(q *show.Cue) bool {
+	if q.Visual == nil {
+		return false
+	}
+	_, _, ok := fileStamp(q.Visual.File)
+	return !ok
 }
 
 // prepareLocked mette in coda la preparazione della clip di una cue.
 func (p *player) prepareLocked(q *show.Cue) {
-	if q.AudioFile == nil || *q.AudioFile == "" {
+	t, ok := trackOf(q)
+	if !ok {
 		return
 	}
 	key := clipKey(q)
 	if e := p.clips[q.ID]; e != nil && e.key == key && (e.status == StatusReady || e.status == StatusPreparing) {
 		return
 	}
-	if _, _, ok := fileStamp(*q.AudioFile); !ok {
-		p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile}
+	vmiss := visualMissing(q)
+	if t.path != "" {
+		if _, _, ok := fileStamp(t.path); !ok {
+			p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: vmiss}
+			return
+		}
+	} else if vmiss { // immagine senza audio: senza file non c'è niente da mostrare
+		p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: true}
 		return
 	}
-	p.clips[q.ID] = &clipEntry{key: key, status: StatusPreparing}
+	p.clips[q.ID] = &clipEntry{key: key, status: StatusPreparing, visualMissing: vmiss}
 	if p.mixer == nil {
 		return // verrà preparata da SetMixer
 	}
-	job := prepJob{cueID: q.ID, key: key, path: *q.AudioFile, start: q.Start, end: q.EndSeconds(), gen: p.gen, mixer: p.mixer}
+	job := prepJob{cueID: q.ID, key: key, path: t.path, silence: t.silence, start: q.Start, end: q.EndSeconds(),
+		gen: p.gen, mixer: p.mixer}
 	select {
 	case p.jobs <- job:
 	default:
@@ -183,7 +242,7 @@ func (p *player) worker() {
 		case <-p.quit:
 			return
 		case j := <-p.jobs:
-			clip, err := j.mixer.PrepareFile(j.path, j.start, j.end)
+			clip, err := p.prepareClip(j.mixer, track{path: j.path, silence: j.silence}, j.start, j.end)
 			p.c.mu.Lock()
 			e := p.clips[j.cueID]
 			if e == nil || e.key != j.key || j.gen != p.gen {
@@ -252,21 +311,32 @@ func (p *player) startLocked(cueID string) error {
 	if p.mixer == nil {
 		return ErrNoAudio
 	}
-	if q.AudioFile == nil || *q.AudioFile == "" {
-		return fmt.Errorf("la cue %q non ha un file audio", q.Name)
+	t, ok := trackOf(q)
+	if !ok {
+		return fmt.Errorf("la cue %q non ha né audio né immagine", q.Name)
 	}
-	if _, _, ok := fileStamp(*q.AudioFile); !ok {
-		p.clips[cueID] = &clipEntry{key: clipKey(q), status: StatusMissing, err: ErrMissingFile}
+	vmiss := visualMissing(q)
+	missing := ""
+	switch {
+	case t.path != "":
+		if _, _, ok := fileStamp(t.path); !ok {
+			missing = t.path
+		}
+	case vmiss:
+		missing = q.Visual.File
+	}
+	if missing != "" {
+		p.clips[cueID] = &clipEntry{key: clipKey(q), status: StatusMissing, err: ErrMissingFile, visualMissing: vmiss}
 		p.c.emit(Event{Kind: EvCueStatus})
-		return fmt.Errorf("%w: %s", ErrMissingFile, *q.AudioFile)
+		return fmt.Errorf("%w: %s", ErrMissingFile, missing)
 	}
 
 	e := p.clips[cueID]
 	if e == nil || e.key != clipKey(q) || e.status != StatusReady {
 		// Non ancora pronta: si prepara adesso (qualche decina di ms).
-		e = &clipEntry{key: clipKey(q)}
+		e = &clipEntry{key: clipKey(q), visualMissing: vmiss}
 		p.clips[cueID] = e
-		clip, err := p.mixer.PrepareFile(*q.AudioFile, q.Start, q.EndSeconds())
+		clip, err := p.prepareClip(p.mixer, t, q.Start, q.EndSeconds())
 		p.storeClipLocked(cueID, e, clip, err)
 		p.c.emit(Event{Kind: EvCueStatus})
 		if err != nil {
@@ -275,12 +345,24 @@ func (p *player) startLocked(cueID string) error {
 	}
 
 	params := voiceParams(q)
+	if t.path == "" {
+		params.Loop = false // il silenzio di un'immagine dura quanto l'immagine
+	}
 	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
 	vid, err := p.playLocked(q, e.clip, q.Start, params)
-	if err == nil && q.Follow == show.FollowAfter {
+	if err != nil {
+		return err
+	}
+	if q.Follow == show.FollowAfter {
 		p.follows[vid] = true
 	}
-	return err
+	if q.Visual != nil {
+		p.startVisualLocked(q)
+		if vmiss {
+			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: immagine non trovata (%s)", q.Name, q.Visual.File)})
+		}
+	}
+	return nil
 }
 
 func voiceParams(q *show.Cue) engine.VoiceParams {
@@ -374,6 +456,7 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 					if p.cueVoice[cueID] == ev.Voice {
 						delete(p.cueVoice, cueID)
 						delete(p.stopping, cueID)
+						delete(p.visualSeq, cueID)
 					}
 					if ev.Reason == engine.EndError || ev.Reason == engine.EndRejected {
 						name := cueID
@@ -414,10 +497,14 @@ func (p *player) live() []ActiveCue {
 		if p.stopping[cueID] && state == engine.StatePlaying {
 			state = engine.StateFadingOut
 		}
+		length := v.Length
+		if q.ImageOnly() && q.Visual.ImageDuration == nil {
+			length = 0 // finché non viene fermata
+		}
 		out = append(out, ActiveCue{
 			CueID: cueID, CollectionID: col.ID, Collection: col.Name,
 			Number: q.Number, Name: q.Name,
-			Position: v.Position, Length: v.Length, FilePos: p.offset[v.ID] + v.Position,
+			Position: v.Position, Length: length, FilePos: p.offset[v.ID] + v.Position,
 			State: state, Peak: v.Peak, Reduction: v.Reduction, Compressor: compActive(q), Loop: q.Loop,
 		})
 	}
@@ -428,6 +515,9 @@ func (p *player) statusCopy() map[string]CueStatus {
 	out := make(map[string]CueStatus, len(p.clips))
 	for id, e := range p.clips {
 		out[id] = e.status
+		if e.visualMissing {
+			out[id] = StatusMissing
+		}
 	}
 	return out
 }

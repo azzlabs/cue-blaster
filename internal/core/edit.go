@@ -149,6 +149,9 @@ func validateFields(f CueFields) error {
 	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
 		return bad("il nome non può essere vuoto")
 	}
+	if err := validateVisual(f); err != nil {
+		return err
+	}
 	return validateCompressor(f)
 }
 
@@ -182,6 +185,9 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		n := strings.TrimSpace(*f.Number)
 		inv.Number = swapField(&q.Number, &n)
 	}
+	if err := checkMedia(q, f); err != nil {
+		return nil, err
+	}
 	inv.Notes = swapField(&q.Notes, f.Notes)
 	inv.Color = swapField(&q.Color, f.Color)
 	if f.AudioFile != nil {
@@ -193,8 +199,12 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		if *f.AudioFile != old {
 			path := *f.AudioFile
 			q.AudioFile, q.Analysis = &path, nil
+			if path == "" {
+				q.AudioFile = nil // resta il visivo
+			}
 		}
 	}
+	applyVisual(q, f, &inv)
 	if f.VolumeDB != nil {
 		v := max(*f.VolumeDB, show.MinVolumeDB)
 		inv.VolumeDB = swapField(&q.VolumeDB, &v)
@@ -234,7 +244,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	applyCompressor(q, f, &inv)
 
 	c.play.cueEditedLocked(q, f)
-	if f.AudioFile != nil || f.Start != nil || f.End != nil {
+	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() {
 		c.play.loud.autoLocked(q)
 	}
 	return opSetCue{id: o.id, f: inv}, nil
@@ -259,6 +269,8 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"comp", f.CompEnabled != nil || f.Compressor != nil || f.ClearCompressor},
 		{"cthr", f.CompThresholdDB != nil}, {"crat", f.CompRatio != nil}, {"catk", f.CompAttackMS != nil},
 		{"crel", f.CompReleaseMS != nil}, {"cknee", f.CompKneeDB != nil}, {"cmk", f.CompMakeupDB != nil},
+		{"vfile", f.VisualFile != nil || f.ClearVisual || f.Visual != nil}, {"vout", f.VisualOutput != nil},
+		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
 	} {
 		if x.set {
 			b.WriteString(x.name)
@@ -280,7 +292,8 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	// colore o di file resta un passo a sé.
 	key := ""
 	f := x.Fields
-	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil {
+	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
+		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration {
 		key = fieldsKey(x.IDs, f)
 	}
 	return c.doLocked(g, key)

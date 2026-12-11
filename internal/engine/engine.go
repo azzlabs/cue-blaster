@@ -45,6 +45,9 @@ type VoiceStatus struct {
 	Peak      float64 // picco lineare dall'ultima lettura
 	Reduction float64 // riduzione massima del compressore in dB dall'ultima lettura
 	Underruns uint64
+	// Envelope è la posizione nella dissolvenza (0 = silenzio, 1 = piena),
+	// lineare nel tempo: la segue la luminosità dei visivi.
+	Envelope float64
 }
 
 // ErrNoVoice indica una voce inesistente o già finita.
@@ -296,20 +299,30 @@ func (e *Engine) Seek(id VoiceID, seconds float64) error {
 }
 
 // Voices restituisce lo stato delle voci attive. Legge e azzera i picchi.
-func (e *Engine) Voices() []VoiceStatus {
+func (e *Engine) Voices() []VoiceStatus { return e.voiceStatus(true) }
+
+// Peek è come Voices ma non consuma picchi e riduzione (Peak e Reduction
+// restano a zero): per chi legge lo stato spesso, come i visivi.
+func (e *Engine) Peek() []VoiceStatus { return e.voiceStatus(false) }
+
+func (e *Engine) voiceStatus(take bool) []VoiceStatus {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	out := make([]VoiceStatus, 0, len(e.reg))
 	for id, v := range e.reg {
-		out = append(out, VoiceStatus{
+		st := VoiceStatus{
 			ID:        id,
 			State:     VoiceState(v.statePub.Load()),
 			Position:  e.framesToSeconds(v.posPub.Load()),
 			Length:    e.framesToSeconds(v.length),
-			Peak:      float64(math.Float32frombits(v.peakPub.Swap(0))),
-			Reduction: float64(math.Float32frombits(v.grPub.Swap(0))),
 			Underruns: v.underrunPub.Load(),
-		})
+			Envelope:  float64(math.Float32frombits(v.envPub.Load())),
+		}
+		if take {
+			st.Peak = float64(math.Float32frombits(v.peakPub.Swap(0)))
+			st.Reduction = float64(math.Float32frombits(v.grPub.Swap(0)))
+		}
+		out = append(out, st)
 	}
 	slices.SortFunc(out, func(a, b VoiceStatus) int { return int(a.ID) - int(b.ID) })
 	return out

@@ -36,7 +36,7 @@ func (p *player) voiceStatus(cueID string) (engine.VoiceStatus, bool) {
 // fine, se finisce prima della posizione corrente, fa uscire la voce. Il
 // resto vale dal prossimo avvio, con la clip rifatta in background.
 func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
-	if f.AudioFile != nil || f.Start != nil || f.End != nil {
+	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() {
 		p.prepareLocked(q)
 	}
 	vid, active := p.cueVoice[q.ID]

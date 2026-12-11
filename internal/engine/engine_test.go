@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"time"
 	"testing"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
@@ -142,5 +143,49 @@ func TestToneOnOffWithoutClicks(t *testing.T) {
 	tone.Render(buf)
 	if p := peak(buf[len(buf)-Channels*100:]); p != 0 {
 		t.Fatalf("dopo lo spegnimento deve tornare il silenzio, picco %v", p)
+	}
+}
+
+func TestSilenceClipAndEnvelope(t *testing.T) {
+	e := New(48000)
+	defer e.Close()
+	c, err := e.PrepareSilence(0.5)
+	if err != nil || c.Length() != 24000 {
+		t.Fatalf("clip: %v %v", c, err)
+	}
+	id, err := e.Start(c, VoiceParams{FadeIn: 0.2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]float32, 480*Channels)
+	for range 10 { // 0,1 s
+		e.Render(buf)
+	}
+	v := e.Peek()
+	if len(v) != 1 || v[0].ID != id || math.Abs(v[0].Envelope-0.5) > 0.02 {
+		t.Fatalf("inviluppo a metà fade-in: %+v", v)
+	}
+	for _, x := range buf {
+		if x != 0 {
+			t.Fatal("silenzio")
+		}
+	}
+	for range 60 {
+		e.Render(buf)
+	}
+	select {
+	case ev := <-e.Events():
+		if ev.Kind != EventStarted {
+			t.Fatalf("evento: %+v", ev)
+		}
+	case <-time.After(time.Second):
+	}
+	select {
+	case ev := <-e.Events():
+		if ev.Kind != EventEnded || ev.Reason != EndNatural {
+			t.Fatalf("fine: %+v", ev)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("la clip silenziosa finisce")
 	}
 }

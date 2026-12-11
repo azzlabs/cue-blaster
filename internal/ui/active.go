@@ -60,6 +60,9 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 	r.state.Importance = widget.LowImportance
 	r.bar = widget.NewProgressBar()
 	r.bar.TextFormatter = func() string {
+		if r.len <= 0 {
+			return formatTime(r.pos) + "  /  ∞"
+		}
 		return formatTime(r.pos) + "  /  −" + formatTime(r.len-r.pos)
 	}
 	r.meter = NewMeter()

@@ -269,6 +269,15 @@ func (c *Core) Execute(cmd Command) error {
 		return c.levelLocked(x.IDs)
 	case UpdateShowSettings:
 		return c.doLocked(opSetSettings{f: x.Fields}, "settings")
+	case AddVideoOutput:
+		o := show.NewVideoOutput(strings.TrimSpace(x.Name))
+		return c.doLocked(opInsertOutput{index: len(c.show.Settings.VideoOutputs), out: o}, "")
+	case UpdateVideoOutput:
+		return c.updateOutputLocked(x)
+	case RemoveVideoOutput:
+		return c.doLocked(opDeleteOutput{id: x.ID}, "")
+	case SetVideoOutputWindow:
+		return c.setOutputWindowLocked(x)
 	case Undo:
 		return c.undoLocked(false)
 	case Redo:
@@ -317,7 +326,7 @@ func isEdit(cmd Command) bool {
 	switch cmd.(type) {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection,
 		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
-		LevelCues, UpdateShowSettings, RelinkMissing:
+		LevelCues, UpdateShowSettings, RelinkMissing, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput:
 		return true
 	}
 	return false
@@ -479,13 +488,25 @@ func (c *Core) addFilesLocked(x AddFiles) error {
 	}
 	probe := &show.Collection{Cues: slices.Clone(col.Cues)}
 	added := make([]*show.Cue, 0, len(files))
+	visual := false
 	for _, f := range files {
-		q := c.show.NewAudioCue(probe.NextNumber(), show.NameFromPath(f), f)
+		var q *show.Cue
+		if kind := show.VisualKindOf(f); kind != "" {
+			q = c.show.NewVisualCue(probe.NextNumber(), show.NameFromPath(f), f, kind)
+			visual = true
+		} else {
+			q = c.show.NewAudioCue(probe.NextNumber(), show.NameFromPath(f), f)
+		}
 		probe.Cues = append(probe.Cues, q)
 		added = append(added, q)
 	}
 	if len(added) > 0 {
-		if err := c.doLocked(opInsertCues{colID: col.ID, index: at, cues: added}, ""); err != nil {
+		g := opGroup{}
+		if o := c.ensureOutputOp(); o != nil && visual {
+			g = append(g, o) // la prima cue visiva crea "Uscita 1"
+		}
+		g = append(g, opInsertCues{colID: col.ID, index: at, cues: added})
+		if err := c.doLocked(g, ""); err != nil {
 			return err
 		}
 	}
@@ -515,19 +536,28 @@ func expandPaths(paths []string) (files, ignored []string) {
 			sort.Slice(names, func(i, j int) bool { return strings.ToLower(names[i]) < strings.ToLower(names[j]) })
 			for _, n := range names {
 				full := filepath.Join(p, n)
-				if _, ok := decode.FormatFromPath(full); ok {
+				if supported(full) {
 					files = append(files, full)
 				}
 			}
 			continue
 		}
-		if _, ok := decode.FormatFromPath(p); ok {
+		if supported(p) {
 			files = append(files, p)
 		} else {
 			ignored = append(ignored, filepath.Base(p))
 		}
 	}
 	return files, ignored
+}
+
+// supported dice se un file si può aggiungere come cue: audio o immagine (i
+// video arrivano con M8b).
+func supported(path string) bool {
+	if _, ok := decode.FormatFromPath(path); ok {
+		return true
+	}
+	return show.VisualKindOf(path) == show.VisualImage
 }
 
 // fileStamp restituisce dimensione e data di modifica di un file.

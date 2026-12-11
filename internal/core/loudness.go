@@ -333,6 +333,11 @@ func (c *Core) analyzeLocked(ids []string, force bool) error {
 // segnale compresso; il livellamento si applica (in un solo passo di
 // annulla) quando tutto è pronto.
 func (c *Core) levelLocked(ids []string) error {
+	// Le cue senza audio (immagini) non si livellano.
+	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+		q, _, _ := c.show.FindCue(id)
+		return q != nil && !q.HasAudioFile()
+	})
 	var waiting int
 	for _, id := range ids {
 		q, _, _ := c.show.FindCue(id)

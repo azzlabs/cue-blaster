@@ -132,6 +132,16 @@ type CueFields struct {
 	CompMakeupDB    *float64         `json:"comp_makeup_db,omitempty"`
 	Compressor      *show.Compressor `json:"compressor,omitempty"`
 	ClearCompressor bool             `json:"clear_compressor,omitempty"`
+	// Visivo (vedi specs/08-video.md). VisualFile su una cue senza visivo lo
+	// aggiunge (cue immagine + audio); ClearVisual lo toglie. AudioFile ""
+	// toglie l'audio a una cue che ha un visivo.
+	VisualFile         *string      `json:"visual_file,omitempty"`
+	ClearVisual        bool         `json:"clear_visual,omitempty"`
+	VisualOutput       *string      `json:"visual_output,omitempty"` // "" = la prima finestra
+	VisualFit          *string      `json:"visual_fit,omitempty"`    // "" = quello della finestra
+	ImageDuration      *float64     `json:"image_duration,omitempty"`
+	Visual             *show.Visual `json:"visual,omitempty"`               // sostituisce il visivo intero (annulla)
+	ClearImageDuration bool         `json:"clear_image_duration,omitempty"` // finché non viene fermata
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
@@ -188,6 +198,47 @@ type LevelCues struct {
 // passo di annulla. Il risultato arriva come EvInfo o EvWarning.
 type RelinkMissing struct {
 	Folder string `json:"folder"`
+}
+
+// --- finestre di uscita video
+
+// AddVideoOutput aggiunge una finestra di uscita in fondo.
+type AddVideoOutput struct {
+	Name string `json:"name"`
+}
+
+// VideoOutputFields sono le proprietà di una finestra di uscita che entrano
+// nella cronologia: nil = non cambia.
+type VideoOutputFields struct {
+	Name            *string `json:"name,omitempty"`
+	Fit             *string `json:"fit,omitempty"`
+	OpenOnLoad      *bool   `json:"open_on_load,omitempty"`
+	Background      *string `json:"background,omitempty"`
+	ClearBackground bool    `json:"clear_background,omitempty"`
+}
+
+// UpdateVideoOutput modifica una finestra di uscita.
+type UpdateVideoOutput struct {
+	ID     string            `json:"id"`
+	Fields VideoOutputFields `json:"fields"`
+}
+
+// RemoveVideoOutput elimina una finestra di uscita; le cue che la usavano
+// vanno sulla prima.
+type RemoveVideoOutput struct {
+	ID string `json:"id"`
+}
+
+// SetVideoOutputWindow salva lo stato della finestra (schermo, geometria,
+// bordi, tutto schermo). Non entra nella cronologia e vale anche in modalità
+// scena, come il volume master: le finestre si sistemano durante lo show.
+type SetVideoOutputWindow struct {
+	ID          string       `json:"id"`
+	Screen      *show.Screen `json:"screen,omitempty"`
+	ClearScreen bool         `json:"clear_screen,omitempty"`
+	Geometry    *[4]int      `json:"geometry,omitempty"`
+	Borderless  *bool        `json:"borderless,omitempty"`
+	Fullscreen  *bool        `json:"fullscreen,omitempty"`
 }
 
 // --- annulla/ripeti
@@ -310,6 +361,14 @@ func (SetTestTone) commandName() string      { return "set_test_tone" }
 func (AnalyzeLoudness) commandName() string  { return "analyze_loudness" }
 func (LevelCues) commandName() string        { return "level_cues" }
 func (RelinkMissing) commandName() string    { return "relink_missing" }
+func (AddVideoOutput) commandName() string   { return "add_video_output" }
+func (UpdateVideoOutput) commandName() string {
+	return "update_video_output"
+}
+func (RemoveVideoOutput) commandName() string { return "remove_video_output" }
+func (SetVideoOutputWindow) commandName() string {
+	return "set_video_output_window"
+}
 func (UpdateShowSettings) commandName() string {
 	return "update_show_settings"
 }

@@ -166,6 +166,7 @@ type cueRow struct {
 	status   *widget.Label
 	number   *widget.Label
 	name     *widget.Label
+	kind     *widget.Icon
 	duration *widget.Label
 	volume   *widget.Label
 	fadeIn   *widget.Label
@@ -193,7 +194,9 @@ func newCueRow(l *cueList) *cueRow {
 	r.status, r.number, r.name, r.duration = lbl(), lbl(), lbl(), lbl()
 	r.volume, r.fadeIn, r.fadeOut, r.follow = lbl(), lbl(), lbl(), lbl()
 	r.bar = container.New(fractionLayout{&r.fraction}, r.progress)
-	nameCell := container.NewStack(r.bar, r.name)
+	r.kind = widget.NewIcon(nil)
+	r.kind.Hide()
+	nameCell := container.NewStack(r.bar, container.NewBorder(nil, nil, r.kind, nil, r.name))
 	r.content = container.New(columnsLayout{cueColumns},
 		r.status, r.number, nameCell, r.duration, r.volume, r.fadeIn, r.fadeOut, r.follow)
 	r.ExtendBaseWidget(r)
@@ -209,9 +212,25 @@ func (r *cueRow) bind(q *show.Cue) {
 	r.color = q.Color
 	r.number.SetText(q.Number)
 	r.name.SetText(q.Name)
-	if d, ok := q.Duration(); ok {
+	switch q.Kind() {
+	case show.KindImage:
+		r.kind.SetResource(theme.MediaPhotoIcon())
+		r.kind.Show()
+	case show.KindImageAudio:
+		r.kind.SetResource(imageAudioIcon)
+		r.kind.Show()
+	case show.KindVideo:
+		r.kind.SetResource(theme.FileVideoIcon())
+		r.kind.Show()
+	default:
+		r.kind.Hide()
+	}
+	switch d, ok := q.Duration(); {
+	case ok:
 		r.duration.SetText(formatTime(d))
-	} else {
+	case q.ImageOnly():
+		r.duration.SetText("∞")
+	default:
 		r.duration.SetText("—")
 	}
 	r.volume.SetText(formatVolume(q.VolumeDB)) // il livellamento è nell'inspector

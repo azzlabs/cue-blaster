@@ -78,7 +78,7 @@ func newCollectionsPanel(m *MainWindow) *collectionsPanel {
 		btn(theme.MoveUpIcon(), "", func() { p.move(-1) }),
 		btn(theme.MoveDownIcon(), "", func() { p.move(+1) }),
 	)
-	p.root = container.NewBorder(sectionTitle(i18n.T("sidebar.collections")), buttons, nil, nil, p.list)
+	p.root = container.NewBorder(nil, buttons, nil, nil, p.list)
 	return p
 }
 

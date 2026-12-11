@@ -71,7 +71,11 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 
 ## M8 — Immagini, video e finestre di uscita
 
-Ultimo incremento della v1. Dettagli in [08](08-video.md).
+Ultimo incremento della v1. Dettagli in [08](08-video.md). Consegnato in tre passi, ognuno con il suo commit:
+
+- **M8a**: binding libVLC, `internal/winctl` (macOS, Windows, X11), finestre di uscita, pannello "Uscite video", cue immagine e immagine + audio.
+- **M8b**: cue video, estrazione dell'audio nella cache dei media, sincronizzazione.
+- **M8c**: pacchetti con libVLC (plugin ridotti) e guide.
 
 - Binding libVLC caricati a runtime (`internal/video/vlc`, purego), ricerca della libreria e modalità "video non disponibile"; `internal/winctl` per i tre sistemi.
 - Finestre di uscita definite nello show: senza bordi, tutto schermo con doppio click, scelta dello schermo, sfondo, inoltro di GO/panico.

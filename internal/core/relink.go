@@ -22,8 +22,12 @@ const relinkMaxEntries = 200_000
 func (c *Core) MissingFiles() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	ids := map[string]bool{}
+	for ref := range c.missingLocked() {
+		ids[ref.id] = true
+	}
 	return slices.Sorted(func(yield func(string) bool) {
-		for id := range c.missingLocked() {
+		for id := range ids {
 			if !yield(id) {
 				return
 			}
@@ -31,21 +35,41 @@ func (c *Core) MissingFiles() []string {
 	})
 }
 
-// missingLocked restituisce, per ogni cue con il file mancante, il percorso
+// mediaRef è un media di una cue: il file audio o il visivo.
+type mediaRef struct {
+	id     string
+	visual bool
+}
+
+// missingLocked restituisce i media che non si trovano, con il percorso
 // salvato.
-func (c *Core) missingLocked() map[string]string {
-	out := map[string]string{}
+func (c *Core) missingLocked() map[mediaRef]string {
+	out := map[mediaRef]string{}
 	for _, col := range c.show.Collections {
 		for _, q := range col.Cues {
-			if q.AudioFile == nil || *q.AudioFile == "" {
-				continue
+			if q.HasAudioFile() {
+				if _, _, ok := fileStamp(*q.AudioFile); !ok {
+					out[mediaRef{id: q.ID}] = *q.AudioFile
+				}
 			}
-			if _, _, ok := fileStamp(*q.AudioFile); !ok {
-				out[q.ID] = *q.AudioFile
+			if q.Visual != nil && q.Visual.File != "" {
+				if _, _, ok := fileStamp(q.Visual.File); !ok {
+					out[mediaRef{id: q.ID, visual: true}] = q.Visual.File
+				}
 			}
 		}
 	}
 	return out
+}
+
+func mediaPath(q *show.Cue, visual bool) string {
+	switch {
+	case visual && q.Visual != nil:
+		return q.Visual.File
+	case !visual && q.AudioFile != nil:
+		return *q.AudioFile
+	}
+	return ""
 }
 
 func (c *Core) relinkMissing(folder string) error {
@@ -70,18 +94,28 @@ func (c *Core) relinkMissing(folder string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var g opGroup
-	for id, old := range missing {
-		q, _, _ := c.show.FindCue(id)
-		if q == nil || q.AudioFile == nil || *q.AudioFile != old {
+	for ref, old := range missing {
+		q, _, _ := c.show.FindCue(ref.id)
+		if q == nil || mediaPath(q, ref.visual) != old {
 			continue // cambiata nel frattempo
 		}
 		path := bestMatch(old, found[strings.ToLower(baseName(old))])
 		if path == "" {
 			continue
 		}
-		g = append(g, opRelink{id: id, path: path, analysis: keptAnalysis(q.Analysis, path)})
+		o := opRelink{id: ref.id, visual: ref.visual, path: path}
+		if !ref.visual {
+			o.analysis = keptAnalysis(q.Analysis, path)
+		}
+		g = append(g, o)
 	}
-	slices.SortFunc(g, func(a, b op) int { return strings.Compare(a.(opRelink).id, b.(opRelink).id) })
+	slices.SortFunc(g, func(a, b op) int {
+		x, y := a.(opRelink), b.(opRelink)
+		if x.id != y.id {
+			return strings.Compare(x.id, y.id)
+		}
+		return strings.Compare(fmt.Sprint(x.visual), fmt.Sprint(y.visual))
+	})
 	left := len(missing) - len(g)
 	if len(g) > 0 {
 		if err := c.doLocked(g, ""); err != nil {
@@ -179,23 +213,28 @@ func keptAnalysis(a *show.Analysis, path string) *show.Analysis {
 	return &b
 }
 
-// opRelink cambia il file di una cue sostituendone anche l'analisi.
+// opRelink cambia il file di una cue (audio, sostituendone anche l'analisi,
+// o visivo).
 type opRelink struct {
 	id       string
+	visual   bool
 	path     string
 	analysis *show.Analysis
 }
 
 func (o opRelink) apply(c *Core) (op, error) {
 	q, _, _ := c.show.FindCue(o.id)
-	if q == nil {
+	if q == nil || (o.visual && q.Visual == nil) {
 		return nil, ErrNotFound
 	}
-	inv := opRelink{id: o.id, analysis: q.Analysis}
-	if q.AudioFile != nil {
-		inv.path = *q.AudioFile
-	}
+	inv := opRelink{id: o.id, visual: o.visual, path: mediaPath(q, o.visual)}
 	path := o.path
+	if o.visual {
+		q.Visual.File = path
+		c.play.prepareLocked(q)
+		return inv, nil
+	}
+	inv.analysis = q.Analysis
 	q.AudioFile, q.Analysis = &path, o.analysis
 	c.play.cueEditedLocked(q, CueFields{AudioFile: &path})
 	c.play.loud.autoLocked(q)

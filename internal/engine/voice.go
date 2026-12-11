@@ -129,6 +129,7 @@ type voice struct {
 	peakPub     atomic.Uint32 // float32 bits, azzerato da chi legge
 	grPub       atomic.Uint32 // riduzione del compressore in dB (float32 bits), azzerata da chi legge
 	underrunPub atomic.Uint64
+	envPub      atomic.Uint32 // posizione nella dissolvenza 0..1 (float32 bits)
 }
 
 func (v *voice) publishPeak(p float32) {
@@ -252,6 +253,7 @@ func (v *voice) process(out, scratch []float32) {
 		publishMax(&v.grPub, float32(gr))
 	}
 	v.posPub.Store(v.pos)
+	v.envPub.Store(math.Float32bits(float32(v.env)))
 	v.statePub.Store(uint32(v.state()))
 }
 

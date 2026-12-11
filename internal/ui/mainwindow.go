@@ -60,6 +60,9 @@ type MainWindow struct {
 
 	menu      *fyne.MainMenu
 	sidebar   *collectionsPanel
+	outPanel  *outputsPanel
+	sideTabs  *container.AppTabs
+	outputs   *outputs
 	cues      *cueList
 	active    *activePanel
 	inspector *inspectorPanel
@@ -89,6 +92,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, version string) 
 	}
 	m.snap = c.Snapshot()
 	m.win.SetContent(m.buildContent())
+	m.outputs = newOutputs(m)
 	m.win.SetMainMenu(m.buildMenu())
 	m.win.Resize(fyne.NewSize(1280, 800))
 	m.win.SetMaster()
@@ -109,6 +113,7 @@ func (m *MainWindow) Window() fyne.Window { return m.win }
 // quit chiude l'applicazione senza chiedere conferma.
 func (m *MainWindow) quit() {
 	close(m.stop)
+	m.outputs.close()
 	m.win.SetCloseIntercept(nil)
 	m.win.Close()
 }
@@ -117,6 +122,12 @@ func (m *MainWindow) quit() {
 
 func (m *MainWindow) buildContent() fyne.CanvasObject {
 	m.sidebar = newCollectionsPanel(m)
+	m.outPanel = newOutputsPanel(m)
+	m.sideTabs = container.NewAppTabs(
+		container.NewTabItem(i18n.T("sidebar.collections"), m.sidebar.object()),
+		container.NewTabItem(i18n.T("sidebar.outputs"), m.outPanel.object()),
+	)
+	m.sideTabs.OnSelected = func(*container.TabItem) { m.outPanel.refresh() }
 	m.cues = newCueList(m)
 	m.active = newActivePanel(m)
 	m.inspector = newInspectorPanel(m)
@@ -126,7 +137,7 @@ func (m *MainWindow) buildContent() fyne.CanvasObject {
 	center.Offset = 0.68
 	right := container.NewHSplit(center, m.inspector.object())
 	right.Offset = 0.72
-	main := container.NewHSplit(m.sidebar.object(), right)
+	main := container.NewHSplit(m.sideTabs, right)
 	main.Offset = 0.17
 
 	m.status = widget.NewLabel("")
@@ -191,6 +202,10 @@ func (m *MainWindow) refresh(reset bool) {
 		}
 	}
 	m.sidebar.refresh()
+	if m.outputs != nil {
+		m.outputs.sync(reset)
+	}
+	m.outPanel.refresh()
 	m.cues.refresh()
 	m.inspector.refresh()
 	m.active.refresh()
@@ -322,8 +337,10 @@ func (m *MainWindow) runLive() {
 				m.active.update(live, now)
 				m.cues.updateLive()
 				m.inspector.updateLive()
+				m.outPanel.updateOnAir()
 				if slowTick {
 					m.refreshStatus()
+					m.outputs.poll()
 				}
 			})
 		}
@@ -523,6 +540,11 @@ func (m *MainWindow) refreshStatus() {
 		return
 	}
 	text := ""
+	if m.outputs != nil {
+		if v := m.outputs.statusText(); v != "" {
+			text = v + " · "
+		}
+	}
 	if pr := m.snap.Analysis; pr.Total > 0 {
 		text = i18n.T("status.analysis", pr.Done, pr.Total) + " · "
 	}

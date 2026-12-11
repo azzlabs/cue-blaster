@@ -111,6 +111,17 @@ Per ogni finestra definita nello show:
 
 Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **portate sullo schermo principale** in modalità finestra, e compare un avviso.
 
+## Note di implementazione
+
+- **Traccia delle immagini**: una cue immagine senza audio suona nel motore una **clip silenziosa** lunga `image_duration` (24 h se `null`). Così fade, stop, stop secco, panico, pausa, GO e concatenazione funzionano come per le cue audio, senza logica a parte; nella lista e nel pannello "In riproduzione" la durata è `∞`. Le cue senza audio non si livellano e non hanno compressore, volume, loop né taglio.
+- **Luminosità = inviluppo della voce**: il motore pubblica per ogni voce la posizione nella dissolvenza (0…1, lineare nel tempo); il gestore dei visivi (`internal/video`, 60 Hz) la usa come luminosità. Fade-in, fade-out, fade a fine cue, panico e pausa del visivo seguono quindi esattamente l'audio. Lo stop secco finisce la voce: il player si ferma e la finestra torna al suo sfondo.
+- **Un visivo per finestra**: lo decide il nucleo (all'avvio di una cue visiva ferma, con il loro fade-out, le altre cue visive sulla stessa finestra; `Core.Visuals()` riporta le cue visive attive con un numero d'ordine). Il cambio via nero lo fa il gestore dei visivi: il precedente va al nero in metà del fade-in del nuovo, il nuovo sale nell'altra metà, poi conta l'inviluppo della sua voce. Una cue che si sta fermando non torna in onda.
+- **Tutto schermo "da proiettore"**: non si usa il tutto schermo nativo (su macOS crea uno Space, anima e con "Spazi separati" disattivato oscura gli altri schermi, compreso quello dell'operatore). La finestra diventa senza bordi, grande quanto lo schermo e, su macOS, sopra barra dei menu e Dock (`winctl.SetFullscreen`); su X11 si aggiunge `_NET_WM_STATE_FULLSCREEN`.
+- **Stato delle finestre**: schermo, geometria, bordi e tutto schermo si salvano nello show (`SetVideoOutputWindow`) ma non entrano nella cronologia e si possono cambiare anche in modalità scena. La geometria si salva solo quando la finestra viene spostata o ridimensionata (controllo ogni secondo), non quando l'app la posiziona all'apertura. Nome, adattamento, sfondo e "apri con lo show" sono modifiche normali, annullabili.
+- **libVLC si carica in background** all'avvio (la prima volta la scansione dei plugin richiede qualche secondo); finché non è pronta le finestre mostrano lo sfondo.
+- **Sopra al video** libVLC disegna in una sua vista: il menu contestuale e la scritta di "Identifica" di Fyne si vedono solo quando non c'è un visivo in onda. "Identifica" sul video usa il marquee di libVLC; i comandi restano sempre disponibili dal pannello "Uscite video".
+- Coordinate di `winctl`: globali con origine in alto a sinistra dello schermo principale, in punti su macOS e in pixel su Windows e X11. La geometria salvata è relativa allo schermo.
+
 ## Note tecniche e rischi
 
 - **Fyne non gestisce schermi e posizione delle finestre**: per elencare gli schermi, spostare e ridimensionare le finestre e togliere o rimettere i bordi serve un piccolo pacchetto nativo per sistema operativo (`internal/winctl`):

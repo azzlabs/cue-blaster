@@ -87,6 +87,24 @@ func main() {
 	if os.Getenv("CUEBLASTER_LEVEL") != "" {
 		go devLevel(c)
 	}
+	if os.Getenv("CUEBLASTER_TAB") == "outputs" {
+		go func() { time.Sleep(2500 * time.Millisecond); fyne.Do(w.DevShowOutputsTab) }()
+	}
+	if dir := os.Getenv("CUEBLASTER_VIDEOREPORT"); dir != "" { // sviluppo: stato del video
+		go func() {
+			for _, d := range []time.Duration{4 * time.Second, 2 * time.Second, 3 * time.Second} {
+				time.Sleep(d)
+				fyne.DoAndWait(func() { w.DevVideoReport(dir) })
+			}
+		}()
+	}
+	if dir := os.Getenv("CUEBLASTER_OUTPUTTEST"); dir != "" { // sviluppo: finestre di uscita
+		go func() {
+			time.Sleep(3 * time.Second)
+			w.DevOutputTest(dir, func(f func()) { fyne.DoAndWait(f); time.Sleep(1500 * time.Millisecond) })
+			fyne.Do(func() { fyne.CurrentApp().Quit() })
+		}()
+	}
 	if os.Getenv("CUEBLASTER_AUTOPLAY") != "" {
 		go devAutoplay(c)
 	}

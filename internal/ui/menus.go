@@ -32,7 +32,7 @@ type menuRefs struct {
 	paste                                                  *fyne.MenuItem
 	pauseCue                                               *fyne.MenuItem
 	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
-	scene, light                                           *fyne.MenuItem
+	scene, light, newOutput                                *fyne.MenuItem
 	autoAnalyze, level, settings, relink                   *fyne.MenuItem
 	newShow, open, recentItem, addFiles, addFolder, newCol *fyne.MenuItem
 	edits                                                  []*fyne.MenuItem // disattivate in modalità scena
@@ -148,7 +148,13 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.light = item(i18n.T("menu.view.light_theme"), m.toggleTheme)
 	view := fyne.NewMenu(i18n.T("menu.view"), refs.light)
 
-	video := fyne.NewMenu(i18n.T("menu.video"), disabled(i18n.T("menu.video.outputs")))
+	outputsItem := item(i18n.T("menu.video.outputs"), func() { m.sideTabs.SelectIndex(1) })
+	outputsItem.Shortcut = shortcut(fyne.KeyV, cmd|fyne.KeyModifierShift)
+	bringHere := item(i18n.T("menu.video.bring_all_here"), func() { m.outputs.bringAllHere() })
+	bringHere.Shortcut = shortcut(fyne.KeyH, cmd|fyne.KeyModifierAlt)
+	refs.newOutput = item(i18n.T("menu.video.new_output"), func() { m.outputs.add() })
+	video := fyne.NewMenu(i18n.T("menu.video"), outputsItem, refs.newOutput, fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.video.identify"), func() { m.outputs.identify() }), bringHere)
 	analyze := item(i18n.T("menu.tools.loudness"), nil)
 	analyze.ChildMenu = fyne.NewMenu("",
 		item(i18n.T("menu.tools.scope_selection"), func() { m.analyze(scopeSelection) }),
@@ -164,7 +170,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	}))
 
 	refs.edits = []*fyne.MenuItem{newShow, open, recent, refs.undo, refs.redo, refs.cut, refs.paste,
-		addFiles, addFolder, refs.remove, refs.moveUp, refs.moveDown, newCol, refs.renameCol, refs.level, refs.relink}
+		addFiles, addFolder, refs.remove, refs.moveUp, refs.moveDown, newCol, refs.renameCol, refs.level, refs.relink, refs.newOutput}
 
 	m.menu = fyne.NewMainMenu(showMenu, edit, playback, view, audio, video, tools, help)
 	m.rebuildDynamicMenus()
@@ -191,7 +197,7 @@ func (m *MainWindow) refreshMenu() {
 			it.Disabled = true
 		}
 	} else {
-		for _, it := range []*fyne.MenuItem{refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol, refs.level, refs.relink} {
+		for _, it := range []*fyne.MenuItem{refs.newShow, refs.open, refs.recentItem, refs.addFiles, refs.addFolder, refs.newCol, refs.level, refs.relink, refs.newOutput} {
 			it.Disabled = false
 		}
 	}
