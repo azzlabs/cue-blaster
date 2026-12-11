@@ -30,6 +30,8 @@ const (
 	prefCueLoop       = "defaults.cue.loop"
 	prefCueFollow     = "defaults.cue.follow"
 	prefCueOverlap    = "defaults.cue.follow_overlap"
+	prefCueStopOthers = "defaults.cue.stop_others"
+	prefCueStopOnOth  = "defaults.cue.stop_on_other_start"
 	prefCueImageDur   = "defaults.cue.image_duration" // ≤ 0 = finché non viene fermata
 	prefCueVideoAudio = "defaults.cue.use_video_audio"
 	prefCueFit        = "defaults.cue.fit" // "" = quello della finestra
@@ -61,6 +63,8 @@ func LoadDefaults(p fyne.Preferences) core.Defaults {
 			Loop:          p.BoolWithFallback(prefCueLoop, f.Cue.Loop),
 			Follow:        p.BoolWithFallback(prefCueFollow, f.Cue.Follow),
 			FollowOverlap: p.FloatWithFallback(prefCueOverlap, f.Cue.FollowOverlap),
+			StopOthers:    p.BoolWithFallback(prefCueStopOthers, f.Cue.StopOthers),
+			StopOnOther:   p.BoolWithFallback(prefCueStopOnOth, f.Cue.StopOnOther),
 			UseVideoAudio: p.BoolWithFallback(prefCueVideoAudio, f.Cue.UseVideoAudio),
 		},
 		OutputFit: p.StringWithFallback(prefOutputFit, f.OutputFit),

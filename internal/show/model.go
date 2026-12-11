@@ -72,34 +72,47 @@ type Screen struct {
 
 // Collection è una lista ordinata di cue.
 type Collection struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Color string `json:"color"`
-	Cues  []*Cue `json:"cues"`
+	ID         string                `json:"id"`
+	Name       string                `json:"name"`
+	Color      string                `json:"color"`
+	Background *CollectionBackground `json:"background,omitempty"`
+	Cues       []*Cue                `json:"cues"`
+}
+
+// CollectionBackground è l'immagine (o il video, in loop e muto) mostrata
+// su una finestra di uscita quando la collezione è quella attiva e non c'è
+// nessuna cue visiva in onda.
+type CollectionBackground struct {
+	File   string  `json:"file"`
+	Output *string `json:"output"` // nil = la prima finestra
 }
 
 // Cue è un elemento di una collezione.
 type Cue struct {
-	ID            string      `json:"id"`
-	Number        string      `json:"number"`
-	Name          string      `json:"name"`
-	AudioFile     *string     `json:"audio_file"`
-	Visual        *Visual     `json:"visual"`
-	Notes         string      `json:"notes"`
-	Color         string      `json:"color"`
-	VolumeDB      float64     `json:"volume_db"`
-	LevelGainDB   *float64    `json:"level_gain_db"`
-	Start         float64     `json:"start"`
-	End           *float64    `json:"end"`
-	FadeIn        float64     `json:"fade_in"`
-	FadeOut       float64     `json:"fade_out"`
-	FadeOutAtEnd  bool        `json:"fade_out_at_end"`
-	FadeCurve     string      `json:"fade_curve"`
-	Loop          bool        `json:"loop"`
-	Follow        string      `json:"follow"`
-	FollowOverlap float64     `json:"follow_overlap"`
-	Compressor    *Compressor `json:"compressor"`
-	Analysis      *Analysis   `json:"analysis"`
+	ID            string   `json:"id"`
+	Number        string   `json:"number"`
+	Name          string   `json:"name"`
+	AudioFile     *string  `json:"audio_file"`
+	Visual        *Visual  `json:"visual"`
+	Notes         string   `json:"notes"`
+	Color         string   `json:"color"`
+	VolumeDB      float64  `json:"volume_db"`
+	LevelGainDB   *float64 `json:"level_gain_db"`
+	Start         float64  `json:"start"`
+	End           *float64 `json:"end"`
+	FadeIn        float64  `json:"fade_in"`
+	FadeOut       float64  `json:"fade_out"`
+	FadeOutAtEnd  bool     `json:"fade_out_at_end"`
+	FadeCurve     string   `json:"fade_curve"`
+	Loop          bool     `json:"loop"`
+	Follow        string   `json:"follow"`
+	FollowOverlap float64  `json:"follow_overlap"`
+	// Esclusività: StopOthers ferma tutte le altre cue quando questa parte;
+	// StopOnOtherStart ferma questa quando ne parte un'altra.
+	StopOthers       bool        `json:"stop_others"`
+	StopOnOtherStart bool        `json:"stop_on_other_start"`
+	Compressor       *Compressor `json:"compressor"`
+	Analysis         *Analysis   `json:"analysis"`
 }
 
 // Visual è il media visivo di una cue (M8).
@@ -226,6 +239,8 @@ type CueDefaults struct {
 	Loop          bool
 	Follow        bool
 	FollowOverlap float64
+	StopOthers    bool
+	StopOnOther   bool
 	ImageDuration *float64 // nil = finché non viene fermata
 	UseVideoAudio bool
 	Fit           *string // nil = quello della finestra
@@ -233,7 +248,7 @@ type CueDefaults struct {
 
 // DefaultCueDefaults sono i default di fabbrica delle cue nuove.
 func DefaultCueDefaults() CueDefaults {
-	return CueDefaults{FadeCurve: "equal_power", UseVideoAudio: true}
+	return CueDefaults{FadeCurve: "equal_power", UseVideoAudio: true, StopOnOther: true}
 }
 
 // newCue crea una cue con i fade dello show e i default d.
@@ -250,6 +265,9 @@ func (s *Show) newCue(number, name string, d CueDefaults) *Cue {
 		Loop:          d.Loop,
 		Follow:        FollowNone,
 		FollowOverlap: max(d.FollowOverlap, 0),
+		StopOthers:    d.StopOthers,
+
+		StopOnOtherStart: d.StopOnOther,
 	}
 	if q.FadeCurve == "" {
 		q.FadeCurve = "equal_power"

@@ -36,6 +36,11 @@ func newCollectionsPanel(m *MainWindow) *collectionsPanel {
 			r.colID = cols[i].ID
 			name, badge := r.name, r.badge
 			name.SetText(cols[i].Name)
+			if cols[i].Background != nil {
+				r.bg.Show()
+			} else {
+				r.bg.Hide()
+			}
 			n := 0
 			for _, q := range cols[i].Cues {
 				if m.snap.Active[q.ID] {
@@ -138,10 +143,11 @@ type collectionRow struct {
 	p           *collectionsPanel
 	colID       string
 	name, badge *widget.Label
+	bg          *widget.Icon // la collezione ha uno sfondo
 }
 
 func newCollectionRow(p *collectionsPanel) *collectionRow {
-	r := &collectionRow{p: p, name: widget.NewLabel(""), badge: widget.NewLabel("")}
+	r := &collectionRow{p: p, name: widget.NewLabel(""), badge: widget.NewLabel(""), bg: widget.NewIcon(theme.MediaPhotoIcon())}
 	r.name.Truncation = fyne.TextTruncateEllipsis
 	r.badge.Importance = widget.SuccessImportance
 	r.ExtendBaseWidget(r)
@@ -149,7 +155,7 @@ func newCollectionRow(p *collectionsPanel) *collectionRow {
 }
 
 func (r *collectionRow) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(container.NewBorder(nil, nil, nil, r.badge, r.name))
+	return widget.NewSimpleRenderer(container.NewBorder(nil, nil, nil, container.NewHBox(r.bg, r.badge), r.name))
 }
 
 func (r *collectionRow) TappedSecondary(e *fyne.PointEvent) {
@@ -162,14 +168,16 @@ func (r *collectionRow) TappedSecondary(e *fyne.PointEvent) {
 	m.win.Canvas().Unfocus()
 	locked := m.snap.SceneMode
 	rename := item(i18n.T("menu.rename"), p.rename)
+	colID := r.colID
+	background := item(i18n.T("colbg.menu"), func() { m.collectionBackgroundDialog(colID) })
 	up := item(i18n.T("collection.move_up"), func() { p.move(-1) })
 	down := item(i18n.T("collection.move_down"), func() { p.move(+1) })
 	remove := item(i18n.T("collection.remove"), p.remove)
 	add := item(i18n.T("menu.edit.new_collection"), p.add)
-	for _, it := range []*fyne.MenuItem{rename, up, down, remove, add} {
+	for _, it := range []*fyne.MenuItem{rename, background, up, down, remove, add} {
 		it.Disabled = locked
 	}
-	menu := fyne.NewMenu("", rename, fyne.NewMenuItemSeparator(), up, down, fyne.NewMenuItemSeparator(),
+	menu := fyne.NewMenu("", rename, background, fyne.NewMenuItemSeparator(), up, down, fyne.NewMenuItemSeparator(),
 		add, remove)
 	widget.ShowPopUpMenuAtPosition(menu, m.win.Canvas(), e.AbsolutePosition)
 }

@@ -41,8 +41,9 @@ const (
 
 // Renderer disegna i visivi in una finestra (libVLC, o un finto nei test).
 type Renderer interface {
-	// Load prepara un file; start è il punto di partenza di un video (s).
-	Load(path string, image bool, start float64) error
+	// Load prepara un file; start è il punto di partenza di un video (s);
+	// loop lo fa ripartire da capo alla fine.
+	Load(path string, image bool, start float64, loop bool) error
 	Play() error
 	Stop()
 	SetPause(on bool)
@@ -110,10 +111,11 @@ type Manager struct {
 	newR    func(native uintptr) (Renderer, error)
 	mu      sync.Mutex
 	outs    map[string]*output
-	bgs     map[string]bool   // finestre con un'immagine di sfondo
-	onAir   map[string]string // finestra → cue (per la UI)
-	latency float64           // s: ritardo dell'uscita audio
-	syncLog bool              // CUEBLASTER_SYNCLOG: registra i controlli di sincronia
+	bgs     map[string]bool             // finestre con un'immagine di sfondo
+	drops   map[string]core.VisualState // sfondo della collezione attiva, per finestra
+	onAir   map[string]string           // finestra → cue (per la UI)
+	latency float64                     // s: ritardo dell'uscita audio
+	syncLog bool                        // CUEBLASTER_SYNCLOG: registra i controlli di sincronia
 	stop    chan struct{}
 	stopped sync.WaitGroup
 }
@@ -122,7 +124,7 @@ type Manager struct {
 // nativo di una finestra; con newRenderer nil (libVLC assente) le finestre
 // restano allo sfondo.
 func NewManager(src Source, newRenderer func(native uintptr) (Renderer, error)) *Manager {
-	return &Manager{src: src, newR: newRenderer, outs: map[string]*output{}, bgs: map[string]bool{},
+	return &Manager{src: src, newR: newRenderer, outs: map[string]*output{}, bgs: map[string]bool{}, drops: map[string]core.VisualState{},
 		onAir: map[string]string{}, syncLog: os.Getenv("CUEBLASTER_SYNCLOG") != ""}
 }
 
@@ -245,6 +247,24 @@ func (m *Manager) SetBackground(id string, has bool) {
 	}
 }
 
+// backdropFade è la salita dal nero dello sfondo della collezione.
+const backdropFade = 1.0 // s (metà salita, come per un cambio di visivo)
+
+// SetBackdrops imposta gli sfondi della collezione attiva, per finestra
+// (vedi specs/08-video.md#sfondo-della-collezione): si vedono quando sulla
+// finestra non c'è nessuna cue visiva.
+func (m *Manager) SetBackdrops(bs []core.Backdrop) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	clear(m.drops)
+	for _, b := range bs {
+		m.drops[b.OutputID] = core.VisualState{
+			CueID: "backdrop:" + b.File, OutputID: b.OutputID, Kind: b.Kind, File: b.File, Fit: b.Fit,
+			Envelope: 1, FadeIn: backdropFade, Backdrop: true,
+		}
+	}
+}
+
 // Detach scollega una finestra (nascosta o eliminata).
 func (m *Manager) Detach(id string) {
 	m.mu.Lock()
@@ -304,6 +324,9 @@ func (m *Manager) Tick(now time.Time) {
 		if nextOf[next[i].OutputID] == nil {
 			nextOf[next[i].OutputID] = &next[i]
 		}
+	}
+	for id, b := range m.drops {
+		byOut[id] = append(byOut[id], b)
 	}
 	for id, o := range m.outs {
 		m.tickOutput(id, o, byOut[id], now)
@@ -447,7 +470,7 @@ func (m *Manager) preload(o *output, v *core.VisualState) {
 		return
 	}
 	if o.pre != v.CueID || o.preFile != v.File {
-		if err := o.r.Load(v.File, false, v.FilePos); err != nil {
+		if err := o.r.Load(v.File, false, v.FilePos, false); err != nil {
 			slog.Error("pre-caricamento", "file", v.File, "err", err)
 			m.dropPreload(o)
 			return
@@ -506,10 +529,15 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	preloaded := o.pre == v.CueID && o.preFile == v.File && o.prePaused
 	o.pre, o.preFile, o.prePaused = "", "", false
 	o.cue, o.file, o.fit, o.paused = v.CueID, v.File, v.Fit, false
-	o.video = v.Kind == show.VisualVideo
-	o.bright = -1 // forza l'impostazione
+	isVideo := v.Kind == show.VisualVideo
+	o.video = isVideo && !v.Backdrop // lo sfondo non segue l'audio
+	o.bright = -1                    // forza l'impostazione
 	o.vSeen, o.vLast, o.nextCheck = false, -1, now.Add(syncEvery)
-	m.onAir[id] = v.CueID
+	if v.Backdrop {
+		delete(m.onAir, id)
+	} else {
+		m.onAir[id] = v.CueID
+	}
 	if o.r == nil {
 		return
 	}
@@ -535,7 +563,7 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 			start = s
 		}
 	}
-	if err := o.r.Load(v.File, !o.video, start); err != nil {
+	if err := o.r.Load(v.File, !isVideo, start, v.Backdrop && isVideo); err != nil {
 		slog.Error("visivo", "file", v.File, "err", err)
 		return
 	}

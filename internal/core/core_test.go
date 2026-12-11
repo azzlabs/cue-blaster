@@ -343,3 +343,65 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("finestra: %+v", o)
 	}
 }
+
+func TestExclusivity(t *testing.T) {
+	c, eng := newTestCore(t)
+	col := firstCollection(c).ID
+	_ = c.Execute(AddFiles{CollectionID: col, Paths: []string{
+		filepath.Join(td, "tone-48k-stereo.wav"), filepath.Join(td, "tone-44k-stereo.flac"), filepath.Join(td, "tone-48k-mono.wav"),
+	}})
+	cues := firstCollection(c).Cues
+	a, b, x := cues[0].ID, cues[1].ID, cues[2].ID
+	// Le cue nuove si fermano quando ne parte un'altra (default).
+	if !cues[0].StopOnOtherStart || cues[0].StopOthers {
+		t.Fatalf("default dell'esclusività: %+v", cues[0])
+	}
+	off, on := false, true
+	_ = c.Execute(UpdateCues{IDs: []string{a, b}, Fields: CueFields{StopOnOtherStart: &off}})
+	_ = c.Execute(ToggleCue{ID: a})
+	_ = c.Execute(ToggleCue{ID: b})
+	render(eng, 0.05)
+	if len(c.Live()) != 2 {
+		t.Fatal("senza esclusività due cue suonano insieme")
+	}
+	// x ferma tutte le altre.
+	_ = c.Execute(UpdateCues{IDs: []string{x}, Fields: CueFields{StopOthers: &on}})
+	_ = c.Execute(ToggleCue{ID: x})
+	s := c.Snapshot()
+	if !s.Active[x] || !c.play.stopping[a] || !c.play.stopping[b] {
+		t.Fatalf("stop delle altre: active=%v", s.Active)
+	}
+	render(eng, 3)
+	eventually(t, "a e b fermate", func() bool { return !c.Snapshot().Active[a] && !c.Snapshot().Active[b] })
+	_ = c.Execute(CutAll{})
+	render(eng, 0.05)
+	eventually(t, "tutto fermo", func() bool { return len(c.Snapshot().Active) == 0 })
+	// a con "si ferma se ne parte un'altra": parte b, a si ferma.
+	_ = c.Execute(UpdateCues{IDs: []string{a}, Fields: CueFields{StopOnOtherStart: &on}})
+	_ = c.Execute(UpdateCues{IDs: []string{x}, Fields: CueFields{StopOthers: &off, StopOnOtherStart: &off}})
+	_ = c.Execute(ToggleCue{ID: a})
+	_ = c.Execute(ToggleCue{ID: b})
+	if !c.play.stopping[a] || c.play.stopping[x] {
+		t.Fatal("a doveva fermarsi, x no")
+	}
+}
+
+func TestCollectionBackground(t *testing.T) {
+	c, _ := newTestCore(t)
+	col := firstCollection(c).ID
+	if err := c.Execute(SetCollectionBackground{ID: col, File: "/x/audio.wav"}); err == nil {
+		t.Fatal("un file audio non è uno sfondo")
+	}
+	if err := c.Execute(SetCollectionBackground{ID: col, File: "/x/logo.png"}); err != nil {
+		t.Fatal(err)
+	}
+	b, ok := c.BackdropOf(col)
+	outs := c.Snapshot().Show.Settings.VideoOutputs
+	if !ok || len(outs) != 1 || b.OutputID != outs[0].ID || b.Kind != show.VisualImage || b.Fit != show.FitContain {
+		t.Fatalf("sfondo: %+v %v (finestre %d)", b, ok, len(outs))
+	}
+	_ = c.Execute(Undo{})
+	if _, ok := c.BackdropOf(col); ok {
+		t.Fatal("annulla")
+	}
+}

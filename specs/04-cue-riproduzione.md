@@ -59,6 +59,20 @@ Proprietà `follow` della cue (default `none`):
 - In lista, le cue concatenate sono unite da un indicatore (↓) per vedere i gruppi a colpo d'occhio.
 - ⏭ Fase 2: `with` — la successiva parte **insieme** a questa (con ritardo facoltativo), per lanciare più tracce con un solo GO.
 
+## Esclusività
+
+Due flag della cue, nell'inspector (sezione Riproduzione) e nei default delle nuove cue:
+
+| Flag | Default (cue nuove) | Effetto |
+| ---- | ------------------- | ------- |
+| **Ferma le altre cue quando parte** (`stop_others`) | spento | All'avvio della cue tutte le altre cue attive, di qualsiasi collezione, si fermano. |
+| **Si ferma quando parte un'altra cue** (`stop_on_other_start`) | acceso | Se parte un'altra cue mentre questa è attiva, questa si ferma. |
+
+- Valgono per ogni avvio (GO, `Invio`, doppio click, concatenazione, riavvio) e per tutte le cue, anche immagini e video senza audio; non per "Ascolta inizio/fine".
+- Le cue fermate così usano il **loro fade-out**, come uno stop: la loro concatenazione è annullata.
+- Eccezione: nella **concatenazione** la cue che fa partire la successiva non viene fermata, così l'anticipo (`follow_overlap`) e il crossfade restano quelli impostati.
+- Gli show creati prima dell'introduzione dei flag li hanno spenti: il loro comportamento non cambia.
+
 ## Stop, stop secco e panico
 
 | Azione         | Scorciatoia         | Effetto                                                                               |

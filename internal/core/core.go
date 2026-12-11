@@ -245,6 +245,8 @@ func (c *Core) Execute(cmd Command) error {
 		return c.doLocked(opInsertCollection{index: len(c.show.Collections), col: col}, "")
 	case RenameCollection:
 		return c.doLocked(opRenameCollection{id: x.ID, name: x.Name}, "rename:"+x.ID)
+	case SetCollectionBackground:
+		return c.setCollectionBackgroundLocked(x)
 	case RemoveCollection:
 		return c.doLocked(opDeleteCollection{id: x.ID}, "")
 	case MoveCollection:
@@ -333,7 +335,7 @@ func (c *Core) Execute(cmd Command) error {
 // isEdit dice se un comando modifica lo show (bloccato in modalità scena).
 func isEdit(cmd Command) bool {
 	switch cmd.(type) {
-	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection,
+	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection, SetCollectionBackground,
 		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
 		LevelCues, UpdateShowSettings, RelinkMissing, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput:
 		return true

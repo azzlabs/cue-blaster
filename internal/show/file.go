@@ -197,6 +197,9 @@ func (s *Show) relativize(showDir string) {
 
 func (s *Show) eachPath(f func(string) string) {
 	for _, c := range s.Collections {
+		if c.Background != nil && c.Background.File != "" {
+			c.Background.File = f(c.Background.File)
+		}
 		for _, q := range c.Cues {
 			if q.AudioFile != nil && *q.AudioFile != "" {
 				v := f(*q.AudioFile)

@@ -63,6 +63,8 @@ type inspectorPanel struct {
 	atEnd     *widget.Check
 	loop      *widget.Check
 	follow    *widget.Check
+	stopOther *widget.Check // ferma le altre quando parte
+	stopOnOth *widget.Check // si ferma quando ne parte un'altra
 	overlap   *fieldEntry
 	loudInfo  *widget.Label
 	levelInfo *widget.Label
@@ -182,6 +184,18 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 			m.win.Canvas().Unfocus()
 		}
 	})
+	p.stopOther = widget.NewCheck(i18n.T("inspector.stop_others"), func(on bool) {
+		if !p.syncing {
+			p.update(p.ids, core.CueFields{StopOthers: &on})
+			m.win.Canvas().Unfocus()
+		}
+	})
+	p.stopOnOth = widget.NewCheck(i18n.T("inspector.stop_on_other"), func(on bool) {
+		if !p.syncing {
+			p.update(p.ids, core.CueFields{StopOnOtherStart: &on})
+			m.win.Canvas().Unfocus()
+		}
+	})
 	p.overlap = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FollowOverlap: &v} })
 	p.volForm = widget.NewForm(widget.NewFormItem(i18n.T("inspector.volume"),
 		container.NewBorder(nil, nil, nil, fixedWidth(72, p.volEntry), p.volSlider)))
@@ -191,7 +205,8 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.curve"), p.curve),
 	)
 	checks := container.NewVBox(p.atEnd, p.loop, p.follow,
-		widget.NewForm(widget.NewFormItem(i18n.T("inspector.overlap"), p.overlap)))
+		widget.NewForm(widget.NewFormItem(i18n.T("inspector.overlap"), p.overlap)),
+		p.stopOther, p.stopOnOth)
 
 	// --- loudness (comune)
 	p.loudInfo = widget.NewLabel("")
@@ -280,7 +295,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.entries = append(p.entries, p.comp.entries...)
 	p.entries = append(p.entries, p.visual.duration)
 	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
-	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, replace, level, clearLevel,
+	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, p.stopOther, p.stopOnOth, replace, level, clearLevel,
 		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove, p.removeAud}
 	p.inputs = append(p.inputs, p.visual.inputs()...)
 	for _, e := range p.entries {
@@ -468,6 +483,8 @@ func (p *inspectorPanel) refresh() {
 	bindCheck(p.loop, cues, func(q *show.Cue) bool { return q.Loop })
 	bindCheck(p.follow, cues, func(q *show.Cue) bool { return q.Follow == show.FollowAfter })
 	bindNumber(p.overlap, func(q *show.Cue) float64 { return q.FollowOverlap })
+	bindCheck(p.stopOther, cues, func(q *show.Cue) bool { return q.StopOthers })
+	bindCheck(p.stopOnOth, cues, func(q *show.Cue) bool { return q.StopOnOtherStart })
 	p.loudInfo.SetText(p.m.loudnessText(cues))
 	p.levelInfo.SetText(p.m.levelText(cues))
 	p.comp.refresh(cues, ids)

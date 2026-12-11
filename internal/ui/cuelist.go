@@ -19,7 +19,7 @@ import (
 )
 
 // Larghezze delle colonne della lista (0 = colonna flessibile).
-var cueColumns = []float32{28, 48, 0, 64, 56, 44, 44, 24}
+var cueColumns = []float32{28, 48, 0, 64, 56, 60, 44, 44, 24}
 
 // columnsLayout dispone gli oggetti in colonne a larghezza fissa; la colonna
 // con larghezza 0 prende lo spazio rimanente.
@@ -109,7 +109,7 @@ func newCueList(m *MainWindow) *cueList {
 
 	headCells := []fyne.CanvasObject{
 		colHeader(""), colHeader(i18n.T("cues.col.number")), colHeader(i18n.T("cues.col.name")),
-		colHeader(i18n.T("cues.col.duration")), colHeader(i18n.T("cues.col.volume")),
+		colHeader(i18n.T("cues.col.duration")), colHeader(i18n.T("cues.col.volume")), colHeader(i18n.T("cues.col.lufs")),
 		colHeader(i18n.T("cues.col.fade_in")), colHeader(i18n.T("cues.col.fade_out")), colHeader("↓"),
 	}
 	cols := container.New(columnsLayout{cueColumns}, headCells...)
@@ -169,6 +169,7 @@ type cueRow struct {
 	kind     *widget.Icon
 	duration *widget.Label
 	volume   *widget.Label
+	lufs     *widget.Label
 	fadeIn   *widget.Label
 	fadeOut  *widget.Label
 	follow   *widget.Label
@@ -191,13 +192,13 @@ func newCueRow(l *cueList) *cueRow {
 		return w
 	}
 	r.status, r.number, r.name, r.duration = lbl(), lbl(), lbl(), lbl()
-	r.volume, r.fadeIn, r.fadeOut, r.follow = lbl(), lbl(), lbl(), lbl()
+	r.volume, r.fadeIn, r.fadeOut, r.follow, r.lufs = lbl(), lbl(), lbl(), lbl(), lbl()
 	r.bar = container.New(fractionLayout{&r.fraction}, r.progress)
 	r.kind = widget.NewIcon(nil)
 	r.kind.Hide()
 	nameCell := container.NewStack(r.bar, container.NewBorder(nil, nil, r.kind, nil, r.name))
 	r.content = container.New(columnsLayout{cueColumns},
-		r.status, r.number, nameCell, r.duration, r.volume, r.fadeIn, r.fadeOut, r.follow)
+		r.status, r.number, nameCell, r.duration, r.volume, r.lufs, r.fadeIn, r.fadeOut, r.follow)
 	r.ExtendBaseWidget(r)
 	return r
 }
@@ -222,7 +223,8 @@ func (r *cueRow) bind(q *show.Cue) {
 		r.kind.SetResource(theme.MediaVideoIcon())
 		r.kind.Show()
 	default:
-		r.kind.Hide()
+		r.kind.SetResource(theme.MediaMusicIcon())
+		r.kind.Show()
 	}
 	switch d, ok := q.Duration(); {
 	case ok:
@@ -233,6 +235,7 @@ func (r *cueRow) bind(q *show.Cue) {
 		r.duration.SetText("—")
 	}
 	r.volume.SetText(formatVolume(q.VolumeDB)) // il livellamento è nell'inspector
+	r.lufs.SetText(effectiveLUFS(q, r.l.m.snap.Analyzing[q.ID]))
 	r.fadeIn.SetText(formatSeconds(q.FadeIn))
 	r.fadeOut.SetText(formatSeconds(q.FadeOut))
 	if q.Follow == show.FollowAfter {
@@ -379,6 +382,22 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 // ---------------------------------------------------------------- formattazione
 
 func withAlpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
+
+// effectiveLUFS è il loudness che si sentirà: quello misurato più volume e
+// livellamento ("…" in analisi, "—" se non misurato, vuoto senza audio).
+func effectiveLUFS(q *show.Cue, analyzing bool) string {
+	switch {
+	case !q.HasAudioTrack():
+		return ""
+	case analyzing:
+		return "…"
+	case !q.LoudnessMeasured() || q.Analysis.IntegratedLUFS == nil:
+		return "—"
+	case q.VolumeDB <= show.MinVolumeDB:
+		return "−∞"
+	}
+	return formatSigned(*q.Analysis.IntegratedLUFS+q.GainDB(), 1, false)
+}
 
 // formatTime: m:ss (o h:mm:ss).
 func formatTime(sec float64) string {

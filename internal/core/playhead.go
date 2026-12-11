@@ -149,6 +149,10 @@ func (p *player) followLocked(vid engine.VoiceID) (warn string) {
 	if ph := p.c.playheads[col.ID]; ph.cueID == next.ID {
 		p.c.advancePlayheadLocked(col, next.ID)
 	}
+	// La cue che passa il testimone finisce da sola (con la sovrapposizione
+	// impostata): l'esclusività non la ferma.
+	p.handover = cueID
+	defer func() { p.handover = "" }()
 	if err := p.restartLocked(next.ID); err != nil {
 		return fmt.Sprintf("%s: %v", next.Name, err)
 	}

@@ -244,6 +244,8 @@ func (s *settingsWindow) defaults() fyne.CanvasObject {
 				fi("", s.check(i18n.T("inspector.loop"), prefCueLoop, false, func(bool) { apply() })),
 				fi("", s.check(i18n.T("inspector.follow"), prefCueFollow, false, func(bool) { apply() })),
 				fi(i18n.T("inspector.overlap"), s.seconds(prefCueOverlap, 0, false, apply)),
+				fi("", s.check(i18n.T("inspector.stop_others"), prefCueStopOthers, f.Cue.StopOthers, func(bool) { apply() })),
+				fi("", s.check(i18n.T("inspector.stop_on_other"), prefCueStopOnOth, f.Cue.StopOnOther, func(bool) { apply() })),
 			),
 			newSectionHeader(i18n.T("prefs.new_visuals")).obj,
 			formItems(
@@ -263,6 +265,7 @@ func (s *settingsWindow) defaults() fyne.CanvasObject {
 			}
 			for _, k := range []string{PrefDefaultTarget, prefShowPanicFade, prefShowFadeIn, prefShowFadeOut, prefShowLimiter,
 				prefCueVolume, prefCueCurve, prefCueFadeAtEnd, prefCueLoop, prefCueFollow, prefCueOverlap,
+				prefCueStopOthers, prefCueStopOnOth,
 				prefCueImageDur, prefCueVideoAudio, prefCueFit, prefOutputFit} {
 				s.p.RemoveValue(k)
 			}

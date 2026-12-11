@@ -109,6 +109,7 @@ func (o *outputs) sync(loaded bool) {
 		w.surface.setBackground(def.Background, def.Fit)
 		o.mgr.SetBackground(def.ID, def.Background != nil && *def.Background != "")
 	}
+	o.syncBackdrops()
 }
 
 func (o *outputs) def(id string) *show.VideoOutput {

@@ -45,6 +45,17 @@ Per far partire una traccia dal punto giusto o fermarla prima della fine:
 
 **Avvia la successiva a fine cue** fa partire da sola la cue seguente quando questa finisce. **Anticipo** la fa partire qualche secondo prima, sovrapponendo le due tracce (con i fade diventa una dissolvenza incrociata). Una freccia nella lista segnala le cue concatenate.
 
+### Esclusività
+
+Due caselle decidono se una cue può suonare insieme alle altre:
+
+- **Si ferma quando parte un'altra cue** (accesa per le cue nuove): appena parte un'altra cue, questa sfuma con il suo fade-out. È il comportamento più comodo per una sequenza di brani lanciati con GO.
+- **Ferma le altre cue quando parte** (spenta di default): utile per un cambio scena netto, ad esempio la musica di apertura del secondo atto che deve zittire tutto il resto.
+
+Toglie la prima a effetti, tappeti e jingle che devono suonare sopra la musica. La concatenazione con anticipo non è toccata: la cue che passa il testimone finisce da sola. I default per le cue nuove si cambiano in [Impostazioni → Default](impostazioni.md#default).
+
+La colonna **LUFS** della lista mostra quanto forte si sentirà ogni cue (misura del loudness più volume e livellamento): cue con valori simili hanno un volume percepito simile.
+
 ## Volume uniforme: il livellamento
 
 Tracce prese da fonti diverse hanno volumi percepiti molto diversi. Il livellamento calcola per ogni cue un guadagno che porta tutte allo stesso **loudness** (misurato in LUFS, come in radio e TV).

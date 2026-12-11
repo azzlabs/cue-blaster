@@ -228,7 +228,7 @@ func (p *Player) SetDrawable(handle uintptr) { p.l.setDrawable(p.mp, handle) }
 
 // Load prepara un file. image: l'immagine resta finché non si ferma il
 // player; start: secondi da cui parte un video.
-func (p *Player) Load(path string, image bool, start float64) error {
+func (p *Player) Load(path string, image bool, start float64, loop bool) error {
 	m := p.l.mediaNewPath(p.l.inst, path)
 	if m == 0 {
 		return fmt.Errorf("media %q: %s", path, p.l.errmsg())
@@ -239,6 +239,9 @@ func (p *Player) Load(path string, image bool, start float64) error {
 		p.l.mediaAddOption(m, ":image-duration=-1")
 	} else if start > 0 {
 		p.l.mediaAddOption(m, fmt.Sprintf(":start-time=%.3f", start))
+	}
+	if loop && !image {
+		p.l.mediaAddOption(m, ":input-repeat=65535")
 	}
 	for _, o := range strings.Fields(os.Getenv("CUEBLASTER_VLC_OPTS")) {
 		p.l.mediaAddOption(m, o)

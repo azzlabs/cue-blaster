@@ -19,10 +19,11 @@ type fakeR struct {
 	time    int64
 	rate    float32
 	playing bool
+	loop    bool
 }
 
-func (f *fakeR) Load(p string, image bool, start float64) error {
-	f.file, f.start = p, start
+func (f *fakeR) Load(p string, image bool, start float64, loop bool) error {
+	f.file, f.start, f.loop = p, start, loop
 	f.log = append(f.log, "load "+p)
 	return nil
 }
@@ -229,5 +230,40 @@ func TestVideoSync(t *testing.T) {
 	tick(2600*time.Millisecond, 2.6, 2525)
 	if len(r.log) != n {
 		t.Fatalf("scarto tollerato: %v", r.log[n:])
+	}
+}
+
+func TestCollectionBackdrop(t *testing.T) {
+	m, r, vis := setup()
+	t0 := time.Now()
+	m.SetBackdrops([]core.Backdrop{{OutputID: "out", File: "loop.mp4", Kind: "video", Fit: "cover"}})
+	m.Tick(t0)
+	if r.file != "loop.mp4" || !r.loop || r.start != 0 || len(m.OnAir()) != 0 {
+		t.Fatalf("sfondo: %q loop=%v %v", r.file, r.loop, m.OnAir())
+	}
+	m.Tick(t0.Add(2 * time.Second))
+	if r.bright != 1 {
+		t.Fatalf("luminosità dello sfondo: %v", r.bright)
+	}
+	// Parte una cue: lo sfondo scende al nero (metà del fade-in), poi la cue.
+	*vis = []core.VisualState{{CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 0, FadeIn: 2, Seq: 1}}
+	m.Tick(t0.Add(2 * time.Second))
+	if r.file != "loop.mp4" {
+		t.Fatal("lo sfondo deve prima andare al nero")
+	}
+	m.Tick(t0.Add(3*time.Second + time.Millisecond))
+	if r.file != "a.png" || r.loop || m.OnAir()["out"] != "a" {
+		t.Fatalf("cue sopra lo sfondo: %q %v", r.file, m.OnAir())
+	}
+	// Finita la cue torna lo sfondo; tolto lo sfondo, la finestra si svuota.
+	*vis = nil
+	m.Tick(t0.Add(5 * time.Second))
+	if r.file != "loop.mp4" || len(m.OnAir()) != 0 {
+		t.Fatalf("ritorno allo sfondo: %q", r.file)
+	}
+	m.SetBackdrops(nil)
+	m.Tick(t0.Add(6 * time.Second))
+	if r.file != "" {
+		t.Fatalf("senza sfondo: %q", r.file)
 	}
 }

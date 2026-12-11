@@ -38,6 +38,8 @@ Una finestra mostra **un visivo alla volta**: se parte una cue sulla stessa fine
 
 Lo **sfondo** (in **Proprietà…**) è quello che si vede quando non c'è niente in onda: nero, o un'immagine come il logo dell'evento.
 
+Anche ogni **collezione** può avere il suo sfondo, un'immagine o un **video in loop** (senza audio): tasto destro sulla collezione → **Sfondo…**, scegli il file e la finestra. Si vede quando quella collezione è selezionata e non c'è nessuna cue visiva in onda, al posto dello sfondo della finestra: ad esempio un loop per l'atto 1 e il logo dello sponsor per l'intervallo. Cambiando collezione cambia lo sfondo.
+
 Posizione, schermo, bordi e tutto schermo delle finestre si salvano nello show: alla riapertura tornano dove le avevi lasciate (se lo schermo c'è ancora).
 
 ## In scena

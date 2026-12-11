@@ -90,6 +90,15 @@ Una finestra mostra **un solo visivo alla volta**. Quando una cue visiva parte s
 
 Fade-in e fade-out del visivo sono **dissolvenze al nero** con gli stessi tempi della cue (filtro di regolazione di libVLC, luminosità da 0 a 1, aggiornato a 60 Hz). Lo stop secco porta subito al nero.
 
+### Sfondo della collezione
+
+Ogni collezione può avere uno **sfondo**: un'immagine o un video (in loop, muto, non sincronizzato con nessun audio), su una finestra di uscita (default la prima). Si imposta dal menu contestuale della collezione (**Sfondo…**: file, finestra, togli); se lo show non ha finestre ne crea una, come la prima cue visiva.
+
+- Si vede sulla sua finestra quando la collezione è quella **attiva** (selezionata nella barra laterale) e sulla finestra non c'è nessuna cue visiva. Cambiando collezione cambia lo sfondo (o si torna a quello della finestra).
+- Vince sullo sfondo della finestra (Proprietà…), che resta sotto quando la collezione non ne ha.
+- Nel gestore dei visivi è un visivo di fondo con priorità minima: una cue visiva che parte lo porta al nero (metà del suo fade-in) e sale; quando la cue finisce lo sfondo risale dal nero in 0,5 s. Il pannello "Uscite video" non lo conta come "in onda".
+- Su un sistema senza libVLC lo sfondo della collezione non si vede.
+
 ⏭ Fase 2: dissolvenza incrociata tra due visivi (due player sovrapposti per finestra), livelli sovrapposti (logo sopra video), audio esterno su video.
 
 ## Pannello "Uscite video"

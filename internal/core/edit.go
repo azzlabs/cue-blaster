@@ -227,6 +227,8 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	}
 	inv.Follow = swapField(&q.Follow, f.Follow)
 	inv.FollowOverlap = swapField(&q.FollowOverlap, f.FollowOverlap)
+	inv.StopOthers = swapField(&q.StopOthers, f.StopOthers)
+	inv.StopOnOtherStart = swapField(&q.StopOnOtherStart, f.StopOnOtherStart)
 	if f.LevelGainDB != nil || f.ClearLevelGain {
 		if q.LevelGainDB != nil {
 			old := *q.LevelGainDB
@@ -272,6 +274,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"vfile", f.VisualFile != nil || f.ClearVisual || f.Visual != nil}, {"vout", f.VisualOutput != nil},
 		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
 		{"vaudio", f.UseVideoAudio != nil},
+		{"xothers", f.StopOthers != nil}, {"xonother", f.StopOnOtherStart != nil},
 	} {
 		if x.set {
 			b.WriteString(x.name)
@@ -295,7 +298,7 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	f := x.Fields
 	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
 		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration &&
-		f.UseVideoAudio == nil {
+		f.UseVideoAudio == nil && f.StopOthers == nil && f.StopOnOtherStart == nil {
 		key = fieldsKey(x.IDs, f)
 	}
 	return c.doLocked(g, key)
@@ -446,6 +449,21 @@ func (o opRenameCollection) apply(c *Core) (op, error) {
 	old := col.Name
 	col.Name = strings.TrimSpace(o.name)
 	return opRenameCollection{id: o.id, name: old}, nil
+}
+
+type opSetCollectionBackground struct {
+	id string
+	bg *show.CollectionBackground
+}
+
+func (o opSetCollectionBackground) apply(c *Core) (op, error) {
+	col, _ := c.show.Collection(o.id)
+	if col == nil {
+		return nil, ErrNotFound
+	}
+	old := col.Background
+	col.Background = o.bg
+	return opSetCollectionBackground{id: o.id, bg: old}, nil
 }
 
 type opMoveCollection struct {

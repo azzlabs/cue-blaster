@@ -141,8 +141,11 @@ type VisualState struct {
 	Stopping bool
 	FadeIn   float64
 	// Seq cresce a ogni avvio di una cue visiva: su una finestra vince la più
-	// recente.
+	// recente. Lo sfondo della collezione ha Seq 0: perde sempre.
 	Seq uint64
+	// Backdrop: è lo sfondo della collezione attiva (video in loop, non
+	// sincronizzato con l'audio).
+	Backdrop bool
 }
 
 // Visuals restituisce le cue visive attive. Non consuma i meter: si può
@@ -237,4 +240,66 @@ func (c *Core) NextVisuals() []VisualState {
 			File: q.Visual.File, Fit: c.show.FitOf(q), FilePos: q.Start, FadeIn: q.FadeIn})
 	}
 	return out
+}
+
+// setCollectionBackgroundLocked imposta o toglie lo sfondo di una collezione;
+// se lo show non ha finestre di uscita crea la prima.
+func (c *Core) setCollectionBackgroundLocked(x SetCollectionBackground) error {
+	col, _ := c.show.Collection(x.ID)
+	if col == nil {
+		return ErrNotFound
+	}
+	if x.File == "" {
+		if col.Background == nil {
+			return nil
+		}
+		return c.doLocked(opSetCollectionBackground{id: x.ID}, "")
+	}
+	if show.VisualKindOf(x.File) == "" {
+		return fmt.Errorf("%w: lo sfondo deve essere un'immagine o un video", ErrInvalid)
+	}
+	bg := &show.CollectionBackground{File: x.File}
+	if x.Output != nil && *x.Output != "" {
+		if o, _ := c.show.VideoOutput(*x.Output); o == nil {
+			return fmt.Errorf("%w: finestra di uscita sconosciuta", ErrInvalid)
+		}
+		id := *x.Output
+		bg.Output = &id
+	}
+	g := opGroup{}
+	if o := c.ensureOutputOp(); o != nil {
+		g = append(g, o)
+	}
+	g = append(g, opSetCollectionBackground{id: x.ID, bg: bg})
+	return c.doLocked(g, "")
+}
+
+// Backdrop è lo sfondo di una collezione da mostrare su una finestra.
+type Backdrop struct {
+	OutputID string
+	File     string
+	Kind     string // show.VisualImage / show.VisualVideo
+	Fit      string
+}
+
+// BackdropOf restituisce lo sfondo della collezione id (false se non ne ha o
+// se lo show non ha finestre di uscita).
+func (c *Core) BackdropOf(colID string) (Backdrop, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	col, _ := c.show.Collection(colID)
+	if col == nil || col.Background == nil || col.Background.File == "" || len(c.show.Settings.VideoOutputs) == 0 {
+		return Backdrop{}, false
+	}
+	o := &c.show.Settings.VideoOutputs[0]
+	if id := col.Background.Output; id != nil {
+		if x, _ := c.show.VideoOutput(*id); x != nil {
+			o = x
+		}
+	}
+	fit := o.Fit
+	if fit == "" {
+		fit = show.FitContain
+	}
+	return Backdrop{OutputID: o.ID, File: col.Background.File, Kind: show.VisualKindOf(col.Background.File), Fit: fit}, true
 }

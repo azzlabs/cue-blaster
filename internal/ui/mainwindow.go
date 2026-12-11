@@ -236,6 +236,9 @@ func (m *MainWindow) selectCollection(id string) {
 	}
 	m.colID, m.selCueID = id, ""
 	clear(m.sel)
+	if m.outputs != nil {
+		m.outputs.syncBackdrops()
+	}
 	m.cues.refresh()
 	m.inspector.refresh()
 	m.transport.refresh()

@@ -67,6 +67,7 @@ I dispositivi sono salvati nello show perché dipendono dall'impianto; se all'ap
 | `id`    | string (UUID) |                               |
 | `name`  | string        |                               |
 | `color` | string        | Facoltativo, per riconoscerla |
+| `background` | CollectionBackground \| assente | Sfondo della collezione attiva: `{"file": …, "output": id \| null}` (immagine o video; percorso relativo come gli altri media; `output` `null` = prima finestra). Vedi [08](08-video.md#sfondo-della-collezione) |
 | `cues`  | []Cue         | Ordinate                      |
 
 Il playhead **non** si salva nel file: alla riapertura è sulla prima cue.
@@ -93,6 +94,8 @@ Il playhead **non** si salva nel file: alla riapertura è sulla prima cue.
 | `loop`            | bool             | `false`      | Ripete tra inizio e fine finché non viene fermata (proposta: utile per ambienti/tappeti)        |
 | `follow`          | enum             | `none`       | `none`, `after` (parte la successiva a fine cue). Vedi [04](04-cue-riproduzione.md#concatenazione) |
 | `follow_overlap`  | float s          | `0`          | Con `follow = after`: anticipo con cui parte la successiva (sovrapposizione / crossfade)        |
+| `stop_others`     | bool             | `false`      | Quando parte, ferma tutte le altre cue attive (vedi [04](04-cue-riproduzione.md#esclusività))   |
+| `stop_on_other_start` | bool         | `true` per le cue nuove | Si ferma quando parte un'altra cue. Assente nei file vecchi = `false` (gli show esistenti non cambiano) |
 | `compressor`      | Compressor \| null | `null`     | Vedi [06](06-dinamica-livellamento.md)                                                          |
 | `analysis`        | Analysis \| null | `null`       | Cache dei risultati di analisi della traccia audio                                              |
 
@@ -167,7 +170,8 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
                       "image_duration": null, "fit": null, "use_video_audio": true },
           "volume_db": -3, "level_gain_db": -1.8, "start": 0, "end": null,
           "fade_in": 0, "fade_out": 3, "fade_out_at_end": false, "fade_curve": "equal_power",
-          "loop": false, "follow": "after", "follow_overlap": 2, "compressor": null, "analysis": null }
+          "loop": false, "follow": "after", "follow_overlap": 2,
+          "stop_others": false, "stop_on_other_start": true, "compressor": null, "analysis": null }
       ]
     }
   ]

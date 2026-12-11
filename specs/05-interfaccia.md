@@ -32,7 +32,7 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 ### Collezioni (barra laterale)
 
 - Elenco delle collezioni dello show; un pallino con il numero di voci attive per collezione.
-- Menu contestuale (tasto destro): **Rinomina…** (popup con il nome già selezionato), sposta su/giù, nuova collezione, elimina.
+- Menu contestuale (tasto destro): **Rinomina…** (popup con il nome già selezionato), **Sfondo…** (vedi [08](08-video.md#sfondo-della-collezione)), sposta su/giù, nuova collezione, elimina. Un'icona accanto al nome segnala le collezioni con uno sfondo.
 - Aggiungi, rinomina, duplica, elimina (con conferma se non vuota), riordina, colore. Riordino con i pulsanti ↑/↓ (Fyne non offre il trascinamento degli elementi di una lista; ⏭ trascinamento con un widget proprio).
 - La collezione selezionata è la **collezione attiva**: GO agisce su di lei.
 
@@ -40,7 +40,7 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 
 ### Lista delle cue
 
-- Colonne: stato/▶, tipo (icona audio / immagine / video / immagine+audio), numero, nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume (quello manuale: il livellamento si vede nell'inspector), fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
+- Colonne: stato/▶, numero, tipo (icona nota per le cue solo audio, immagine, video, immagine+audio) e nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume (quello manuale: il livellamento si vede nell'inspector), **LUFS effettivo** (misurato + volume + livellamento, cioè quanto si sentirà; "…" in analisi, "—" se non misurato o misura vecchia, "−∞" a volume −∞, vuoto senza audio), fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
 - La riga del **playhead** è evidenziata con un indicatore ▸ e bordo marcato; la riga **selezionata** (per l'inspector) è distinta dal playhead.
 - Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
 - Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. I dialoghi di file si aprono al 90% della finestra (quelli di Fyne non si ridimensionano a mano). Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive. Per avere una cue immagine + audio si usa l'inspector: **Aggiungi immagine…** su una cue audio, **Aggiungi audio…** su una cue immagine (al posto del trascinamento sopra una riga, che Fyne non distingue dal rilascio sulla lista).
@@ -57,6 +57,8 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzamento con tempo trascorso e rimanente (**scrub**: un click o un trascinamento sulla barra sposta la cue in quel punto; passando col mouse una linea e un'etichetta `m:ss.d` indicano il punto; il visivo segue l'audio; non vale per le immagini senza durata), stato (fade-in/out, pausa, loop), pulsanti pausa/stop/stop secco, meter. Per le cue con compressore acceso, accanto al meter, la riduzione di guadagno ("rid.", barra arancio che cresce da destra, fondo scala 20 dB). Il tempo rimanente lampeggia negli ultimi 10 s.
 
 ### Inspector
+
+I flag di esclusività ("Ferma le altre cue quando parte", "Si ferma quando parte un'altra cue") sono nella sezione Riproduzione (vedi [04](04-cue-riproduzione.md#esclusività)).
 
 Modifica della cue selezionata, in sezioni con titolo (Riproduzione, Immagine/Video, Loudness, Compressore, Taglio rapido, Colore, Note) e spaziatura più ampia del resto dell'interfaccia; un margine a destra tiene i controlli (e il marcatore di fine della forma d'onda) fuori dalla barra di scorrimento. Contenuto: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsanti "Ascolta inizio" e "Ascolta fine" per provare i punti di taglio.
 
@@ -94,7 +96,7 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
 - **Generale**: riapri l'ultimo show all'avvio (default no); conferma alla chiusura con cue in riproduzione (default sì); analisi automatica del loudness delle cue aggiunte (la stessa spunta del menu Strumenti); limite della cache dei media.
 - **Default**, in tre gruppi, più "Ripristina i default di fabbrica":
   - *Nuovi show*: target loudness, fade di panico, fade-in e fade-out proposti alle nuove cue, limiter della sala. Fanno da **modello**: vengono copiati nello show quando nasce (nuovo show o show senza nome all'avvio); da lì in poi valgono le Impostazioni dello show.
-  - *Nuove cue* (solo nell'app, non nello show): volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo.
+  - *Nuove cue* (solo nell'app, non nello show): volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo, esclusività (ferma le altre: no; si ferma quando ne parte un'altra: sì).
   - *Nuove immagini, video e finestre*: durata delle immagini (vuoto = finché non viene fermata), uso dell'audio dei video, adattamento delle cue (default "come la finestra"), adattamento delle nuove finestre di uscita. Le immagini senza audio non prendono il loop.
 - **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio.
 - **Aspetto**: tema scuro / chiaro / come il sistema (il menu Vista → Tema chiaro alterna scuro e chiaro); dimensione dell'interfaccia 90–150% (scala tutte le misure del tema e le colonne della lista).

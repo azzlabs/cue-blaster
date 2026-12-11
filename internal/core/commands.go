@@ -54,6 +54,15 @@ type AddCollection struct {
 	Name string `json:"name"`
 }
 
+// SetCollectionBackground imposta lo sfondo di una collezione: File
+// (immagine o video; "" lo toglie) e finestra di uscita (Output nil = la
+// prima).
+type SetCollectionBackground struct {
+	ID     string  `json:"id"`
+	File   string  `json:"file"`
+	Output *string `json:"output,omitempty"`
+}
+
 // RenameCollection rinomina una collezione.
 type RenameCollection struct {
 	ID   string `json:"id"`
@@ -116,6 +125,9 @@ type CueFields struct {
 	End           *float64 `json:"end,omitempty"` // 0 = fine del file
 	Follow        *string  `json:"follow,omitempty"`
 	FollowOverlap *float64 `json:"follow_overlap,omitempty"`
+	// Esclusività (vedi show.Cue).
+	StopOthers       *bool `json:"stop_others,omitempty"`
+	StopOnOtherStart *bool `json:"stop_on_other_start,omitempty"`
 	// LevelGainDB imposta il guadagno di livellamento; ClearLevelGain lo
 	// toglie (la cue torna "non livellata").
 	LevelGainDB    *float64 `json:"level_gain_db,omitempty"`
@@ -334,43 +346,44 @@ type SetTestTone struct {
 	On bool `json:"on"`
 }
 
-func (NewShow) commandName() string          { return "new_show" }
-func (OpenShow) commandName() string         { return "open_show" }
-func (SaveShow) commandName() string         { return "save_show" }
-func (AddCollection) commandName() string    { return "add_collection" }
-func (RenameCollection) commandName() string { return "rename_collection" }
-func (RemoveCollection) commandName() string { return "remove_collection" }
-func (MoveCollection) commandName() string   { return "move_collection" }
-func (AddFiles) commandName() string         { return "add_files" }
-func (RemoveCues) commandName() string       { return "remove_cues" }
-func (MoveCue) commandName() string          { return "move_cue" }
-func (MoveCues) commandName() string         { return "move_cues" }
-func (UpdateCues) commandName() string       { return "update_cues" }
-func (PasteCues) commandName() string        { return "paste_cues" }
-func (SetCuePointHere) commandName() string  { return "set_cue_point_here" }
-func (AuditionCue) commandName() string      { return "audition_cue" }
-func (Undo) commandName() string             { return "undo" }
-func (Redo) commandName() string             { return "redo" }
-func (PauseCue) commandName() string         { return "pause_cue" }
-func (PauseAll) commandName() string         { return "pause_all" }
-func (Go) commandName() string               { return "go" }
-func (SetPlayhead) commandName() string      { return "set_playhead" }
-func (MovePlayhead) commandName() string     { return "move_playhead" }
-func (SetSceneMode) commandName() string     { return "set_scene_mode" }
-func (ToggleCue) commandName() string        { return "toggle_cue" }
-func (StopCue) commandName() string          { return "stop_cue" }
-func (CutCue) commandName() string           { return "cut_cue" }
-func (StopAll) commandName() string          { return "stop_all" }
-func (CutAll) commandName() string           { return "cut_all" }
-func (SeekCue) commandName() string          { return "seek_cue" }
-func (SetMasterVolume) commandName() string  { return "set_master_volume" }
-func (SetOutputDevice) commandName() string  { return "set_output_device" }
-func (SetBufferFrames) commandName() string  { return "set_buffer_frames" }
-func (SetTestTone) commandName() string      { return "set_test_tone" }
-func (AnalyzeLoudness) commandName() string  { return "analyze_loudness" }
-func (LevelCues) commandName() string        { return "level_cues" }
-func (RelinkMissing) commandName() string    { return "relink_missing" }
-func (AddVideoOutput) commandName() string   { return "add_video_output" }
+func (NewShow) commandName() string                 { return "new_show" }
+func (OpenShow) commandName() string                { return "open_show" }
+func (SaveShow) commandName() string                { return "save_show" }
+func (AddCollection) commandName() string           { return "add_collection" }
+func (RenameCollection) commandName() string        { return "rename_collection" }
+func (SetCollectionBackground) commandName() string { return "set_collection_background" }
+func (RemoveCollection) commandName() string        { return "remove_collection" }
+func (MoveCollection) commandName() string          { return "move_collection" }
+func (AddFiles) commandName() string                { return "add_files" }
+func (RemoveCues) commandName() string              { return "remove_cues" }
+func (MoveCue) commandName() string                 { return "move_cue" }
+func (MoveCues) commandName() string                { return "move_cues" }
+func (UpdateCues) commandName() string              { return "update_cues" }
+func (PasteCues) commandName() string               { return "paste_cues" }
+func (SetCuePointHere) commandName() string         { return "set_cue_point_here" }
+func (AuditionCue) commandName() string             { return "audition_cue" }
+func (Undo) commandName() string                    { return "undo" }
+func (Redo) commandName() string                    { return "redo" }
+func (PauseCue) commandName() string                { return "pause_cue" }
+func (PauseAll) commandName() string                { return "pause_all" }
+func (Go) commandName() string                      { return "go" }
+func (SetPlayhead) commandName() string             { return "set_playhead" }
+func (MovePlayhead) commandName() string            { return "move_playhead" }
+func (SetSceneMode) commandName() string            { return "set_scene_mode" }
+func (ToggleCue) commandName() string               { return "toggle_cue" }
+func (StopCue) commandName() string                 { return "stop_cue" }
+func (CutCue) commandName() string                  { return "cut_cue" }
+func (StopAll) commandName() string                 { return "stop_all" }
+func (CutAll) commandName() string                  { return "cut_all" }
+func (SeekCue) commandName() string                 { return "seek_cue" }
+func (SetMasterVolume) commandName() string         { return "set_master_volume" }
+func (SetOutputDevice) commandName() string         { return "set_output_device" }
+func (SetBufferFrames) commandName() string         { return "set_buffer_frames" }
+func (SetTestTone) commandName() string             { return "set_test_tone" }
+func (AnalyzeLoudness) commandName() string         { return "analyze_loudness" }
+func (LevelCues) commandName() string               { return "level_cues" }
+func (RelinkMissing) commandName() string           { return "relink_missing" }
+func (AddVideoOutput) commandName() string          { return "add_video_output" }
 func (UpdateVideoOutput) commandName() string {
 	return "update_video_output"
 }

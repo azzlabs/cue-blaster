@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"github.com/azzlabs/cue-blaster/internal/show"
 	"math"
 	"testing"
 )
@@ -49,5 +50,22 @@ func TestParseDBAndNumbers(t *testing.T) {
 	}
 	if formatNumber(1.50, 2) != "1,5" || formatNumber(2, 2) != "2" || formatNumber(0.25, 2) != "0,25" {
 		t.Error("formatNumber")
+	}
+}
+
+func TestEffectiveLUFS(t *testing.T) {
+	lufs, gain := -18.4, 2.0
+	f := "a.wav"
+	q := &show.Cue{AudioFile: &f, VolumeDB: -3, LevelGainDB: &gain,
+		Analysis: &show.Analysis{IntegratedLUFS: &lufs, MeasuredRange: &[2]float64{0, 0}}}
+	if got := effectiveLUFS(q, false); got != "−19,4" {
+		t.Fatalf("effettivo: %q", got)
+	}
+	if got := effectiveLUFS(q, true); got != "…" {
+		t.Fatalf("in analisi: %q", got)
+	}
+	q.Start = 1 // misura vecchia
+	if got := effectiveLUFS(q, false); got != "—" {
+		t.Fatalf("non misurata: %q", got)
 	}
 }
