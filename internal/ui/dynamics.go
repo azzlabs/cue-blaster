@@ -252,10 +252,10 @@ func newCompSection(p *inspectorPanel) *compSection {
 	s.params = container.NewVBox(form, s.graph, container.NewGridWithColumns(2, s.relevel, s.remove),
 		hint(i18n.T("compressor.hint")))
 	s.more = moreButton(m, s.menu)
-	s.root = inspectorSection(i18n.T("inspector.compressor"),
+	s.root = collapsibleSection(m, "compressor", i18n.T("inspector.compressor"),
 		container.NewBorder(nil, nil, s.enabled, s.more, s.preset),
 		s.params,
-	)
+	).obj
 	return s
 }
 

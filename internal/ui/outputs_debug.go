@@ -70,4 +70,4 @@ func (m *MainWindow) DevOutputTest(dir string, step func(func())) {
 }
 
 // DevShowOutputsTab apre la scheda "Uscite video" (solo sviluppo).
-func (m *MainWindow) DevShowOutputsTab() { m.sideTabs.SelectIndex(1) }
+func (m *MainWindow) DevShowOutputsTab() { m.showSidebarTab(1) }

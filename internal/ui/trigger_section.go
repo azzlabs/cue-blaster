@@ -51,11 +51,11 @@ func newTriggerSection(m *MainWindow) *triggerSection {
 	})
 	s.mode.PlaceHolder = i18n.T("inspector.mixed")
 	s.single = container.NewVBox(s.label, container.NewGridWithColumns(2, s.learn, s.clear))
-	s.root = inspectorSection(i18n.T("ext.section"),
+	s.root = collapsibleSection(m, "external", i18n.T("ext.section"),
 		s.single,
 		widget.NewForm(widget.NewFormItem(i18n.T("ext.mode"), s.mode)),
 		hint(i18n.T("ext.section_hint")),
-	)
+	).obj
 	return s
 }
 

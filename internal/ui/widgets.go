@@ -179,11 +179,6 @@ func newSectionHeader(text string) *sectionHeader {
 	return &sectionHeader{Label: l, obj: container.NewVBox(top, l, widget.NewSeparator())}
 }
 
-// inspectorSection: titolo e contenuto di una sezione dell'inspector.
-func inspectorSection(title string, objs ...fyne.CanvasObject) *fyne.Container {
-	return container.NewVBox(append([]fyne.CanvasObject{newSectionHeader(title).obj}, objs...)...)
-}
-
 // insetLayout dà al contenuto dei margini fissi (l'inspector lascia spazio a
 // destra per la barra di scorrimento, che altrimenti copre i controlli).
 type insetLayout struct{ left, top, right, bottom float32 }

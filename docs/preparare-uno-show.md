@@ -26,7 +26,7 @@ Le misure di loudness già fatte restano valide se il file ricollegato è lo ste
 
 ## L'inspector
 
-Il pannello a destra mostra le proprietà delle cue selezionate.
+Il pannello a destra mostra le proprietà delle cue selezionate. Ogni sezione si chiude con un click sul titolo: resta chiusa anche passando ad altre cue, così tieni aperte solo quelle che usi. La freccia → in alto chiude tutto l'inspector, e la freccia ← sopra le schede Collezioni / Uscite video chiude la barra di sinistra; per riaprirli c'è la freccia nella striscia che resta (o il menu **Vista**). In scena è utile per dare più spazio alla lista.
 
 - **Nome, numero, note, colore**: per riconoscere le cue in scena. Le note sono un promemoria (ad esempio "parte sull'uscita dell'attore").
 - **Volume**: regolazione artistica in dB, anche mentre la cue suona.

@@ -466,5 +466,7 @@
   "preset.name": "Nome",
   "preset.name_hint": "Es. Voce narrante",
   "preset.save": "Salva",
-  "loudness.gain_stale": "%s (EQ o compressore cambiati: rianalizza con elaborazione)"
+  "loudness.gain_stale": "%s (EQ o compressore cambiati: rianalizza con elaborazione)",
+  "action.toggle_sidebar": "Collezioni e uscite video",
+  "action.toggle_inspector": "Inspector"
 }

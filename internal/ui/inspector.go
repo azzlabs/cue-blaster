@@ -232,13 +232,13 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	clearLevel := widget.NewButtonWithIcon(i18n.T("loudness.clear"), theme.ContentClearIcon(), func() {
 		p.update(p.ids, core.CueFields{ClearLevelGain: true})
 	})
-	loud := inspectorSection(i18n.T("inspector.loudness"),
+	loud := collapsibleSection(m, "loudness", i18n.T("inspector.loudness"),
 		widget.NewForm(
 			widget.NewFormItem(i18n.T("inspector.loudness_measure"), p.loudInfo),
 			widget.NewFormItem(i18n.T("inspector.level_gain"), p.levelInfo),
 		),
 		container.NewGridWithColumns(3, analyze, level, clearLevel),
-	)
+	).obj
 
 	// --- compressore e visivo (comuni)
 	p.comp = newCompSection(p)
@@ -282,11 +282,11 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.start"), p.start),
 		widget.NewFormItem(i18n.T("inspector.end"), p.end),
 	)
-	p.trim = inspectorSection(i18n.T("inspector.trim"), p.wave, trimForm,
+	p.trim = collapsibleSection(m, "trim", i18n.T("inspector.trim"), p.wave, trimForm,
 		container.NewGridWithColumns(2, listenStart, listenEnd),
 		p.phones,
 		hint(i18n.T("inspector.trim_hint")),
-	)
+	).obj
 
 	// --- colore (comune) e note (cue singola)
 	swatchRow := container.NewHBox()
@@ -305,7 +305,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		return p.update(ids, core.CueFields{Notes: &s})
 	})
 	p.notes.SetMinRowsVisible(3)
-	p.notesBx = inspectorSection(i18n.T("inspector.notes"), p.notes)
+	p.notesBx = collapsibleSection(m, "notes", i18n.T("inspector.notes"), p.notes).obj
 	p.trig = newTriggerSection(m)
 
 	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.delay, p.start, p.end, p.notes}
@@ -327,14 +327,14 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loud, p.eq.root, p.comp.root}
 	p.body = container.NewVBox(
 		p.single,
-		inspectorSection(i18n.T("inspector.playback"), p.volForm, common, checks),
+		collapsibleSection(m, "playback", i18n.T("inspector.playback"), p.volForm, common, checks).obj,
 		p.visual.root,
 		loud,
 		p.eq.root,
 		p.comp.root,
 		p.trim,
 		p.trig.root,
-		inspectorSection(i18n.T("inspector.color"), swatchRow),
+		collapsibleSection(m, "color", i18n.T("inspector.color"), swatchRow).obj,
 		p.notesBx,
 	)
 	p.placeholder = placeholder(i18n.T("inspector.empty"))
@@ -342,7 +342,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	// marcatore di fine della forma d'onda resta afferrabile).
 	inset := insetLayout{left: 4, top: 4, right: theme.ScrollBarSize() + 8, bottom: 12}
 	p.scroll = container.NewVScroll(container.NewThemeOverride(container.New(inset, p.body), roomyTheme{}))
-	p.root = container.NewBorder(container.NewVBox(sectionTitle(i18n.T("inspector.title")), p.title), nil, nil, nil,
+	p.root = container.NewBorder(container.NewVBox(m.inspectorHeader(), p.title), nil, nil, nil,
 		container.NewStack(p.placeholder, p.scroll))
 	return p
 }

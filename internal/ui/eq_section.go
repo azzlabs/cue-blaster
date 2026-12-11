@@ -102,13 +102,13 @@ func newEQSection(p *inspectorPanel) *eqSection {
 		p.update(p.ids, core.CueFields{ClearEQ: true})
 	})
 	s.more = moreButton(m, s.menu)
-	s.root = inspectorSection(i18n.T("inspector.eq"),
+	s.root = collapsibleSection(m, "eq", i18n.T("inspector.eq"),
 		container.NewBorder(nil, nil, s.enabled, s.more, s.preset),
 		s.graph,
 		bands,
 		container.NewGridWithColumns(2, s.relevel, s.remove),
 		hint(i18n.T("eq.hint")),
-	)
+	).obj
 	return s
 }
 

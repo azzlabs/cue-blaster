@@ -67,8 +67,10 @@ type MainWindow struct {
 	selCueID  string                    // cue principale della selezione (ancora per Shift+click)
 	sel       map[string]bool           // cue selezionate (contiene selCueID)
 	clipboard []show.Cue                // cue copiate
-	compClip  *show.Compressor          // compressore copiato
-	eqClip    *show.EQ                  // EQ copiato
+	sections  []*collapsible            // sezioni dell'inspector
+	panels    *panels
+	compClip  *show.Compressor // compressore copiato
+	eqClip    *show.EQ         // EQ copiato
 
 	menu      *fyne.MainMenu
 	sidebar   *collectionsPanel
@@ -160,10 +162,7 @@ func (m *MainWindow) buildContent() fyne.CanvasObject {
 
 	center := container.NewVSplit(m.cues.object(), m.active.object())
 	center.Offset = 0.68
-	right := container.NewHSplit(center, m.inspector.object())
-	right.Offset = 0.72
-	main := container.NewHSplit(m.sideTabs, right)
-	main.Offset = 0.17
+	main := m.buildPanels(m.sideTabs, center, m.inspector.object())
 
 	m.status = widget.NewLabel("")
 	m.status.Truncation = fyne.TextTruncateEllipsis

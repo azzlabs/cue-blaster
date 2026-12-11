@@ -196,6 +196,7 @@ Salvate con `fyne.Preferences` (non nello show):
 - default dei nuovi show (copiati nello show alla creazione): target loudness (−16 LUFS), fade di panico (1 s), fade-in (0) e fade-out (2 s) proposti, limiter (sì);
 - default delle nuove cue, solo nell'app: volume, curva, fade-out a fine cue, loop, concatenazione, anticipo, durata delle immagini, audio dei video, adattamento; adattamento delle nuove finestre di uscita;
 - tema (scuro / chiaro / sistema) e dimensione dell'interfaccia;
+- pannelli chiusi (barra laterale, inspector) e sezioni dell'inspector chiuse;
 - comportamento in scena: doppio "stop tutto" = stop secco e sua finestra, lampeggio del tempo rimanente, avvio in modalità scena;
 - scorciatoie rimappate (solo quelle diverse dal default);
 - dimensioni e layout della finestra;

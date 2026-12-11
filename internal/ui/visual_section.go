@@ -18,7 +18,7 @@ import (
 // specs/08-video.md).
 type visualSection struct {
 	p        *inspectorPanel
-	title    *sectionHeader
+	title    *collapsible
 	vAudio   *widget.Check
 	add      *widget.Button
 	details  *fyne.Container
@@ -112,8 +112,8 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		s.vAudio,
 		s.durBox,
 	)
-	s.title = newSectionHeader(i18n.T("inspector.visual"))
-	s.root = container.NewVBox(s.title.obj, s.details, s.add)
+	s.title = collapsibleSection(p.m, "visual", i18n.T("inspector.visual"), s.details, s.add)
+	s.root = s.title.obj
 	return s
 }
 
@@ -135,7 +135,7 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 		s.add.Hide()
 	}
 	if len(withVisual) == 0 {
-		s.title.SetText(i18n.T("inspector.visual"))
+		s.title.setTitle(i18n.T("inspector.visual"))
 		s.details.Hide()
 		return
 	}
@@ -144,11 +144,11 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	images := slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return q.Visual.Kind == show.VisualImage })
 	switch {
 	case videos && images:
-		s.title.SetText(i18n.T("inspector.visual_mixed"))
+		s.title.setTitle(i18n.T("inspector.visual_mixed"))
 	case videos:
-		s.title.SetText(i18n.T("inspector.video"))
+		s.title.setTitle(i18n.T("inspector.video"))
 	default:
-		s.title.SetText(i18n.T("inspector.visual"))
+		s.title.setTitle(i18n.T("inspector.visual"))
 	}
 	if videos && !images {
 		bindCheck(s.vAudio, withVisual, func(q *show.Cue) bool { return q.Visual.UseVideoAudio })

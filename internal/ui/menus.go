@@ -32,6 +32,7 @@ type menuRefs struct {
 	paste                                                  *fyne.MenuItem
 	pauseCue                                               *fyne.MenuItem
 	prevToggle, prevRoom, prevSettings                     *fyne.MenuItem
+	sidebar, inspector                                     *fyne.MenuItem
 	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
 	scene, light, newOutput                                *fyne.MenuItem
 	autoAnalyze, level, settings, relink                   *fyne.MenuItem
@@ -156,7 +157,9 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 		m.keys.item("preview_up"), m.keys.item("preview_down"))
 
 	refs.light = m.keys.item("toggle_theme")
-	view := fyne.NewMenu(i18n.T("menu.view"), refs.light)
+	refs.sidebar = m.keys.item("toggle_sidebar")
+	refs.inspector = m.keys.item("toggle_inspector")
+	view := fyne.NewMenu(i18n.T("menu.view"), refs.sidebar, refs.inspector, fyne.NewMenuItemSeparator(), refs.light)
 
 	outputsItem := m.keys.item("outputs_tab")
 	bringHere := m.keys.item("bring_here")
@@ -199,6 +202,8 @@ func (m *MainWindow) refreshMenu() {
 	refs.redo.Disabled = !m.snap.CanRedo
 	refs.scene.Checked = m.snap.SceneMode
 	refs.light.Checked = themeMode(m.app.Preferences()) == "light"
+	refs.sidebar.Checked = !m.app.Preferences().Bool(prefSidebarClosed)
+	refs.inspector.Checked = !m.app.Preferences().Bool(prefInspectorClosed)
 	refs.autoAnalyze.Checked = m.app.Preferences().BoolWithFallback(PrefLoudnessAuto, true)
 	if m.snap.SceneMode {
 		for _, it := range refs.edits {
