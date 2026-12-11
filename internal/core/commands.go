@@ -24,7 +24,8 @@ type ShowSettingsFields struct {
 	PanicFade          *float64 `json:"panic_fade,omitempty"`
 	DefaultFadeIn      *float64 `json:"default_fade_in,omitempty"`
 	DefaultFadeOut     *float64 `json:"default_fade_out,omitempty"`
-	Limiter            *bool    `json:"limiter,omitempty"` // limiter master della sala
+	Limiter            *bool    `json:"limiter,omitempty"`         // limiter master della sala
+	PreviewLimiter     *bool    `json:"preview_limiter,omitempty"` // limiter della cuffia
 }
 
 // UpdateShowSettings modifica le impostazioni dello show. Cambiare il target
@@ -273,12 +274,14 @@ type ToggleCue struct {
 
 // StopCue ferma una cue con la sua dissolvenza.
 type StopCue struct {
-	ID string `json:"id"`
+	ID      string `json:"id"`
+	Preview bool   `json:"preview,omitempty"` // la voce in cuffia
 }
 
 // CutCue ferma subito una cue.
 type CutCue struct {
-	ID string `json:"id"`
+	ID      string `json:"id"`
+	Preview bool   `json:"preview,omitempty"` // la voce in cuffia
 }
 
 // Go avvia la cue sotto il playhead della collezione e sposta il playhead
@@ -306,7 +309,8 @@ type SetSceneMode struct {
 
 // PauseCue mette in pausa una cue attiva, o la riprende se è in pausa.
 type PauseCue struct {
-	ID string `json:"id"`
+	ID      string `json:"id"`
+	Preview bool   `json:"preview,omitempty"` // la voce in cuffia
 }
 
 // PauseAll mette in pausa tutte le voci; se sono già tutte in pausa le riprende.
@@ -323,6 +327,13 @@ type CutAll struct{}
 type SeekCue struct {
 	ID       string  `json:"id"`
 	Position float64 `json:"position"`
+	Preview  bool    `json:"preview,omitempty"` // la voce in cuffia
+}
+
+// TogglePreviewCue avvia la cue in cuffia (preascolto) o, se ci sta già
+// suonando, la ferma (vedi specs/04-cue-riproduzione.md#avvio-in-cuffia).
+type TogglePreviewCue struct {
+	ID string `json:"id"`
 }
 
 // --- audio
@@ -330,6 +341,23 @@ type SeekCue struct {
 // SetMasterVolume imposta il volume master della sala.
 type SetMasterVolume struct {
 	DB float64 `json:"db"`
+}
+
+// SetPreviewVolume imposta il volume master della cuffia (preascolto).
+type SetPreviewVolume struct {
+	DB float64 `json:"db"`
+}
+
+// SetPreview accende o spegne il preascolto sul dispositivo Device ("" =
+// predefinito di sistema). Impostazione dell'app.
+type SetPreview struct {
+	Enabled bool   `json:"enabled"`
+	Device  string `json:"device"`
+}
+
+// SetPreviewRoom accende o spegne la copia della sala in cuffia.
+type SetPreviewRoom struct {
+	On bool `json:"on"`
 }
 
 // SetOutputDevice sceglie il dispositivo della sala ("" = predefinito).
@@ -378,6 +406,10 @@ func (StopAll) commandName() string                 { return "stop_all" }
 func (CutAll) commandName() string                  { return "cut_all" }
 func (SeekCue) commandName() string                 { return "seek_cue" }
 func (SetMasterVolume) commandName() string         { return "set_master_volume" }
+func (SetPreviewVolume) commandName() string        { return "set_preview_volume" }
+func (SetPreview) commandName() string              { return "set_preview" }
+func (SetPreviewRoom) commandName() string          { return "set_preview_room" }
+func (TogglePreviewCue) commandName() string        { return "toggle_preview_cue" }
 func (SetOutputDevice) commandName() string         { return "set_output_device" }
 func (SetBufferFrames) commandName() string         { return "set_buffer_frames" }
 func (SetTestTone) commandName() string             { return "set_test_tone" }

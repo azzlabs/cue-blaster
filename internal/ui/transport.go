@@ -26,6 +26,15 @@ type transportBar struct {
 	lastDrag    time.Time
 	syncing     bool
 	root        fyne.CanvasObject
+
+	// Cuffia (preascolto): visibile solo quando è acceso.
+	prevBox      *fyne.Container
+	prevSlider   *widget.Slider
+	prevLabel    *widget.Label
+	prevMeter    *Meter
+	prevLimiter  *limiterIndicator
+	prevRoom     *widget.Button
+	prevLastDrag time.Time
 }
 
 func newTransportBar(m *MainWindow) *transportBar {
@@ -69,13 +78,49 @@ func newTransportBar(m *MainWindow) *transportBar {
 	t.meter = NewMeter()
 	t.limiter = newLimiterIndicator()
 
-	master := container.NewHBox(
-		widget.NewLabelWithStyle(i18n.T("transport.master_main"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+	t.prevSlider = widget.NewSlider(masterMinDB, masterMaxDB)
+	t.prevSlider.Step = 0.5
+	t.prevLabel = widget.NewLabel(formatDB(0))
+	t.prevSlider.OnChanged = func(v float64) {
+		if t.syncing {
+			return
+		}
+		t.prevLastDrag = time.Now()
+		db := v
+		if v <= masterMinDB {
+			db = dsp.MinDB
+		}
+		t.prevLabel.SetText(formatDB(db))
+		m.exec(core.SetPreviewVolume{DB: db})
+	}
+	t.prevSlider.OnChangeEnded = func(float64) { m.win.Canvas().Unfocus() }
+	t.prevMeter = NewMeter()
+	t.prevLimiter = newLimiterIndicator()
+	t.prevRoom = widget.NewButton(i18n.T("transport.room"), func() {
+		m.togglePreviewRoom()
+		m.win.Canvas().Unfocus()
+	})
+	// Con il preascolto acceso la cuffia sta in una riga sopra la sala.
+	bold := func(s string) fyne.CanvasObject {
+		return fixedWidth(64, widget.NewLabelWithStyle(s, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}))
+	}
+	t.prevBox = container.NewHBox(
+		bold(i18n.T("transport.master_preview")),
+		fixedWidth(200, t.prevSlider),
+		fixedWidth(80, t.prevLabel),
+		container.NewVBox(layout.NewSpacer(), t.prevMeter, layout.NewSpacer()),
+		t.prevLimiter.root,
+		t.prevRoom,
+	)
+	t.prevBox.Hide()
+
+	master := container.NewVBox(layout.NewSpacer(), t.prevBox, container.NewHBox(
+		bold(i18n.T("transport.master_main")),
 		fixedWidth(200, t.slider),
 		fixedWidth(80, t.masterLabel),
 		container.NewVBox(layout.NewSpacer(), t.meter, layout.NewSpacer()),
 		t.limiter.root,
-	)
+	), layout.NewSpacer())
 	left := container.NewHBox(goBtn, fadeAll, cutAll, container.NewCenter(t.scene))
 	t.root = container.NewBorder(nil, nil, left, master, t.next)
 	return t
@@ -98,6 +143,7 @@ func (t *transportBar) refresh() {
 		t.scene.Hide()
 	}
 
+	t.refreshPreview()
 	if time.Since(t.lastDrag) < 500*time.Millisecond {
 		return
 	}
@@ -106,4 +152,27 @@ func (t *transportBar) refresh() {
 	t.slider.SetValue(math.Max(masterMinDB, math.Min(masterMaxDB, db)))
 	t.syncing = false
 	t.masterLabel.SetText(formatDB(db))
+}
+
+// refreshPreview mostra il gruppo della cuffia se il preascolto è acceso.
+func (t *transportBar) refreshPreview() {
+	if !t.m.snap.PreviewOn {
+		t.prevBox.Hide()
+		return
+	}
+	t.prevBox.Show()
+	if t.m.prev.Room() {
+		t.prevRoom.Importance = widget.HighImportance
+	} else {
+		t.prevRoom.Importance = widget.LowImportance
+	}
+	t.prevRoom.Refresh()
+	if time.Since(t.prevLastDrag) < 500*time.Millisecond {
+		return
+	}
+	db := t.m.snap.Show.Settings.Outputs.Preview.VolumeDB
+	t.syncing = true
+	t.prevSlider.SetValue(math.Max(masterMinDB, math.Min(masterMaxDB, db)))
+	t.syncing = false
+	t.prevLabel.SetText(formatDB(db))
 }

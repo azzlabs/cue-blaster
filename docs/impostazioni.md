@@ -25,6 +25,8 @@ I valori con cui nascono le cose nuove. Non cambiano mai show e cue esistenti.
 
 Dispositivo di uscita della sala (il pulsante ↻ rilegge l'elenco se hai appena collegato una scheda), buffer e tono di prova: gli stessi comandi del menu **Audio**.
 
+**Preascolto in cuffia**: attivalo e scegli un dispositivo diverso da quello della sala. "Sala in cuffia" ti fa sentire in cuffia anche il mix della sala; il limiter della cuffia si salva nello show, come il suo volume. Vedi [Uso in scena](uso-in-scena.md#preascolto-in-cuffia).
+
 ## Aspetto
 
 - **Tema**: scuro (consigliato in regia), chiaro o come il sistema.

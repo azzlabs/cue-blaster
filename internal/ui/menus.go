@@ -31,6 +31,7 @@ type menuRefs struct {
 	copy                                                   *fyne.MenuItem
 	paste                                                  *fyne.MenuItem
 	pauseCue                                               *fyne.MenuItem
+	prevToggle, prevRoom, prevSettings                     *fyne.MenuItem
 	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
 	scene, light, newOutput                                *fyne.MenuItem
 	autoAnalyze, level, settings, relink                   *fyne.MenuItem
@@ -127,9 +128,10 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	playheadHere := m.keys.item("playhead_selection")
 	refs.cueOnly = append(refs.cueOnly, playheadHere)
 	refs.scene = m.keys.item("scene_mode")
+	refs.prevToggle = m.keys.item("preview_toggle")
 	playback := fyne.NewMenu(i18n.T("menu.playback"),
 		goItem, playheadHere, fyne.NewMenuItemSeparator(),
-		refs.toggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim, fyne.NewMenuItemSeparator(),
+		refs.toggle, refs.prevToggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim, fyne.NewMenuItemSeparator(),
 		m.keys.item("pause_all"),
 		m.keys.item("stop_all"),
 		m.keys.item("cut_all"),
@@ -147,7 +149,11 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.tone = item(i18n.T("menu.audio.test_tone"), func() {
 		m.exec(core.SetTestTone{On: !m.audio.TestTone()})
 	})
-	audio := fyne.NewMenu(i18n.T("menu.audio"), device, buffer, fyne.NewMenuItemSeparator(), refs.tone)
+	refs.prevSettings = item(i18n.T("menu.audio.preview"), func() { m.openSettingsTab(settingsTabAudio) })
+	refs.prevRoom = m.keys.item("preview_room")
+	audio := fyne.NewMenu(i18n.T("menu.audio"), device, buffer, fyne.NewMenuItemSeparator(), refs.tone,
+		fyne.NewMenuItemSeparator(), refs.prevSettings, refs.prevRoom,
+		m.keys.item("preview_up"), m.keys.item("preview_down"))
 
 	refs.light = m.keys.item("toggle_theme")
 	view := fyne.NewMenu(i18n.T("menu.view"), refs.light)
@@ -204,6 +210,8 @@ func (m *MainWindow) refreshMenu() {
 		}
 	}
 	refs.renameCol.Disabled = m.colID == "" || m.snap.SceneMode
+	refs.prevToggle.Disabled = noCue || !m.snap.PreviewOn
+	refs.prevRoom.Checked = m.prev.Room()
 	m.rebuildDynamicMenus()
 	m.menu.Refresh()
 	m.refreshSettings()

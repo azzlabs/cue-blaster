@@ -62,6 +62,8 @@ type Core struct {
 	version uint64
 
 	play      *player
+	prev      *previewPlayer // voci in cuffia
+	prevAudio PreviewAudio   // nil senza preascolto (test)
 	hist      history
 	playheads map[string]playhead // per collezione (non salvati nel file)
 	locked    bool                // modalità scena
@@ -87,6 +89,7 @@ func New(audio Audio, showName, firstCollection string) *Core {
 	}
 	c.fixPlayheadsLocked()
 	c.play = newPlayer(c)
+	c.prev = newPreviewPlayer(c)
 	go c.autosaveLoop(AutosaveInterval, c.stopAutosave)
 	if audio != nil {
 		audio.SetMixerListener(c.SetMixer)
@@ -150,6 +153,9 @@ type Snapshot struct {
 	Analysis  AnalysisProgress
 	// Extracting: cue video con l'audio in estrazione → avanzamento (0…1).
 	Extracting map[string]float64
+	// PreviewOn: preascolto acceso; PreviewActive: cue che suonano in cuffia.
+	PreviewOn     bool
+	PreviewActive map[string]bool
 }
 
 // Snapshot restituisce una copia dello stato.
@@ -171,6 +177,9 @@ func (c *Core) Snapshot() Snapshot {
 		Analysis:  c.play.loud.progressLocked(),
 
 		Extracting: c.play.extractProgressLocked(),
+
+		PreviewOn:     c.prev.mixer != nil,
+		PreviewActive: c.prev.activeCopy(),
 	}
 }
 
@@ -178,7 +187,7 @@ func (c *Core) Snapshot() Snapshot {
 func (c *Core) Live() []ActiveCue {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.play.live()
+	return append(c.play.live(), c.prev.live()...)
 }
 
 // Execute esegue un comando.
@@ -208,7 +217,24 @@ func (c *Core) Execute(cmd Command) error {
 		}
 		return c.openShow(x.Path, x.Recover)
 	case SeekCue:
+		if x.Preview {
+			return c.prev.seek(x.ID, x.Position)
+		}
 		return c.play.seek(x.ID, x.Position)
+	case SetPreview:
+		if c.prevAudio == nil {
+			return ErrNoAudio
+		}
+		err := c.prevAudio.Configure(x.Enabled, x.Device)
+		c.emit(Event{Kind: EvAudio})
+		return err
+	case SetPreviewRoom:
+		if c.prevAudio == nil {
+			return ErrNoAudio
+		}
+		c.prevAudio.SetRoom(x.On)
+		c.emit(Event{Kind: EvAudio})
+		return nil
 	case RelinkMissing:
 		if c.isLocked() {
 			return ErrLocked
@@ -294,7 +320,12 @@ func (c *Core) Execute(cmd Command) error {
 	case Redo:
 		return c.undoLocked(true)
 	case PauseCue:
+		if x.Preview {
+			return c.prev.pauseLocked(x.ID)
+		}
 		return c.play.pauseCueLocked(x.ID)
+	case TogglePreviewCue:
+		return c.prev.toggleLocked(x.ID)
 	case PauseAll:
 		c.play.pauseAllLocked()
 		return nil
@@ -311,10 +342,18 @@ func (c *Core) Execute(cmd Command) error {
 	case ToggleCue:
 		return c.play.toggleLocked(x.ID)
 	case StopCue:
-		c.play.stopCueLocked(x.ID)
+		if x.Preview {
+			c.prev.stopLocked(x.ID)
+		} else {
+			c.play.stopCueLocked(x.ID)
+		}
 		return nil
 	case CutCue:
-		c.play.cutCueLocked(x.ID)
+		if x.Preview {
+			c.prev.cutLocked(x.ID)
+		} else {
+			c.play.cutCueLocked(x.ID)
+		}
 		return nil
 	case StopAll:
 		c.play.stopAllLocked(false)
@@ -324,6 +363,12 @@ func (c *Core) Execute(cmd Command) error {
 		return nil
 	case SetMasterVolume:
 		c.show.Settings.Outputs.Main.VolumeDB = x.DB
+		c.dirty = true
+		c.version++
+		c.applyMasterLocked()
+		return nil
+	case SetPreviewVolume:
+		c.show.Settings.Outputs.Preview.VolumeDB = x.DB
 		c.dirty = true
 		c.version++
 		c.applyMasterLocked()
@@ -374,6 +419,10 @@ func (c *Core) applyMasterLocked() {
 	if c.audio != nil {
 		c.audio.SetMasterDB(c.show.Settings.Outputs.Main.VolumeDB)
 		c.audio.SetLimiter(c.show.Settings.Outputs.Main.Limiter)
+	}
+	if c.prevAudio != nil {
+		c.prevAudio.SetMasterDB(c.show.Settings.Outputs.Preview.VolumeDB)
+		c.prevAudio.SetLimiter(c.show.Settings.Outputs.Preview.Limiter)
 	}
 }
 

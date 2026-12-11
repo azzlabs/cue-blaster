@@ -85,6 +85,7 @@ type AudioOutput struct {
 	limiter  bool
 	closing  bool
 	listener func(Mixer)
+	tap      *engine.Tap // presa sul mix della sala (sala in cuffia)
 
 	// OnDeviceLost viene chiamato (da un'altra goroutine) quando il
 	// dispositivo scompare.
@@ -165,6 +166,7 @@ func (a *AudioOutput) SelectDevice(id string) error {
 	out.Bus().SetRenderer(a.mix)
 	out.Bus().SetMasterDB(a.masterDB)
 	out.Bus().SetLimiter(a.limiter)
+	out.Bus().SetTap(a.tap)
 	listener, eng := a.listener, a.eng
 	go a.watch(out)
 	a.mu.Unlock()
@@ -228,6 +230,17 @@ func (a *AudioOutput) TestTone() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.toneOn
+}
+
+// setTap collega una presa al mix della sala (nil = la scollega); resta
+// collegata anche cambiando dispositivo.
+func (a *AudioOutput) setTap(t *engine.Tap) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.tap = t
+	if a.out != nil {
+		a.out.Bus().SetTap(t)
+	}
 }
 
 // SetMasterDB imposta il volume master della sala.

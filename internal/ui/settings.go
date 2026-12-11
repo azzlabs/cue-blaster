@@ -69,6 +69,19 @@ func (m *MainWindow) openSettings() {
 	s.win.Show()
 }
 
+// Schede della finestra delle impostazioni.
+const (
+	settingsTabGeneral = iota
+	settingsTabDefaults
+	settingsTabAudio
+)
+
+// openSettingsTab apre le impostazioni su una scheda.
+func (m *MainWindow) openSettingsTab(tab int) {
+	m.openSettings()
+	m.settingsUI.tabs.SelectIndex(tab)
+}
+
 // refreshSettings riallinea la finestra, se aperta, allo stato corrente.
 func (m *MainWindow) refreshSettings() {
 	if m.settingsUI == nil {
@@ -351,6 +364,99 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 			fi("", tone),
 		),
 		hint(i18n.T("prefs.buffer_hint")),
+		status,
+		s.previewGroup(),
+	)
+}
+
+// previewGroup è il gruppo del preascolto in cuffia nella scheda Audio (vedi
+// specs/03-motore-audio.md#uscite).
+func (s *settingsWindow) previewGroup() fyne.CanvasObject {
+	m := s.m
+	device := widget.NewSelect(nil, nil)
+	var ids []string
+	syncing := false
+	enable := widget.NewCheck(i18n.T("prefs.preview_on"), nil)
+	room := widget.NewCheck(i18n.T("prefs.preview_room"), nil)
+	limiter := widget.NewCheck(i18n.T("prefs.preview_limiter"), nil)
+	status := widget.NewLabel("")
+	status.Wrapping = fyne.TextWrapWord
+	selectedID := func() string {
+		if i := device.SelectedIndex(); i >= 0 && i < len(ids) {
+			return ids[i]
+		}
+		return m.prev.DeviceID()
+	}
+	loadDevices := func() {
+		syncing = true
+		defer func() { syncing = false }()
+		ids = []string{""}
+		labels := []string{i18n.T("menu.audio.device_default")}
+		devs, _ := m.audio.Devices()
+		for _, d := range devs {
+			ids = append(ids, d.ID)
+			labels = append(labels, d.Name)
+		}
+		device.SetOptions(labels)
+		if i := slices.Index(ids, m.prev.DeviceID()); i >= 0 {
+			device.SetSelectedIndex(i)
+		} else {
+			device.SetSelectedIndex(0)
+		}
+	}
+	sync := func() {
+		syncing = true
+		defer func() { syncing = false }()
+		enable.SetChecked(m.prev.Enabled())
+		room.SetChecked(m.prev.Room())
+		limiter.SetChecked(m.snap.Show.Settings.Outputs.Preview.Limiter)
+		if name, rate, ok := m.prev.Status(); ok {
+			status.SetText(i18n.T("status.preview_device", name, rate))
+		} else {
+			status.SetText(i18n.T("status.preview_off"))
+		}
+	}
+	apply := func() {
+		if !m.exec(core.SetPreview{Enabled: enable.Checked, Device: selectedID()}) {
+			enable.SetChecked(false)
+		}
+		sync()
+	}
+	enable.OnChanged = func(bool) {
+		if !syncing {
+			apply()
+		}
+	}
+	device.OnChanged = func(string) {
+		if !syncing && enable.Checked {
+			apply()
+		} else if !syncing {
+			m.exec(core.SetPreview{Enabled: false, Device: selectedID()}) // ricorda la scelta
+		}
+	}
+	room.OnChanged = func(on bool) {
+		if !syncing {
+			m.exec(core.SetPreviewRoom{On: on})
+		}
+	}
+	limiter.OnChanged = func(on bool) {
+		if !syncing {
+			m.exec(core.UpdateShowSettings{Fields: core.ShowSettingsFields{PreviewLimiter: &on}})
+		}
+	}
+	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), loadDevices)
+	loadDevices()
+	sync()
+	s.refresh = append(s.refresh, sync)
+	return container.NewVBox(
+		newSectionHeader(i18n.T("prefs.preview")).obj,
+		formItems(
+			fi("", enable),
+			fi(i18n.T("menu.audio.device"), container.NewBorder(nil, nil, nil, rescan, device)),
+			fi("", room),
+			fi("", limiter),
+		),
+		hint(i18n.T("prefs.preview_hint")),
 		status,
 	)
 }

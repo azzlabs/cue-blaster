@@ -39,7 +39,7 @@ Per far partire una traccia dal punto giusto o fermarla prima della fine:
 
 - trascina i marcatori sulla forma d'onda, oppure scrivi i tempi nei campi **Inizio** e **Fine** (`m:ss.mmm` o secondi);
 - mentre la cue suona, premi `I` per mettere l'inizio alla posizione corrente e `O` per la fine; `Alt+I` / `Alt+O` li azzerano;
-- **Ascolta inizio** / **Ascolta fine** fanno sentire i primi o gli ultimi 5 secondi del taglio.
+- **Ascolta inizio** / **Ascolta fine** fanno sentire i primi o gli ultimi 5 secondi del taglio (in cuffia, se il [preascolto](uso-in-scena.md#preascolto-in-cuffia) è attivo).
 
 ### Concatenazione
 

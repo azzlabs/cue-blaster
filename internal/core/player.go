@@ -39,6 +39,7 @@ type ActiveCue struct {
 	Reduction    float64 // riduzione del compressore (dB) dall'ultima lettura; 0 senza compressore
 	Compressor   bool    // la cue ha un compressore acceso
 	Loop         bool
+	Preview      bool // voce in cuffia (preascolto)
 }
 
 const prepWorkers = 3
@@ -534,7 +535,9 @@ func (p *player) seek(cueID string, pos float64) error {
 }
 
 func (p *player) stopAllLocked(cut bool) {
+	p.c.prev.stopAllLocked(cut) // stop tutto vale anche per la cuffia
 	if p.mixer == nil {
+		p.c.emit(Event{Kind: EvPlayback})
 		return
 	}
 	if cut {

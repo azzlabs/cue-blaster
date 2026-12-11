@@ -39,7 +39,13 @@ type Bus struct {
 	limiter   *dsp.Limiter // solo thread audio
 	limiterOn atomic.Bool
 	limitGR   atomic.Uint32 // float32 bits: riduzione massima del limiter (dB) dall'ultima lettura
+
+	tap atomic.Pointer[Tap] // presa sul mix finale (nil = nessuna)
 }
+
+// SetTap collega (o, con nil, scollega) la presa del bus. Sicuro da
+// qualsiasi goroutine.
+func (b *Bus) SetTap(t *Tap) { b.tap.Store(t) }
 
 type rendererBox struct{ r Renderer }
 
@@ -131,6 +137,9 @@ func (b *Bus) Process(buf []float32) {
 		}
 	}
 	publishMax(&b.peak, p)
+	if t := b.tap.Load(); t != nil {
+		t.write(buf, b.sampleRate)
+	}
 }
 
 // TakePeak restituisce il picco assoluto (lineare) dall'ultima chiamata e lo

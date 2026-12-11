@@ -67,8 +67,15 @@ func main() {
 	if err := audio.Start(); err != nil {
 		slog.Error("uscita audio", "err", err)
 	}
-	w := ui.NewMainWindow(a, c, audio, version)
+	preview := core.NewPreviewOutput(audio, a.Preferences())
+	defer preview.Close() // prima di audio.Close, che chiude il sistema audio
+	if err := preview.Start(); err != nil {
+		slog.Warn("preascolto non riattivato", "err", err)
+	}
+	c.SetPreview(preview)
+	w := ui.NewMainWindow(a, c, audio, preview, version)
 	audio.OnDeviceLost = func(name string) { w.DeviceLost(name) }
+	preview.OnDeviceLost = func(name string) { w.PreviewDeviceLost(name) }
 
 	startPath := ""
 	if len(os.Args) > 1 {

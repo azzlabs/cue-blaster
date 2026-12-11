@@ -81,6 +81,7 @@ type inspectorPanel struct {
 	inputs    []fyne.Disableable // da disattivare in modalità scena
 	replace   *widget.Button
 	listen    []*widget.Button
+	phones    *widget.Button // avvia in cuffia (con il preascolto acceso)
 	locked    bool
 
 	waveSrc   string
@@ -268,12 +269,19 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	listenEnd := widget.NewButtonWithIcon(i18n.T("inspector.listen_end"), theme.MediaPlayIcon(), func() {
 		p.audition(true)
 	})
+	p.phones = widget.NewButtonWithIcon(i18n.T("inspector.preview"), headphonesIcon, func() {
+		if len(p.ids) == 1 {
+			m.exec(core.TogglePreviewCue{ID: p.ids[0]})
+		}
+	})
+	p.phones.Hide()
 	trimForm := widget.NewForm(
 		widget.NewFormItem(i18n.T("inspector.start"), p.start),
 		widget.NewFormItem(i18n.T("inspector.end"), p.end),
 	)
 	p.trim = inspectorSection(i18n.T("inspector.trim"), p.wave, trimForm,
 		container.NewGridWithColumns(2, listenStart, listenEnd),
+		p.phones,
 		hint(i18n.T("inspector.trim_hint")),
 	)
 
@@ -517,6 +525,11 @@ func (p *inspectorPanel) refresh() {
 		} else {
 			o.Hide()
 		}
+	}
+	if p.m.snap.PreviewOn && len(ids) == 1 && hasAudio {
+		p.phones.Show()
+	} else {
+		p.phones.Hide()
 	}
 	p.setLocked(p.m.snap.SceneMode)
 	col, same := common(cues, func(q *show.Cue) string { return q.Color })

@@ -39,6 +39,7 @@ func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
 	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() {
 		p.prepareLocked(q)
 	}
+	p.c.prev.cueEditedLocked(q, f)
 	vid, active := p.cueVoice[q.ID]
 	if !active || p.mixer == nil {
 		return
@@ -78,25 +79,34 @@ func (p *player) pauseCueLocked(cueID string) error {
 // pauseAllLocked mette in pausa tutte le voci; se erano già tutte in pausa le
 // riprende.
 func (p *player) pauseAllLocked() {
-	if p.mixer == nil {
-		return
+	// Le voci di sala e cuffia, ognuna con il suo motore.
+	type voiceRef struct {
+		m  Mixer
+		id engine.VoiceID
 	}
-	var ids []engine.VoiceID
+	var refs []voiceRef
 	allPaused := true
-	for _, v := range p.mixer.Voices() {
-		if _, ours := p.voiceCue[v.ID]; !ours || v.State == engine.StateEnded {
-			continue
-		}
-		ids = append(ids, v.ID)
+	add := func(m Mixer, v engine.VoiceStatus) {
+		refs = append(refs, voiceRef{m, v.ID})
 		if v.State != engine.StatePaused {
 			allPaused = false
 		}
 	}
-	for _, id := range ids {
+	if p.mixer != nil {
+		for _, v := range p.mixer.Voices() {
+			if _, ours := p.voiceCue[v.ID]; ours && v.State != engine.StateEnded {
+				add(p.mixer, v)
+			}
+		}
+	}
+	for _, v := range p.c.prev.voices() {
+		add(p.c.prev.mixer, v)
+	}
+	for _, r := range refs {
 		if allPaused {
-			p.mixer.Resume(id)
+			r.m.Resume(r.id)
 		} else {
-			p.mixer.Pause(id)
+			r.m.Pause(r.id)
 		}
 	}
 	p.c.emit(Event{Kind: EvPlayback})
@@ -107,11 +117,14 @@ func (p *player) pauseAllLocked() {
 // setPointHereLocked imposta inizio o fine alla posizione della voce.
 func (c *Core) setPointHereLocked(cueID string, end bool) error {
 	p := c.play
-	v, ok := p.voiceStatus(cueID)
-	if !ok {
+	var pos float64
+	if v, ok := p.voiceStatus(cueID); ok {
+		pos = p.offset[v.ID] + v.Position
+	} else if v, ok := c.prev.voiceStatus(cueID); ok { // la voce in cuffia
+		pos = c.prev.offset[v.ID] + v.Position
+	} else {
 		return ErrNotPlaying
 	}
-	pos := p.offset[v.ID] + v.Position
 	f := CueFields{Start: &pos}
 	if end {
 		f = CueFields{End: &pos}
@@ -146,6 +159,16 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	if atEnd {
 		from, to = max(end-AuditionSeconds, q.Start), end
 	}
+	params := voiceParams(q)
+	params.Loop = false
+	if atEnd {
+		params.FadeIn = min(q.FadeIn, 0.05)
+	} else if to < end || !q.FadeOutAtEnd {
+		params.FadeOut, params.FadeOutAtEnd = auditionFade, true
+	}
+	if p.c.prev.mixer != nil { // con il preascolto si ascolta in cuffia
+		return p.c.prev.playLocked(q, from, to, params)
+	}
 	clip, err := p.mixer.PrepareFile(path, from, to)
 	if err != nil {
 		return err
@@ -154,13 +177,6 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 		p.mixer.Cut(vid)
 		delete(p.follows, vid)
 		delete(p.cueVoice, cueID) // la voce vecchia resta in voiceCue fino all'evento di fine
-	}
-	params := voiceParams(q)
-	params.Loop = false
-	if atEnd {
-		params.FadeIn = min(q.FadeIn, 0.05)
-	} else if to < end || !q.FadeOutAtEnd {
-		params.FadeOut, params.FadeOutAtEnd = auditionFade, true
 	}
 	_, err = p.playLocked(q, clip, from, params) // l'ascolto non avvia la successiva
 	return err

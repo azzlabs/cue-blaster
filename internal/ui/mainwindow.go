@@ -41,20 +41,32 @@ type AudioInfo interface {
 	Stats() (engine.Stats, bool)
 }
 
+// PreviewInfo sono le informazioni del preascolto in cuffia lette dalla UI.
+type PreviewInfo interface {
+	Enabled() bool
+	DeviceID() string
+	Room() bool
+	TakePeak() float64
+	TakeLimiterReduction() float64
+	Status() (name string, rate int, ok bool)
+}
+
 // MainWindow è la finestra principale (vedi specs/05-interfaccia.md#layout).
 type MainWindow struct {
 	app     fyne.App
 	win     fyne.Window
 	core    *core.Core
 	audio   AudioInfo
+	prev    PreviewInfo
 	version string
 
 	snap      core.Snapshot
-	live      map[string]core.ActiveCue
-	colID     string          // collezione attiva
-	selCueID  string          // cue principale della selezione (ancora per Shift+click)
-	sel       map[string]bool // cue selezionate (contiene selCueID)
-	clipboard []show.Cue      // cue copiate
+	live      map[string]core.ActiveCue // voci in sala
+	livePrev  map[string]core.ActiveCue // voci in cuffia
+	colID     string                    // collezione attiva
+	selCueID  string                    // cue principale della selezione (ancora per Shift+click)
+	sel       map[string]bool           // cue selezionate (contiene selCueID)
+	clipboard []show.Cue                // cue copiate
 
 	menu      *fyne.MainMenu
 	sidebar   *collectionsPanel
@@ -81,16 +93,18 @@ type MainWindow struct {
 }
 
 // NewMainWindow costruisce la finestra principale.
-func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, version string) *MainWindow {
+func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo, version string) *MainWindow {
 	m := &MainWindow{
-		app:     app,
-		win:     app.NewWindow(i18n.T("app.title")),
-		core:    c,
-		audio:   audio,
-		version: version,
-		live:    map[string]core.ActiveCue{},
-		sel:     map[string]bool{},
-		stop:    make(chan struct{}),
+		app:      app,
+		win:      app.NewWindow(i18n.T("app.title")),
+		core:     c,
+		audio:    audio,
+		prev:     prev,
+		version:  version,
+		live:     map[string]core.ActiveCue{},
+		livePrev: map[string]core.ActiveCue{},
+		sel:      map[string]bool{},
+		stop:     make(chan struct{}),
 	}
 	m.openMediaCache()
 	m.snap = c.Snapshot()
@@ -333,15 +347,26 @@ func (m *MainWindow) runLive() {
 		case now := <-t.C:
 			peak := m.audio.TakePeak()
 			limit := m.audio.TakeLimiterReduction()
+			prevPeak := m.prev.TakePeak()
+			prevLimit := m.prev.TakeLimiterReduction()
 			live := m.core.Live()
 			slowTick := n%30 == 0
 			fyne.Do(func() {
 				m.live = make(map[string]core.ActiveCue, len(live))
+				m.livePrev = map[string]core.ActiveCue{}
 				for _, a := range live {
-					m.live[a.CueID] = a
+					if a.Preview {
+						m.livePrev[a.CueID] = a
+					} else {
+						m.live[a.CueID] = a
+					}
 				}
 				m.transport.meter.Push(peak, now)
 				m.transport.limiter.update(m.snap.Show.Settings.Outputs.Main.Limiter, limit, now)
+				if m.snap.PreviewOn {
+					m.transport.prevMeter.Push(prevPeak, now)
+					m.transport.prevLimiter.update(m.snap.Show.Settings.Outputs.Preview.Limiter, prevLimit, now)
+				}
 				m.active.update(live, now)
 				m.cues.updateLive()
 				m.inspector.updateLive()
@@ -498,12 +523,41 @@ func (m *MainWindow) setMaster(db float64) {
 }
 
 func (m *MainWindow) stepMaster(delta float64) {
-	db := m.snap.Show.Settings.Outputs.Main.VolumeDB
+	m.setMaster(stepDB(m.snap.Show.Settings.Outputs.Main.VolumeDB, delta))
+}
+
+// stepPreviewMaster cambia di delta dB il master della cuffia.
+func (m *MainWindow) stepPreviewMaster(delta float64) {
+	if m.snap.PreviewOn {
+		m.exec(core.SetPreviewVolume{DB: stepDB(m.snap.Show.Settings.Outputs.Preview.VolumeDB, delta)})
+	}
+}
+
+// stepDB sposta un volume master di delta dB entro la scala del fader (in
+// fondo = −∞).
+func stepDB(db, delta float64) float64 {
 	db = math.Max(masterMinDB, math.Min(masterMaxDB, math.Max(db, masterMinDB)+delta))
 	if db <= masterMinDB {
 		db = dsp.MinDB
 	}
-	m.setMaster(db)
+	return db
+}
+
+// togglePreviewSelected avvia o ferma in cuffia la cue selezionata.
+func (m *MainWindow) togglePreviewSelected() {
+	if m.selCueID == "" {
+		return
+	}
+	if !m.snap.PreviewOn {
+		m.showWarning(i18n.T("preview.off"))
+		return
+	}
+	m.exec(core.TogglePreviewCue{ID: m.selCueID})
+}
+
+// togglePreviewRoom accende o spegne la sala in cuffia.
+func (m *MainWindow) togglePreviewRoom() {
+	m.exec(core.SetPreviewRoom{On: !m.prev.Room()})
 }
 
 // ---------------------------------------------------------------- stato e avvisi
@@ -546,6 +600,9 @@ func (m *MainWindow) refreshStatus() {
 		text = i18n.T("status.analysis", pr.Done, pr.Total) + " · "
 	}
 	text += i18n.T("status.device", name, rate, buf)
+	if pname, prate, ok := m.prev.Status(); ok {
+		text += " · " + i18n.T("status.preview_device", pname, prate)
+	}
 	text += " · " + i18n.T("status.voices", len(m.live))
 	if s, ok := m.audio.Stats(); ok {
 		text += " · " + i18n.T("status.driver", s.Late, float64(s.MaxInterval)/float64(time.Millisecond))
@@ -617,6 +674,15 @@ func (m *MainWindow) fileName() string {
 		return i18n.T("show.untitled")
 	}
 	return filepath.Base(m.snap.Path)
+}
+
+// PreviewDeviceLost avvisa che il dispositivo della cuffia è sparito (il
+// preascolto è già spento).
+func (m *MainWindow) PreviewDeviceLost(name string) {
+	fyne.Do(func() {
+		slog.Warn("dispositivo della cuffia perso", "device", name)
+		m.showWarning(i18n.T("status.preview_lost", name))
+	})
 }
 
 // DeviceLost gestisce la scomparsa del dispositivo audio (chiamata da

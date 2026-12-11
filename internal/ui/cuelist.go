@@ -165,6 +165,7 @@ type cueRow struct {
 	bar      *fyne.Container
 	fraction float32
 	status   *widget.Label
+	phones   *widget.Icon // la cue suona in cuffia
 	number   *widget.Label
 	name     *widget.Label
 	kind     *widget.Icon
@@ -202,9 +203,11 @@ func newCueRow(l *cueList) *cueRow {
 	r.bar = container.New(fractionLayout{&r.fraction}, r.progress)
 	r.kind = widget.NewIcon(nil)
 	r.kind.Hide()
+	r.phones = widget.NewIcon(headphonesIcon)
+	r.phones.Hide()
 	nameCell := container.NewStack(r.bar, container.NewBorder(nil, nil, r.kind, nil, r.name))
 	r.content = container.New(columnsLayout{cueColumns},
-		r.status, r.number, nameCell, r.duration, r.volume, r.lufs, r.fadeIn, r.fadeOut, r.follow)
+		container.NewStack(r.status, r.phones), r.number, nameCell, r.duration, r.volume, r.lufs, r.fadeIn, r.fadeOut, r.follow)
 	r.ExtendBaseWidget(r)
 	return r
 }
@@ -280,6 +283,8 @@ func (r *cueRow) applyStyle() {
 		r.sep.Refresh()
 	}
 
+	_, phones := m.livePrev[r.cueID]
+	phones = phones || m.snap.PreviewActive[r.cueID]
 	switch {
 	case live || m.snap.Active[r.cueID]:
 		r.status.SetText("●")
@@ -302,6 +307,12 @@ func (r *cueRow) applyStyle() {
 	default:
 		r.status.SetText("")
 		r.status.Importance = widget.MediumImportance
+	}
+	if phones && !live && !m.snap.Active[r.cueID] {
+		r.status.SetText("")
+		r.phones.Show()
+	} else {
+		r.phones.Hide()
 	}
 	r.status.Refresh()
 }
@@ -373,12 +384,15 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	rename := m.keys.contextItem("rename", func() { m.renameCue(id) })
 	rename.Disabled = m.snap.SceneMode
 	selChain := m.keys.contextItem("select_chain", func() { m.selectChain(id) })
+	prevItem := m.keys.contextItem("preview_toggle", func() { m.exec(core.TogglePreviewCue{ID: id}) })
+	prevItem.Disabled = !m.snap.PreviewOn
 	selChain.Disabled = r.chainPos == chainNone
 	menu := fyne.NewMenu("",
 		rename,
 		fyne.NewMenuItemSeparator(),
 		item(i18n.T("menu.playback.playhead_here"), func() { m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: id}) }),
 		m.keys.contextItem("toggle", func() { m.exec(core.ToggleCue{ID: id}) }),
+		prevItem,
 		m.keys.contextItem("pause_cue", func() { m.exec(core.PauseCue{ID: id}) }),
 		m.keys.contextItem("stop_cue", func() { m.exec(core.StopCue{ID: id}) }),
 		m.keys.contextItem("cut_cue", func() { m.exec(core.CutCue{ID: id}) }),

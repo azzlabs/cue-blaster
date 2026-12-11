@@ -57,6 +57,16 @@ Il **limiter** (acceso di default) impedisce che la somma di più cue superi −
 
 Si spegne in **Show → Impostazioni dello show…**, ad esempio se a valle c'è già un limiter sul mixer.
 
+## Preascolto in cuffia
+
+Con una seconda uscita audio (una scheda USB, l'uscita cuffie del computer) puoi ascoltare le cue senza mandarle in sala. Si attiva in **Impostazioni → Audio → Preascolto in cuffia**, scegliendo un dispositivo diverso da quello della sala; resta attivo anche alle aperture successive.
+
+- Nella barra in basso compare la riga **Cuffia**, con il suo volume (anche `Cmd/Ctrl+Shift+↑/↓`) e il suo meter.
+- **Avvia in cuffia** (`Alt+Invio`, menu contestuale o il pulsante nell'inspector) suona la cue selezionata solo in cuffia; di nuovo la ferma. Non sposta il playhead, non fa partire le cue concatenate e non ferma nulla in sala. Nel pannello "In riproduzione" queste voci hanno l'icona della cuffia.
+- **Ascolta inizio / fine** suonano in cuffia invece che in sala.
+- **Ascolta sala** manda in cuffia anche quello che sta suonando in sala (con un piccolo ritardo, circa 40 ms): utile se sei lontano dalle casse o in regia chiusa.
+- **Stop tutto** e lo stop secco di tutto fermano anche la cuffia.
+
 ## Se qualcosa va storto
 
 - **Il suono si interrompe o scatta**: alza il buffer (**Audio → Buffer**, 1024) e chiudi le altre app. La barra di stato conta i "ritardi driver".
@@ -71,6 +81,7 @@ Queste sono quelle di default: si cambiano in **Impostazioni → Scorciatoie** (
 | ------------------------- | ---------------------------------------- |
 | `Spazio`                  | GO                                       |
 | `Invio`                   | Avvia / ferma la cue selezionata         |
+| `Alt+Invio`               | Avvia / ferma in cuffia                  |
 | `↑` / `↓`                 | Selezione precedente / successiva        |
 | `Shift+↑/↓`               | Sposta il playhead                       |
 | `Shift+Invio`             | Playhead sulla cue selezionata           |
@@ -78,6 +89,7 @@ Queste sono quelle di default: si cambiano in **Impostazioni → Scorciatoie** (
 | `P` / `Shift+P`           | Pausa cue / pausa tutto                  |
 | `Esc` / `Esc Esc`         | Stop tutto / stop secco di tutto         |
 | `Cmd/Ctrl+↑/↓`            | Volume della sala ±1 dB                  |
+| `Cmd/Ctrl+Shift+↑/↓`      | Volume della cuffia ±1 dB                |
 | `Cmd/Ctrl+1…9`            | Collezione N                             |
 | `I` / `O`                 | Inizio / fine alla posizione corrente    |
 | `Alt+I` / `Alt+O`         | Azzera inizio / fine                     |

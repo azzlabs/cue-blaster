@@ -542,8 +542,9 @@ func (o opSetSettings) apply(c *Core) (op, error) {
 		DefaultFadeIn:      swapField(&s.DefaultFadeIn, f.DefaultFadeIn),
 		DefaultFadeOut:     swapField(&s.DefaultFadeOut, f.DefaultFadeOut),
 		Limiter:            swapField(&s.Outputs.Main.Limiter, f.Limiter),
+		PreviewLimiter:     swapField(&s.Outputs.Preview.Limiter, f.PreviewLimiter),
 	}}
-	if f.Limiter != nil {
+	if f.Limiter != nil || f.PreviewLimiter != nil {
 		c.applyMasterLocked()
 	}
 	return inv, nil

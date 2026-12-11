@@ -79,7 +79,7 @@ Menu legati al loudness (M5):
 
 Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
 
-Sezione **Riproduzione**: la concatenazione è un menu (Nessuna / Dopo la fine / Insieme) con accanto il campo che le serve: **anticipo** per "Dopo la fine", **ritardo** per "Insieme". Con il preascolto attivo, il pulsante 🎧 **Avvia in cuffia** sta accanto a "Ascolta inizio/fine" (che allora suonano in cuffia).
+Sezione **Riproduzione**: la concatenazione è un menu (Nessuna / Dopo la fine / Insieme) con accanto il campo che le serve: **anticipo** per "Dopo la fine", **ritardo** per "Insieme". Con il preascolto attivo, il pulsante 🎧 **Avvia / ferma in cuffia** sta sotto "Ascolta inizio/fine" (che allora suonano in cuffia).
 
 Sezione **Controllo esterno** (M11): il trigger MIDI/OSC della cue (es. "Nota C3 · can. 1"), **Impara**, togli, e il comportamento se la cue è già attiva (riavvia / ferma / tieni premuto). Vedi [10](10-controllo-esterno.md).
 
@@ -88,7 +88,7 @@ Sezione **Controllo esterno** (M11): il trigger MIDI/OSC della cue (es. "Nota C3
 GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop tutto con fade** (fade di panico dello show) e **✕ stop secco di tutto** (panico, senza fade). I tre pulsanti hanno fondo traslucido e bordo nel colore dell'azione (verde, giallo, rosso), leggibili sul tema scuro e chiaro. **Volumi master** sempre visibili:
 
 - **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter ("LIM" con la riduzione in arancio; avviso giallo "LIM: abbassa il master"; "LIM spento"). Doppio click = torna a 0 dB.
-- **Master cuffia** (preascolto, M10): fader più piccolo con meter e indicatore del limiter, visibile quando il preascolto è attivo; accanto, l'interruttore **Sala** (sala in cuffia) acceso o spento. Doppio click = torna a 0 dB.
+- **Master cuffia** (preascolto, M10): visibile quando il preascolto è attivo, in una riga sopra il master della sala con lo stesso fader, il meter e l'indicatore del limiter; in fondo alla riga l'interruttore **Ascolta sala** (sala in cuffia), evidenziato quando è acceso.
 
 Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.
 
@@ -101,7 +101,7 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
   - *Nuovi show*: target loudness, fade di panico, fade-in e fade-out proposti alle nuove cue, limiter della sala. Fanno da **modello**: vengono copiati nello show quando nasce (nuovo show o show senza nome all'avvio); da lì in poi valgono le Impostazioni dello show.
   - *Nuove cue* (solo nell'app, non nello show): volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo, esclusività (ferma le altre: no; si ferma quando ne parte un'altra: sì).
   - *Nuove immagini, video e finestre*: durata delle immagini (vuoto = finché non viene fermata), uso dell'audio dei video, adattamento delle cue (default "come la finestra"), adattamento delle nuove finestre di uscita. Le immagini senza audio non prendono il loop.
-- **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio. Gruppo **Preascolto** (M10): attivo, dispositivo della cuffia (avviso se è quello della sala), sala in cuffia, limiter della cuffia, stato del dispositivo.
+- **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio. Gruppo **Preascolto** (M10): attivo, dispositivo della cuffia (errore se è quello della sala), sala in cuffia, limiter della cuffia (salvato nello show, come il volume della cuffia), stato del dispositivo. Il menu **Audio** ha "Preascolto in cuffia…" (apre questa scheda), "Sala in cuffia" e il volume della cuffia ±1 dB; la barra di stato mostra il dispositivo della cuffia.
 - **Controllo esterno** (M11): ingressi MIDI, OSC e comandi globali con MIDI Learn, vedi [10](10-controllo-esterno.md#impostazioni).
 - **Aspetto**: tema scuro / chiaro / come il sistema (il menu Vista → Tema chiaro alterna scuro e chiaro); dimensione dell'interfaccia 90–150% (scala tutte le misure del tema e le colonne della lista).
 - **In scena**: "Stop tutto" premuto due volte entro N s (default 1) diventa stop secco (disattivabile; non vale per il pulsante ■ della barra); lampeggio del tempo rimanente nel pannello "In riproduzione" negli ultimi N s (default 10, 0 = mai: il tempo diventa rosso e lampeggia, non in pausa); avvio in modalità scena (dopo l'apertura dello show).

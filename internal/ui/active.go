@@ -50,27 +50,39 @@ func (p *activePanel) object() fyne.CanvasObject { return p.root }
 
 func (p *activePanel) refresh() {}
 
+// rowKey distingue la voce in sala e quella in cuffia della stessa cue.
+func rowKey(a core.ActiveCue) string {
+	if a.Preview {
+		return a.CueID + "|cuffia"
+	}
+	return a.CueID
+}
+
 func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
-	id := a.CueID
+	id, pv := a.CueID, a.Preview
 	r := &activeRow{}
 	r.name = widget.NewLabel("")
 	r.name.Truncation = fyne.TextTruncateEllipsis
 	r.state = widget.NewLabel("")
 	r.state.Importance = widget.LowImportance
-	r.bar = newScrubBar(func(t float64) { p.m.exec(core.SeekCue{ID: id, Position: t}) })
+	r.bar = newScrubBar(func(t float64) { p.m.exec(core.SeekCue{ID: id, Position: t, Preview: pv}) })
 	r.meter = NewMeter()
 	r.gr = NewReductionMeter(compMeterMaxDB, 40)
 	grLabel := widget.NewLabel(i18n.T("active.reduction"))
 	grLabel.SizeName = theme.SizeNameCaptionText
 	grLabel.Importance = widget.LowImportance
 	r.grBox = container.NewHBox(grLabel, container.NewVBox(layout.NewSpacer(), r.gr, layout.NewSpacer()))
-	r.pause = widget.NewButtonWithIcon("", theme.MediaPauseIcon(), func() { p.m.exec(core.PauseCue{ID: id}) })
-	stop := widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() { p.m.exec(core.StopCue{ID: id}) })
-	cut := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { p.m.exec(core.CutCue{ID: id}) })
+	r.pause = widget.NewButtonWithIcon("", theme.MediaPauseIcon(), func() { p.m.exec(core.PauseCue{ID: id, Preview: pv}) })
+	stop := widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() { p.m.exec(core.StopCue{ID: id, Preview: pv}) })
+	cut := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { p.m.exec(core.CutCue{ID: id, Preview: pv}) })
 	r.pause.Importance, stop.Importance, cut.Importance = widget.LowImportance, widget.LowImportance, widget.LowImportance
 	right := container.NewHBox(fixedWidth(120, r.state), r.pause, stop, cut, r.grBox,
 		container.NewVBox(layout.NewSpacer(), r.meter, layout.NewSpacer()))
-	top := container.NewBorder(nil, nil, nil, right, r.name)
+	var left fyne.CanvasObject
+	if pv {
+		left = widget.NewIcon(headphonesIcon)
+	}
+	top := container.NewBorder(nil, nil, left, right, r.name)
 	r.obj = container.NewVBox(top, r.bar, widget.NewSeparator())
 	return r
 }
@@ -79,17 +91,17 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 	ids := make([]string, len(live))
 	for i, a := range live {
-		ids[i] = a.CueID
+		ids[i] = rowKey(a)
 	}
 	if !slices.Equal(ids, p.order) {
 		p.box.RemoveAll()
 		rows := map[string]*activeRow{}
 		for _, a := range live {
-			r := p.rows[a.CueID]
+			r := p.rows[rowKey(a)]
 			if r == nil {
 				r = p.newRow(a)
 			}
-			rows[a.CueID] = r
+			rows[rowKey(a)] = r
 			p.box.Add(r.obj)
 		}
 		p.rows, p.order = rows, ids
@@ -100,7 +112,7 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 		}
 	}
 	for _, a := range live {
-		r := p.rows[a.CueID]
+		r := p.rows[rowKey(a)]
 		r.name.SetText(a.Number + " · " + a.Name + "  (" + a.Collection + ")")
 		r.state.SetText(stateLabel(a.State, a.Loop))
 		if paused := a.State == engine.StatePaused; paused != r.paused {

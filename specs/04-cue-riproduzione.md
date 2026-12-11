@@ -91,7 +91,7 @@ Con il **preascolto** attivo (vedi [03](03-motore-audio.md#uscite)) una cue si p
 
 - Suona la cue intera con volume, livellamento, fade, punti di inizio/fine, loop e compressore, sul motore del preascolto.
 - Non è un avvio "di spettacolo": non muove il playhead, non fa partire concatenazioni, non applica l'esclusività in nessun senso e non mostra il visivo (di un video si sente solo l'audio).
-- Compare nel pannello "In riproduzione" con l'icona 🎧, dove si mette in pausa, si ferma e si sposta come le altre voci; nella lista la cue ha un'icona 🎧 al posto di ▶.
+- Compare nel pannello "In riproduzione" con l'icona 🎧, dove si mette in pausa, si ferma e si sposta come le altre voci; nella lista la cue ha un'icona 🎧 nella colonna di stato (se non suona anche in sala).
 - La stessa cue può suonare in sala e in cuffia nello stesso momento (sono due voci su due motori). `I`/`O` usano la voce in sala se c'è, altrimenti quella in cuffia.
 - Stop tutto, stop secco di tutto e pausa di tutto valgono anche per le voci in cuffia.
 - Senza preascolto attivo il comando è disattivato.

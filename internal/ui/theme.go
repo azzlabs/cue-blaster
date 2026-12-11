@@ -106,3 +106,10 @@ var imageAudioIcon = theme.NewThemedResource(fyne.NewStaticResource("image-audio
 	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
 		`<path fill="#000" d="M3 4h13a1 1 0 0 1 1 1v6.5a4.5 4.5 0 0 0-2 .5V6H4v10l3.5-4.5 2.5 3 1.6-2.1A4.5 4.5 0 0 0 11 16.5V17H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>`+
 		`<path fill="#000" d="M21 11v7.5a2.5 2.5 0 1 1-1.5-2.3V13h-3v5.5a2.5 2.5 0 1 1-1.5-2.3V11z"/></svg>`)))
+
+// headphonesIcon segna le voci in cuffia (preascolto).
+var headphonesIcon = theme.NewThemedResource(fyne.NewStaticResource("headphones.svg", []byte(
+	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
+		`<path fill="none" stroke="#000" stroke-width="2" d="M4 15v-3a8 8 0 0 1 16 0v3"/>`+
+		`<rect fill="#000" x="3" y="13" width="5" height="8" rx="1.5"/>`+
+		`<rect fill="#000" x="16" y="13" width="5" height="8" rx="1.5"/></svg>`)))
