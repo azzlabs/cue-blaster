@@ -105,7 +105,15 @@ func main() {
 			fyne.Do(func() { fyne.CurrentApp().Quit() })
 		}()
 	}
-	if os.Getenv("CUEBLASTER_VIDEOTEST") != "" {
+	switch os.Getenv("CUEBLASTER_VIDEOTEST") {
+	case "":
+	case "all":
+		go devVideoTestAll(c, func() {
+			if dir := os.Getenv("CUEBLASTER_VIDEOREPORT"); dir != "" {
+				fyne.DoAndWait(func() { w.DevVideoReport(dir) })
+			}
+		})
+	default:
 		go devVideoTest(c)
 	}
 	if os.Getenv("CUEBLASTER_AUTOPLAY") != "" {
@@ -151,6 +159,47 @@ func devAutoplay(c *core.Core) {
 			slog.Warn("autoplay", "err", err)
 		}
 	}
+}
+
+// devVideoTestAll (sviluppo) aspetta la preparazione di tutte le cue della
+// prima collezione e le manda una alla volta per 2 s (report a metà), poi
+// esce.
+func devVideoTestAll(c *core.Core, report func()) {
+	time.Sleep(time.Second)
+	cues := c.Snapshot().Show.Collections[0].Cues
+	for range 300 {
+		s := c.Snapshot()
+		busy := false
+		for _, q := range cues {
+			switch s.Status[q.ID] {
+			case core.StatusPreparing, core.StatusExtracting, core.StatusUnavailable, core.StatusUnknown:
+				busy = true
+			}
+		}
+		if !busy {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	s := c.Snapshot()
+	for _, q := range cues {
+		d, _ := q.Duration()
+		slog.Info("videotest: cue", "nome", q.Name, "stato", s.Status[q.ID], "durata", d)
+	}
+	for _, q := range cues {
+		slog.Info("videotest: via", "nome", q.Name)
+		if err := c.Execute(core.ToggleCue{ID: q.ID}); err != nil {
+			slog.Warn("videotest", "nome", q.Name, "err", err)
+			continue
+		}
+		time.Sleep(1200 * time.Millisecond)
+		report()
+		time.Sleep(800 * time.Millisecond)
+	}
+	_ = c.Execute(core.CutAll{})
+	time.Sleep(500 * time.Millisecond)
+	slog.Info("videotest: fine")
+	fyne.Do(func() { fyne.CurrentApp().Quit() })
 }
 
 // devVideoTest (sviluppo) aspetta che le cue siano pronte, poi manda in

@@ -1,0 +1,62 @@
+# Immagini e video
+
+Immagini e video sono cue come le altre: stanno nelle collezioni, partono con GO o con un click, hanno fade, concatenazione e stop. In più vengono mostrati in una **finestra di uscita**, da mettere sul proiettore, sul ledwall o su un secondo schermo.
+
+## Tipi di cue
+
+| Cue                | Come si crea                                                  | Quanto dura                                                    |
+| ------------------ | ------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Immagine**       | Aggiungi un file PNG, JPEG, WebP, BMP o GIF                    | La **durata** scelta nell'inspector, o finché non la fermi (∞) |
+| **Immagine + audio** | Su una cue audio: **Aggiungi immagine…** nell'inspector. Su una cue immagine: **Aggiungi audio…** | Quanto la traccia audio                       |
+| **Video**          | Aggiungi un file MP4, MOV, MKV, WebM, AVI, MPG, MTS, WMV, OGV   | Quanto il video (con inizio e fine del taglio rapido)          |
+
+Nella lista un'icona distingue immagini, immagini con audio e video.
+
+- **Fade**: il fade-in sale dal nero, il fade-out scende al nero, con gli stessi tempi dell'audio. Pausa, stop e panico valgono anche per l'immagine.
+- **Slideshow**: immagini con una durata e **Avvia la successiva a fine cue**.
+- **Audio dei video**: viene estratto in background quando aggiungi il video (la cue mostra "Estrazione audio …%", di solito pochi secondi). Da lì in poi è una traccia come le altre: volume, livellamento, compressore, taglio e forma d'onda. Per un video da tenere muto togli **Usa l'audio del video**. Se avvii un video prima che l'estrazione sia finita parte muto, con un avviso.
+- **Adattamento**: *contain* mostra tutta l'immagine con bande nere, *cover* riempie la finestra tagliando i bordi, *stretch* la deforma. Di default vale quello della finestra.
+
+Il consiglio per i video: **H.264 in MP4** è il formato più leggero da decodificare; il ProRes va bene ma pesa molto sul disco.
+
+## Finestre di uscita
+
+La prima cue visiva crea la finestra "Uscita 1". Le finestre si gestiscono nella scheda **Uscite video** della barra laterale (`Cmd/Ctrl+Shift+V`), che per ognuna mostra se è aperta, lo schermo, ⛶ se è a tutto schermo, ▢ se è senza bordi e cosa è in onda.
+
+- L'icona a forma di occhio apre o chiude la finestra; `+` ne aggiunge una (ad esempio "Proiettore" e "Ledwall").
+- Il menu **⋯** contiene: **Porta qui**, **Identifica**, **Senza bordi**, **Tutto schermo**, **Sposta su schermo**, **Proprietà…** (nome, adattamento, sfondo, apri con lo show) ed **Elimina**.
+- Nell'inspector, **Finestra** sceglie dove va la cue.
+
+Sulla finestra di uscita:
+
+- **doppio click** alterna tutto schermo e finestra; il click destro apre lo stesso menu;
+- il puntatore del mouse si nasconde dopo 2 secondi;
+- funzionano solo `Spazio` (GO) ed `Esc` (stop tutto): gli altri tasti vengono ignorati, per non modificare lo show per errore;
+- chiuderla la nasconde e ferma le cue che vi erano in onda.
+
+Una finestra mostra **un visivo alla volta**: se parte una cue sulla stessa finestra, quella precedente si ferma e l'immagine passa per il nero (metà del fade-in della nuova per scendere, metà per salire).
+
+Lo **sfondo** (in **Proprietà…**) è quello che si vede quando non c'è niente in onda: nero, o un'immagine come il logo dell'evento.
+
+Posizione, schermo, bordi e tutto schermo delle finestre si salvano nello show: alla riapertura tornano dove le avevi lasciate (se lo schermo c'è ancora).
+
+## In scena
+
+- **Identifica** (pannello o menu **Video**) scrive per 3 secondi il nome di ogni finestra su di essa: utile per capire quale finestra è su quale proiettore.
+- **Porta qui** (`Cmd/Ctrl+Alt+H` per tutte) riporta le finestre, rimpicciolite, sullo schermo dell'app: serve se una finestra è finita su uno schermo spento o scollegato.
+- Se uno schermo viene scollegato, le sue finestre tornano da sole sullo schermo principale e compare un avviso.
+
+Prima dello spettacolo:
+
+- [ ] Finestre aperte sugli schermi giusti (**Identifica**), a tutto schermo.
+- [ ] Ogni cue video provata almeno una volta sul proiettore.
+- [ ] Nessuna cue in "Estrazione audio".
+- [ ] Sospensione e screensaver disattivati anche per gli schermi esterni.
+
+## La cache dei media
+
+L'audio estratto dai video sta nella cartella di cache dell'utente, non accanto allo show: copiando lo show su un altro computer viene estratto di nuovo, da solo. **Video → Cache dei media…** mostra lo spazio occupato, il limite (default 5 GB, oltre si eliminano i file usati meno di recente) e permette di svuotarla.
+
+## Se il video non c'è
+
+Immagini e video sono mostrati da **libVLC**, inclusa nei pacchetti per macOS e Windows. Su Linux va installata (vedi [Installazione](installazione.md#linux)). Senza libVLC l'app funziona per l'audio: il pannello **Uscite video** spiega cosa installare, le cue video sono segnate "Video non disponibile" e le finestre di uscita restano nere.

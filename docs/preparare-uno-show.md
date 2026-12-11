@@ -4,9 +4,9 @@ Uno **show** è un file `.cueshow` con tutte le cue, divise in **collezioni** (a
 
 ## I file audio e la cartella dello show
 
-Formati supportati: WAV, MP3, FLAC, OGG Vorbis.
+Formati supportati: WAV, MP3, FLAC, OGG Vorbis. Immagini e video sono spiegati in [Immagini e video](immagini-e-video.md).
 
-Il consiglio più importante: **tieni i file audio nella cartella dello show** (o in sottocartelle) e salva lo show lì. I percorsi dei file che stanno dentro quella cartella vengono salvati come relativi, quindi basta copiare la cartella intera su un altro computer o su una chiavetta e lo show funziona così com'è.
+Il consiglio più importante: **tieni i file audio (e immagini e video) nella cartella dello show** (o in sottocartelle) e salva lo show lì. I percorsi dei file che stanno dentro quella cartella vengono salvati come relativi, quindi basta copiare la cartella intera su un altro computer o su una chiavetta e lo show funziona così com'è.
 
 Se apri uno show e alcuni file non si trovano (cartella spostata, disco diverso), le cue mancanti diventano rosse e l'app propone di cercarli:
 

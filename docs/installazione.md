@@ -1,6 +1,6 @@
 # Installazione
 
-I pacchetti si scaricano dalla pagina **Releases** del progetto su GitHub. Non serve installare altro: l'audio è tutto dentro l'app.
+I pacchetti si scaricano dalla pagina **Releases** del progetto su GitHub. Su macOS e Windows non serve installare altro: audio e video (libVLC) sono dentro l'app. Su Linux per immagini e video serve VLC del sistema (vedi sotto).
 
 | Sistema | File                                   |
 | ------- | -------------------------------------- |
@@ -22,8 +22,8 @@ xattr -dr com.apple.quarantine "/Applications/Cue Blaster.app"
 
 ## Windows
 
-1. Estrai lo zip in una cartella (ad esempio `C:\Programmi\Cue Blaster` o sul desktop).
-2. Avvia **Cue Blaster.exe**.
+1. Estrai lo zip: contiene la cartella **Cue Blaster** (mettila ad esempio in `C:\Programmi` o sul desktop).
+2. Avvia **Cue Blaster.exe**. La sottocartella `vlc` serve per immagini e video: lasciala accanto all'exe.
 3. Se compare "Windows ha protetto il PC" (SmartScreen), premi **Ulteriori informazioni → Esegui comunque**. Serve solo la prima volta.
 
 ## Linux
@@ -45,6 +45,16 @@ cd cueblaster && sudo make install
 ```
 
 In entrambi i casi servono le librerie grafiche (OpenGL, X11) e un sistema audio (ALSA, PulseAudio o PipeWire), presenti in qualunque desktop.
+
+**Immagini e video** usano la libreria di VLC 3 del sistema:
+
+```sh
+sudo apt install libvlc5 vlc-plugin-base     # Debian, Ubuntu
+```
+
+Sulle altre distribuzioni installa VLC 3 (o solo la sua libreria) dal gestore dei pacchetti.
+
+Le finestre di uscita richiedono **X11**: in una sessione Wayland funzionano tramite XWayland (l'app si avvia già così), ma se il video non compare scegli "sessione X11" alla schermata di accesso.
 
 ## Primo avvio: la scheda audio
 

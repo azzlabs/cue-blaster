@@ -199,8 +199,8 @@ func TestVideoSync(t *testing.T) {
 	v := core.VisualState{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 0, Envelope: 1, Seq: 1}
 	*vis = []core.VisualState{v}
 	m.Tick(t0)
-	if r.start != startLead {
-		t.Fatalf("avvio con anticipo: %v", r.start)
+	if r.start != 0 {
+		t.Fatalf("all'inizio senza salto: %v", r.start)
 	}
 	// Il video parte 300 ms in ritardo: al primo controllo si salta.
 	tick := func(d time.Duration, audio float64, video int64) {

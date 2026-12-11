@@ -5,7 +5,7 @@ Icon = "Icon.png"
 Name = "Cue Blaster"
 ID = "com.azzlabs.cueblaster"
 Version = "0.7.0"
-Build = 4
+Build = 5
 
 [LinuxAndBSD]
 GenericName = "Cue launcher"

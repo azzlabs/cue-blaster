@@ -35,6 +35,8 @@ const (
 	seekLead = 50.0 // ms
 	// startLead compensa il ritardo di avvio di un video non pre-caricato.
 	startLead = 0.1 // s
+	// minStartSeek: sotto questa posizione un video parte dall'inizio.
+	minStartSeek = 0.5 // s
 )
 
 // Renderer disegna i visivi in una finestra (libVLC, o un finto nei test).
@@ -526,7 +528,12 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	}
 	start := 0.0
 	if o.video {
-		start = max(v.FilePos-m.latency, 0) + startLead
+		// Vicino all'inizio si parte da 0 senza salto: su alcuni formati
+		// (MPEG-TS) il salto supera il primo fotogramma chiave e il video
+		// resta nero fino al successivo. La sincronia recupera il ritardo.
+		if s := max(v.FilePos-m.latency, 0) + startLead; s >= minStartSeek {
+			start = s
+		}
 	}
 	if err := o.r.Load(v.File, !o.video, start); err != nil {
 		slog.Error("visivo", "file", v.File, "err", err)

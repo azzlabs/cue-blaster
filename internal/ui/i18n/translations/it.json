@@ -290,6 +290,6 @@
   "outputs.on_air_none": "Niente in onda",
   "outputs.screen_main": "Schermo principale",
   "outputs.screen_lost": "Lo schermo di «%s» è stato scollegato: la finestra è stata portata qui",
-  "outputs.vlc_missing": "Video non disponibile: installa VLC 3 (videolan.org) e riavvia l'app. Le cue continuano a funzionare, ma le finestre restano nere.",
+  "outputs.vlc_missing": "Video non disponibile: libVLC 3 non trovata. Su Linux installa libvlc5 e vlc-plugin-base (o VLC 3 da videolan.org) e riavvia l'app. Le cue continuano a funzionare, ma le finestre restano nere.",
   "status.video_unavailable": "Video non disponibile (manca VLC)"
 }

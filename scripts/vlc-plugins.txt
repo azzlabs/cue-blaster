@@ -1,0 +1,45 @@
+# Plugin di libVLC inclusi nei pacchetti (vedi specs/08-video.md#distribuzione).
+# Un nome per modulo: il file del plugin senza "lib" e "_plugin.<ext>".
+# I moduli che non esistono su un sistema vengono ignorati.
+#
+# Lista ricavata dal log di libVLC (CUEBLASTER_VLC_VERBOSE=1) su video
+# H.264/H.265/ProRes/MPEG-2/MPEG-4/VP9/Theora/WMV in MP4, MOV, MKV, WebM, AVI,
+# MPG, MTS, WMV, OGV; immagini PNG, JPEG, BMP, GIF, WebP; estrazione
+# dell'audio, luminosità, marquee e snapshot.
+# Esclusi i decoder sotto GPL (faad, mad, a52): AAC, MP3 e AC3 li decodifica
+# avcodec.
+
+# Accesso e flussi
+filesystem cache_read prefetch record
+
+# Demux
+mp4 mkv ts ps es avi asf ogg image mpgv h26x wav
+
+# Decoder
+avcodec araw rawvideo png jpeg vpx dav1d theora vorbis opus mpg123 flac lpcm
+
+# Packetizer
+packetizer_copy packetizer_h264 packetizer_hevc packetizer_av1 packetizer_vc1
+packetizer_mpeg4video packetizer_mpegvideo packetizer_mpeg4audio
+packetizer_mpegaudio packetizer_a52 packetizer_dts packetizer_flac packetizer_mlp
+
+# Conversioni e filtri video (luminosità: adjust; "Identifica": marq + freetype)
+swscale chain yuvp i420_rgb i420_yuy2 i420_nv12 i422_i420 rv32 yuy2_i420 grey_yuv
+adjust marq freetype
+
+# Audio (estrazione: conversione, ricampionamento, mixaggio dei canali)
+audio_format ugly_resampler speex_resampler trivial_channel_mixer
+simple_channel_mixer float_mixer integer_mixer
+
+# Estrazione dell'audio in WAV (stream output)
+stream_out_transcode stream_out_standard mux_wav access_output_file
+
+# Varie
+xml console_logger memory_keystore
+
+# macOS: decodifica hardware, uscita video nella vista, filtri Core Image
+videotoolbox cvpx glconv_cvpx caopengllayer macosx vout_macosx ci_filters auhal
+
+# Windows: decodifica hardware, uscite video e audio
+d3d11va dxva2 direct3d11 direct3d9 direct3d11_filters direct3d9_filters glwin32
+wgl wingdi directdraw mmdevice directsound waveout

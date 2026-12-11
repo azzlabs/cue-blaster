@@ -9,7 +9,7 @@ Riproduttore musicale e cue launcher desktop per spettacoli ed eventi, scritto i
 - Immagini e video come cue, su finestre di uscita separate (senza bordi / tutto schermo).
 - (v2) Controllo in rete: un'istanza slave pilota il master, streaming audio, interfaccia web.
 
-Piattaforme: macOS, Windows, Linux. Formati: WAV, MP3, FLAC, OGG Vorbis.
+Piattaforme: macOS, Windows, Linux. Formati audio: WAV, MP3, FLAC, OGG Vorbis; immagini e video tramite libVLC 3 (inclusa nei pacchetti macOS e Windows).
 
 Le guide per l'uso sono in [docs/](docs/README.md), le specifiche in [specs/](specs/README.md).
 
@@ -32,4 +32,4 @@ make icon                         # rigenera l'icona da assets/icon.svg
 
 Il comando `fyne` si installa con `go install fyne.io/tools/cmd/fyne@latest`. I pacchetti per tutti i sistemi si costruiscono su GitHub Actions: un tag `vX.Y.Z` crea la release con i pacchetti allegati.
 
-Su macOS la libreria di VLC viene cercata in `/Applications/VLC.app`; si può indicare un'altra cartella con `CUEBLASTER_LIBVLC`.
+libVLC si carica a runtime (niente header né librerie per compilare): durante lo sviluppo viene cercata nell'installazione di VLC (`/Applications/VLC.app`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`) o nella cartella indicata da `CUEBLASTER_LIBVLC`. I pacchetti la includono con i soli plugin elencati in `scripts/vlc-plugins.txt`: `make package` la prende da `VLC_DIR` (scaricabile con `scripts/fetch-vlc.sh <cartella>`, versione e checksum fissati) o da `/Applications/VLC.app`.

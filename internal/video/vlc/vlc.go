@@ -166,6 +166,9 @@ func load() (*Lib, error) {
 		return nil, fmt.Errorf("%w: serve libVLC 3.0.x, trovata %s", ErrNotFound, l.Version)
 	}
 	args := []string{"--no-video-title-show", "--no-snapshot-preview", "--quiet"}
+	if os.Getenv("CUEBLASTER_VLC_VERBOSE") != "" { // diagnostica: log di libVLC su stderr
+		args = []string{"--no-video-title-show", "--no-snapshot-preview", "-vv"}
+	}
 	l.inst = l.newInst(cArgs(args))
 	if l.inst == 0 {
 		return nil, fmt.Errorf("libvlc_new: %s", l.errmsg())

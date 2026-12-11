@@ -122,10 +122,20 @@ Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **p
 - **Cue video**: la traccia è l'audio estratto (o il silenzio, vedi sopra); l'analisi (durata, loudness, forma d'onda) si basa su dimensione e data del **video**, così rigenerare la cache non rende vecchie le misure. Senza libVLC una cue video è "non disponibile" (`StatusUnavailable`), a meno che il suo audio sia già nella cache: allora suona, a finestra nera, come le immagini.
 - **Posizione del video**: libVLC aggiorna `get_time` a scatti (circa ogni 500 ms). Il gestore la interpola: ultimo valore + tempo trascorso da quando è cambiato (per la velocità corrente); il primo valore dopo un caricamento, un salto o una ripresa non conta. Il confronto con l'audio usa la posizione della voce meno la latenza dell'uscita, stimata in due buffer del dispositivo.
 - **Pre-caricamento**: la cue video sotto il playhead di una collezione viene pre-caricata sulla sua finestra se questa è libera e **senza immagine di sfondo** (il video in pausa al nero coprirebbe lo sfondo); al GO basta sbloccarla. Senza pre-caricamento il video parte con 100 ms di anticipo sulla posizione dell'audio (il tempo di avvio di libVLC) e la sincronia corregge il resto. Misurato su macOS: pre-caricato lo scarto resta sotto 20 ms; a freddo ~40 ms, rientrato con la velocità corretta in 2–3 s.
-- **Diagnostica**: con `CUEBLASTER_SYNCLOG=1` ogni controllo di sincronia finisce nel log (posizioni, scarto, velocità); `CUEBLASTER_VLC_OPTS` aggiunge opzioni ai media di libVLC (es. `:file-caching=50`) per le prove sul campo.
+- **Diagnostica**: con `CUEBLASTER_SYNCLOG=1` ogni controllo di sincronia finisce nel log (posizioni, scarto, velocità); `CUEBLASTER_VLC_OPTS` aggiunge opzioni ai media di libVLC (es. `:file-caching=50`) per le prove sul campo; `CUEBLASTER_VLC_VERBOSE=1` manda il log di libVLC su stderr (moduli usati, errori di decodifica).
 - **libVLC si carica in background** all'avvio (la prima volta la scansione dei plugin richiede qualche secondo); finché non è pronta le finestre mostrano lo sfondo.
 - **Sopra al video** libVLC disegna in una sua vista: il menu contestuale e la scritta di "Identifica" di Fyne si vedono solo quando non c'è un visivo in onda. "Identifica" sul video usa il marquee di libVLC; i comandi restano sempre disponibili dal pannello "Uscite video".
 - Coordinate di `winctl`: globali con origine in alto a sinistra dello schermo principale, in punti su macOS e in pixel su Windows e X11. La geometria salvata è relativa allo schermo.
+
+## Distribuzione
+
+- **Versione fissata**: VLC 3.0.24, scaricata da `download.videolan.org` con checksum SHA-256 verificato (`scripts/fetch-vlc.sh`): DMG universale (arm64 + x86_64) su macOS, 7z a 64 bit su Windows.
+- **Plugin ridotti**: `scripts/bundle-vlc.sh` copia `libvlc`, `libvlccore` e i soli plugin elencati in `scripts/vlc-plugins.txt` (77 su 337 su macOS: 33 MB invece di 88 per una sola architettura, 73 MB universali). La lista viene dal log di libVLC (`CUEBLASTER_VLC_VERBOSE=1`) su tutti i formati di video e immagine, l'estrazione dell'audio, la luminosità, il marquee e lo snapshot. Esclusi i decoder sotto GPL (`faad`, `mad`, `a52`): AAC, MP3 e AC3 li decodifica `avcodec`. Accanto alla libreria va un `VLC-NOTICE.txt` (LGPL, dove trovare i sorgenti).
+- **macOS**: in `Cue Blaster.app/Contents/Frameworks` (libreria e `plugins/`); ogni dylib viene rifirmata ad-hoc prima della firma del bundle (su Apple Silicon il codice non firmato non si carica). Verificato sul pacchetto: tutti i formati in arm64 e, con Rosetta, in x86_64 (dove la prima apertura di libVLC richiede ~12 s).
+- **Windows**: lo zip contiene la cartella `Cue Blaster` con l'exe e `vlc/` (libreria e `plugins/` per categoria); il caricatore la cerca accanto all'exe.
+- **Linux**: nessuna libVLC nel pacchetto, si usa quella del sistema (`libvlc5`, `vlc-plugin-base`).
+- Senza cache dei plugin (`plugins.dat`) libVLC li legge tutti all'avvio: con la lista ridotta il caricamento è più breve. Il caricamento resta in background.
+- **Avvio di un video**: vicino all'inizio del file (sotto 0,5 s) si parte senza salto: su alcuni contenitori (MPEG-TS) un salto supera il primo fotogramma chiave e il video resta nero fino al successivo.
 
 ## Note tecniche e rischi
 
@@ -134,6 +144,6 @@ Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **p
   - Windows: `EnumDisplayMonitors`, `SetWindowPos`, `SetWindowLong`;
   - Linux/X11: XRandR e `_MOTIF_WM_HINTS`.
 - **Wayland**: libVLC 3 non disegna in una superficie Wayland esterna. Su Linux le finestre di uscita richiedono X11 (anche XWayland). Da documentare.
-- **Distribuzione**: libVLC con i suoi plugin va incluso nel pacchetto (macOS: dentro il `.app`; Windows: DLL e `plugins/` accanto all'exe). Su Linux si usa il pacchetto di sistema (`libvlc5`, `vlc-plugin-base`). È possibile ridurre i plugin a quelli necessari.
+- **Distribuzione**: libVLC con i plugin necessari è inclusa nel pacchetto per macOS e Windows; su Linux si usa il pacchetto di sistema (vedi [Distribuzione](#distribuzione)).
 - **Caricamento a runtime**: la compilazione non richiede gli header né la libreria di VLC, quindi CI e sviluppo dell'audio non dipendono da VLC. I binding vanno tenuti allineati all'ABI di libVLC 3.0.x (verifica della versione con `libvlc_get_version` all'avvio).
 - I rischi principali (disegno nell'handle di una finestra Fyne sui tre sistemi, eventi del mouse sopra l'area video, senza bordi e tutto schermo su più schermi) vanno verificati con un **prototipo in M0**, prima di consolidare l'architettura.

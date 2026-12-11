@@ -25,7 +25,7 @@ lint:
 spike-video:
 	$(GO) run ./cmd/spike-video "$(FILE)"
 
-## package: pacchetto per il sistema corrente in dist/ (VERSION=x.y.z per sceglierla)
+## package: pacchetto per il sistema corrente in dist/ (VERSION=x.y.z per sceglierla, VLC_DIR=… per libVLC)
 package:
 	scripts/package.sh $(PKG_VERSION)
 

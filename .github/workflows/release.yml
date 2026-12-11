@@ -54,6 +54,12 @@ jobs:
           echo "VERSION=$v" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
 
+      # libVLC con i plugin necessari (scripts/vlc-plugins.txt) dentro il
+      # pacchetto; su Linux si usa quella del sistema.
+      - name: VLC (macOS, Windows)
+        if: runner.os != 'Linux'
+        run: echo "VLC_DIR=$(scripts/fetch-vlc.sh "$RUNNER_TEMP/vlc")" >> "$GITHUB_ENV"
+
       - name: Pacchetto
         run: scripts/package.sh
 

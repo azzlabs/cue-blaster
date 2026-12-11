@@ -31,7 +31,7 @@ func (m *MainWindow) DevVideoReport(dir string) {
 			vw, vh := p.VideoSize()
 			attrs = append(attrs, "stato", p.State(), "video", fmt.Sprintf("%dx%d", vw, vh))
 			if cue != "" {
-				path := filepath.Join(dir, "snap-"+id+".png")
+				path := filepath.Join(dir, "snap-"+id+"-"+cue+".png")
 				attrs = append(attrs, "snapshot", path, "snapErr", p.Snapshot(path, 480, 270))
 			}
 		}
