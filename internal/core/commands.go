@@ -142,6 +142,7 @@ type CueFields struct {
 	ImageDuration      *float64     `json:"image_duration,omitempty"`
 	Visual             *show.Visual `json:"visual,omitempty"`               // sostituisce il visivo intero (annulla)
 	ClearImageDuration bool         `json:"clear_image_duration,omitempty"` // finché non viene fermata
+	UseVideoAudio      *bool        `json:"use_video_audio,omitempty"`      // video: usa l'audio del video
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche

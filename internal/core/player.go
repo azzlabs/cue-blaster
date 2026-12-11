@@ -5,6 +5,7 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/engine"
+	"github.com/azzlabs/cue-blaster/internal/mediacache"
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
@@ -13,11 +14,13 @@ type CueStatus int
 
 // Stati di preparazione.
 const (
-	StatusUnknown   CueStatus = iota
-	StatusPreparing           // in preparazione (preroll in decodifica)
-	StatusReady               // pronta a partire subito
-	StatusMissing             // file non trovato
-	StatusError               // file non decodificabile
+	StatusUnknown     CueStatus = iota
+	StatusPreparing             // in preparazione (preroll in decodifica)
+	StatusReady                 // pronta a partire subito
+	StatusMissing               // file non trovato
+	StatusError                 // file non decodificabile
+	StatusExtracting            // video: audio in estrazione (vedi Snapshot.Extracting)
+	StatusUnavailable           // video: libVLC non disponibile
 )
 
 // ActiveCue è una cue in riproduzione, per la UI.
@@ -75,6 +78,11 @@ type player struct {
 	visualSeq map[string]uint64 // cue visive attive → ordine di avvio
 	seq       uint64
 
+	cache  *mediacache.Cache
+	tools  VideoTools
+	videos map[string]*videoAudio // file video → audio estratto
+	xsem   chan struct{}
+
 	waves *waveforms
 	loud  *analyzer
 
@@ -92,6 +100,8 @@ func newPlayer(c *Core) *player {
 		stopping:  map[string]bool{},
 		follows:   map[engine.VoiceID]bool{},
 		visualSeq: map[string]uint64{},
+		videos:    map[string]*videoAudio{},
+		xsem:      make(chan struct{}, extractWorkers),
 		jobs:      make(chan prepJob, 4096),
 		quit:      make(chan struct{}),
 	}
@@ -157,29 +167,32 @@ func (p *player) prepareAllLocked() {
 	}
 }
 
-// track descrive la traccia audio di una cue: un file, oppure (immagini
-// senza audio) un silenzio della durata dell'immagine.
+// track descrive la traccia audio di una cue: un file (audio o estratto da
+// un video), oppure (immagini senza audio, video muti) un silenzio.
 type track struct {
 	path    string
 	silence float64
 }
 
-func trackOf(q *show.Cue) (track, bool) {
+// trackLocked restituisce la traccia della cue e se è disponibile
+// (StatusReady) o perché no.
+func (p *player) trackLocked(q *show.Cue) (track, CueStatus, error) {
 	switch {
 	case q.HasAudioFile():
-		return track{path: *q.AudioFile}, true
+		return track{path: *q.AudioFile}, StatusReady, nil
 	case q.ImageOnly():
 		d := imageForever
 		if q.Visual.ImageDuration != nil {
 			d = *q.Visual.ImageDuration
 		}
-		return track{silence: d}, true
+		return track{silence: d}, StatusReady, nil
+	case q.Kind() == show.KindVideo:
+		return p.videoTrackLocked(q)
 	}
-	return track{}, false
+	return track{}, StatusError, fmt.Errorf("la cue %q non ha né audio né visivo", q.Name)
 }
 
-func clipKey(q *show.Cue) string {
-	t, _ := trackOf(q)
+func clipKey(q *show.Cue, t track) string {
 	visual := ""
 	if q.Visual != nil {
 		visual = q.Visual.File
@@ -196,7 +209,7 @@ func (p *player) prepareClip(m Mixer, t track, start, end float64) (*engine.Clip
 
 // visualMissing dice se il visivo della cue non si trova.
 func visualMissing(q *show.Cue) bool {
-	if q.Visual == nil {
+	if q.Visual == nil || q.Kind() == show.KindVideo { // il video è la traccia: StatusMissing
 		return false
 	}
 	_, _, ok := fileStamp(q.Visual.File)
@@ -205,11 +218,12 @@ func visualMissing(q *show.Cue) bool {
 
 // prepareLocked mette in coda la preparazione della clip di una cue.
 func (p *player) prepareLocked(q *show.Cue) {
-	t, ok := trackOf(q)
-	if !ok {
+	t, st, err := p.trackLocked(q)
+	if st != StatusReady {
+		p.clips[q.ID] = &clipEntry{status: st, err: err}
 		return
 	}
-	key := clipKey(q)
+	key := clipKey(q, t)
 	if e := p.clips[q.ID]; e != nil && e.key == key && (e.status == StatusReady || e.status == StatusPreparing) {
 		return
 	}
@@ -271,19 +285,35 @@ func (p *player) storeClipLocked(cueID string, e *clipEntry, clip *engine.Clip, 
 // updateAnalysisLocked aggiorna la cache dei dati del file nella cue.
 func (p *player) updateAnalysisLocked(cueID string, clip *engine.Clip) {
 	q, _, _ := p.c.show.FindCue(cueID)
-	if q == nil || q.AudioFile == nil || clip == nil {
-		return
-	}
-	size, mtime, ok := fileStamp(*q.AudioFile)
-	if !ok {
+	if q == nil || clip == nil {
 		return
 	}
 	info := clip.Info()
+	dur := info.Duration()
+	var stamp string
+	switch {
+	case q.HasAudioFile():
+		stamp = *q.AudioFile
+	case q.Kind() == show.KindVideo:
+		stamp = q.Visual.File // l'audio estratto dipende dal video
+		if _, s := p.audioFileLocked(q); s == "" {
+			// Traccia silenziosa: la durata è quella del video.
+			if v := p.videos[stamp]; v != nil && v.entry != nil && v.entry.Duration > 0 {
+				dur = v.entry.Duration
+			}
+		}
+	default:
+		return
+	}
+	size, mtime, ok := fileStamp(stamp)
+	if !ok {
+		return
+	}
 	a := q.Analysis
 	if a == nil || a.FileSize != size || a.FileMtime != mtime {
 		a = &show.Analysis{FileSize: size, FileMtime: mtime} // file cambiato: misure vecchie
 	}
-	a.Duration, a.SampleRate, a.Channels = info.Duration(), info.SampleRate, info.Channels
+	a.Duration, a.SampleRate, a.Channels = dur, info.SampleRate, info.Channels
 	q.Analysis = a
 }
 
@@ -311,10 +341,23 @@ func (p *player) startLocked(cueID string) error {
 	if p.mixer == nil {
 		return ErrNoAudio
 	}
-	t, ok := trackOf(q)
-	if !ok {
-		return fmt.Errorf("la cue %q non ha né audio né immagine", q.Name)
+	t, st, err := p.trackLocked(q)
+	muted := false
+	switch st {
+	case StatusReady:
+	case StatusExtracting: // si parte con il video muto
+		if t, err = p.mutedVideoTrackLocked(q); err != nil {
+			return err
+		}
+		muted = true
+	case StatusMissing:
+		p.clips[cueID] = &clipEntry{status: StatusMissing, err: ErrMissingFile}
+		p.c.emit(Event{Kind: EvCueStatus})
+		return fmt.Errorf("%w: %s", ErrMissingFile, q.Visual.File)
+	default:
+		return fmt.Errorf("%s: %w", q.Name, err)
 	}
+	key := clipKey(q, t)
 	vmiss := visualMissing(q)
 	missing := ""
 	switch {
@@ -326,15 +369,22 @@ func (p *player) startLocked(cueID string) error {
 		missing = q.Visual.File
 	}
 	if missing != "" {
-		p.clips[cueID] = &clipEntry{key: clipKey(q), status: StatusMissing, err: ErrMissingFile, visualMissing: vmiss}
+		p.clips[cueID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: vmiss}
 		p.c.emit(Event{Kind: EvCueStatus})
 		return fmt.Errorf("%w: %s", ErrMissingFile, missing)
 	}
 
 	e := p.clips[cueID]
-	if e == nil || e.key != clipKey(q) || e.status != StatusReady {
+	if muted {
+		// La clip muta non si conserva: quando l'audio è pronto si usa quello.
+		clip, err := p.prepareClip(p.mixer, t, q.Start, q.EndSeconds())
+		if err != nil {
+			return err
+		}
+		e = &clipEntry{key: key, clip: clip, status: StatusReady}
+	} else if e == nil || e.key != key || e.status != StatusReady {
 		// Non ancora pronta: si prepara adesso (qualche decina di ms).
-		e = &clipEntry{key: clipKey(q), visualMissing: vmiss}
+		e = &clipEntry{key: key, visualMissing: vmiss}
 		p.clips[cueID] = e
 		clip, err := p.prepareClip(p.mixer, t, q.Start, q.EndSeconds())
 		p.storeClipLocked(cueID, e, clip, err)
@@ -345,7 +395,7 @@ func (p *player) startLocked(cueID string) error {
 	}
 
 	params := voiceParams(q)
-	if t.path == "" {
+	if q.ImageOnly() {
 		params.Loop = false // il silenzio di un'immagine dura quanto l'immagine
 	}
 	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
@@ -360,6 +410,9 @@ func (p *player) startLocked(cueID string) error {
 		p.startVisualLocked(q)
 		if vmiss {
 			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: immagine non trovata (%s)", q.Name, q.Visual.File)})
+		}
+		if muted {
+			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: audio del video ancora in estrazione, parte muto", q.Name)})
 		}
 	}
 	return nil

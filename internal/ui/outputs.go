@@ -54,7 +54,9 @@ type outputWindow struct {
 
 func newOutputs(m *MainWindow) *outputs {
 	o := &outputs{m: m, wins: map[string]*outputWindow{}}
-	o.mgr = video.NewManager(m.core.Visuals, nil)
+	o.mgr = video.NewManager(func() ([]core.VisualState, []core.VisualState) {
+		return m.core.Visuals(), m.core.NextVisuals()
+	}, nil)
 	o.mgr.Start()
 	o.screens, _ = winctl.Screens()
 	go func() { // libVLC impiega qualche secondo a caricarsi
@@ -66,6 +68,7 @@ func newOutputs(m *MainWindow) *outputs {
 			} else {
 				slog.Info("libVLC caricata", "versione", lib.Version, "da", lib.Path)
 				o.mgr.SetRenderer(newR)
+				m.core.SetVideoTools(video.Tools(lib))
 			}
 			m.refreshStatus()
 			m.outPanel.refresh()
@@ -104,6 +107,7 @@ func (o *outputs) sync(loaded bool) {
 		}
 		w.win.SetTitle(def.Name)
 		w.surface.setBackground(def.Background, def.Fit)
+		o.mgr.SetBackground(def.ID, def.Background != nil && *def.Background != "")
 	}
 }
 
@@ -614,4 +618,12 @@ func (o *outputs) menuFor(id string) *fyne.Menu {
 		fyne.NewMenuItem(i18n.T("outputs.properties"), func() { o.propertiesDialog(id) }),
 		fyne.NewMenuItem(i18n.T("outputs.remove"), func() { o.remove(id) }),
 	)
+}
+
+// updateLatency comunica al gestore dei visivi il ritardo dell'uscita audio:
+// circa due buffer (quello in riproduzione e quello in coda nel driver).
+func (o *outputs) updateLatency() {
+	if _, rate, buffer, ok := o.m.audio.Status(); ok && rate > 0 {
+		o.mgr.SetLatency(2 * float64(buffer) / float64(rate))
+	}
 }

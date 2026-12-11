@@ -84,6 +84,13 @@ func NewVideoOutput(name string) VideoOutput {
 // HasAudioFile dice se la cue ha un file audio.
 func (q *Cue) HasAudioFile() bool { return q.AudioFile != nil && *q.AudioFile != "" }
 
+// HasAudioTrack dice se la cue ha una traccia audio vera: un file audio o
+// l'audio di un video (se lo usa). Le immagini senza audio e i video che non
+// ne usano l'audio suonano un silenzio.
+func (q *Cue) HasAudioTrack() bool {
+	return q.HasAudioFile() || (q.Kind() == KindVideo && q.Visual.UseVideoAudio)
+}
+
 // Kind restituisce il tipo della cue.
 func (q *Cue) Kind() string {
 	switch {

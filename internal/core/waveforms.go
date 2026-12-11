@@ -33,10 +33,11 @@ func newWaveforms(c *Core, quit <-chan struct{}) *waveforms {
 // file attuale.
 func (w *waveforms) requestLocked(q *show.Cue) {
 	a := q.Analysis
-	if a == nil || a.Waveform != "" || q.AudioFile == nil {
+	path, _ := w.c.play.audioFileLocked(q)
+	if a == nil || a.Waveform != "" || path == "" {
 		return
 	}
-	j := waveJob{cueID: q.ID, path: *q.AudioFile, size: a.FileSize, mtime: a.FileMtime}
+	j := waveJob{cueID: q.ID, path: path, size: a.FileSize, mtime: a.FileMtime}
 	j.key = j.path + "|" + j.mtime
 	if w.pending[q.ID] == j.key {
 		return
@@ -66,7 +67,7 @@ func (w *waveforms) run(quit <-chan struct{}) {
 			}
 			if err != nil {
 				slog.Warn("forma d'onda", "file", j.path, "err", err)
-			} else if q, _, _ := w.c.show.FindCue(j.cueID); q != nil && q.AudioFile != nil && *q.AudioFile == j.path &&
+			} else if q, _, _ := w.c.show.FindCue(j.cueID); q != nil && w.c.play.trackFileIs(q, j.path) &&
 				q.Analysis != nil && q.Analysis.FileSize == j.size && q.Analysis.FileMtime == j.mtime {
 				// È una cache: non rende lo show "modificato".
 				q.Analysis.Waveform = peaks.Encode()

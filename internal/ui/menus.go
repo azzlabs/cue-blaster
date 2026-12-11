@@ -154,7 +154,8 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	bringHere.Shortcut = shortcut(fyne.KeyH, cmd|fyne.KeyModifierAlt)
 	refs.newOutput = item(i18n.T("menu.video.new_output"), func() { m.outputs.add() })
 	video := fyne.NewMenu(i18n.T("menu.video"), outputsItem, refs.newOutput, fyne.NewMenuItemSeparator(),
-		item(i18n.T("menu.video.identify"), func() { m.outputs.identify() }), bringHere)
+		item(i18n.T("menu.video.identify"), func() { m.outputs.identify() }), bringHere, fyne.NewMenuItemSeparator(),
+		item(i18n.T("menu.video.media_cache"), m.mediaCacheDialog))
 	analyze := item(i18n.T("menu.tools.loudness"), nil)
 	analyze.ChildMenu = fyne.NewMenu("",
 		item(i18n.T("menu.tools.scope_selection"), func() { m.analyze(scopeSelection) }),

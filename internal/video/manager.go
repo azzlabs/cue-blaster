@@ -4,8 +4,11 @@
 package video
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"math"
+	"os"
 	"sync"
 	"time"
 
@@ -20,20 +23,43 @@ const TickRate = 60
 // identifyTime è quanto resta il nome con "Identifica".
 const identifyTime = 3 * time.Second
 
+// Sincronizzazione del video sul clock audio (vedi
+// specs/08-video.md#sincronizzazione).
+const (
+	syncEvery   = 500 * time.Millisecond
+	syncOK      = 40.0  // ms: scarto tollerato
+	syncSettled = 15.0  // ms: con la velocità corretta, scarto a cui si torna a 1
+	syncSeek    = 200.0 // ms: oltre si salta alla posizione dell'audio
+	syncRate    = 0.02  // correzione morbida della velocità
+	// seekLead compensa il ritardo con cui il video riparte dopo un salto.
+	seekLead = 50.0 // ms
+	// startLead compensa il ritardo di avvio di un video non pre-caricato.
+	startLead = 0.1 // s
+)
+
 // Renderer disegna i visivi in una finestra (libVLC, o un finto nei test).
 type Renderer interface {
-	Load(path string, image bool) error
+	// Load prepara un file; start è il punto di partenza di un video (s).
+	Load(path string, image bool, start float64) error
 	Play() error
 	Stop()
 	SetPause(on bool)
 	SetBrightness(b float32)
 	SetFit(fit string, w, h int)
 	Marquee(text string, size int)
+	// Time è la posizione del video (ms; -1 senza media). libVLC la
+	// aggiorna a scatti (circa ogni 500 ms): il gestore la interpola.
+	Time() int64
+	SetTime(ms int64)
+	SetRate(r float32)
+	// Playing dice se il video è partito (aperto e bufferizzato).
+	Playing() bool
 	Release()
 }
 
-// Source fornisce le cue visive attive (core.Core.Visuals).
-type Source func() []core.VisualState
+// Source fornisce le cue visive attive (core.Core.Visuals) e quelle da
+// pre-caricare (core.Core.NextVisuals).
+type Source func() (active, next []core.VisualState)
 
 // phase della finestra.
 type phase int
@@ -59,6 +85,21 @@ type output struct {
 	from       float64 // luminosità all'inizio della rampa
 	bright     float64
 	identUntil time.Time
+	background bool // la finestra ha un'immagine di sfondo: niente pre-caricamento
+
+	video bool // in onda c'è un video (sincronizzato)
+	// Stima della posizione del video: ultimo valore di Time() e quando è
+	// cambiato; seen dice se dall'ultimo salto è cambiato almeno una volta.
+	vLast     int64
+	vAt       time.Time
+	vSeen     bool
+	rate      float64
+	nextCheck time.Time
+
+	// Pre-caricamento: cue video pronta in pausa sul punto di inizio.
+	pre       string
+	preFile   string
+	prePaused bool
 }
 
 // Manager collega le finestre di uscita ai visivi delle cue.
@@ -67,7 +108,10 @@ type Manager struct {
 	newR    func(native uintptr) (Renderer, error)
 	mu      sync.Mutex
 	outs    map[string]*output
+	bgs     map[string]bool   // finestre con un'immagine di sfondo
 	onAir   map[string]string // finestra → cue (per la UI)
+	latency float64           // s: ritardo dell'uscita audio
+	syncLog bool              // CUEBLASTER_SYNCLOG: registra i controlli di sincronia
 	stop    chan struct{}
 	stopped sync.WaitGroup
 }
@@ -76,7 +120,8 @@ type Manager struct {
 // nativo di una finestra; con newRenderer nil (libVLC assente) le finestre
 // restano allo sfondo.
 func NewManager(src Source, newRenderer func(native uintptr) (Renderer, error)) *Manager {
-	return &Manager{src: src, newR: newRenderer, outs: map[string]*output{}, onAir: map[string]string{}}
+	return &Manager{src: src, newR: newRenderer, outs: map[string]*output{}, bgs: map[string]bool{},
+		onAir: map[string]string{}, syncLog: os.Getenv("CUEBLASTER_SYNCLOG") != ""}
 }
 
 // VLCRenderer restituisce il costruttore di renderer libVLC (nil, err se la
@@ -146,7 +191,7 @@ func (m *Manager) Attach(id string, native uintptr, w, h int) {
 	if old := m.outs[id]; old != nil && old.r != nil {
 		old.r.Release()
 	}
-	o := &output{w: w, h: h, native: native}
+	o := &output{w: w, h: h, native: native, background: m.bgs[id], rate: 1}
 	m.outs[id] = o
 	m.createLocked(id, o)
 }
@@ -172,7 +217,29 @@ func (m *Manager) SetRenderer(newRenderer func(native uintptr) (Renderer, error)
 	m.newR = newRenderer
 	for id, o := range m.outs {
 		m.createLocked(id, o)
-		o.cue, o.phase = "", phaseIdle // si ricarica al prossimo tick
+		o.cue, o.phase, o.pre = "", phaseIdle, "" // si ricarica al prossimo tick
+	}
+}
+
+// SetLatency imposta il ritardo dell'uscita audio (s): il video mostra la
+// posizione che si sta sentendo, non quella appena mixata.
+func (m *Manager) SetLatency(s float64) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.latency = max(s, 0)
+}
+
+// SetBackground dice se la finestra id ha un'immagine di sfondo: in quel caso
+// non si pre-caricano video (coprirebbero lo sfondo con il nero).
+func (m *Manager) SetBackground(id string, has bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.bgs[id] = has
+	if o := m.outs[id]; o != nil {
+		o.background = has
+		if has {
+			m.dropPreload(o)
+		}
 	}
 }
 
@@ -223,15 +290,24 @@ func (m *Manager) OnAir() map[string]string {
 
 // Tick aggiorna tutte le finestre.
 func (m *Manager) Tick(now time.Time) {
-	visuals := m.src()
+	visuals, next := m.src()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	byOut := map[string][]core.VisualState{}
 	for _, v := range visuals {
 		byOut[v.OutputID] = append(byOut[v.OutputID], v)
 	}
+	nextOf := map[string]*core.VisualState{}
+	for i := range next {
+		if nextOf[next[i].OutputID] == nil {
+			nextOf[next[i].OutputID] = &next[i]
+		}
+	}
 	for id, o := range m.outs {
 		m.tickOutput(id, o, byOut[id], now)
+		if o.cue == "" && o.phase == phaseIdle {
+			m.preload(o, nextOf[id])
+		}
 	}
 }
 
@@ -268,7 +344,7 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 		x := ramp(now, o.t0, o.dur)
 		m.setBright(o, o.from*(1-x)*envOf(cur, 1))
 		if x >= 1 {
-			m.load(id, o, *want)
+			m.load(id, o, *want, now)
 			o.phase, o.t0, o.from = phaseIn, now, 0
 			m.setBright(o, 0)
 		}
@@ -279,7 +355,7 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 			o.phase, o.t0, o.dur, o.from, o.next = phaseOut, now, half, o.bright, *want
 			return
 		}
-		m.load(id, o, *want)
+		m.load(id, o, *want, now)
 		o.phase = phaseShowing
 		if o.cue != "" && half > 0 { // c'era un visivo già al nero: sale nella seconda metà
 			o.phase, o.t0, o.dur = phaseIn, now, half
@@ -298,8 +374,108 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 	m.setBright(o, b)
 	if o.r != nil && want.Paused != o.paused {
 		o.r.SetPause(want.Paused)
+		o.vSeen, o.vLast = false, -1 // alla ripresa la stima riparte
+		o.nextCheck = now.Add(syncEvery)
 	}
 	o.paused = want.Paused
+	if o.video && !o.paused && o.phase != phaseOut {
+		m.sync(o, want.FilePos, now)
+	}
+}
+
+// videoPos stima la posizione del video (ms): l'ultimo valore letto più il
+// tempo trascorso da quando è cambiato.
+func (o *output) videoPos(now time.Time) (float64, bool) {
+	t := o.r.Time()
+	if t < 0 {
+		return 0, false
+	}
+	if t != o.vLast {
+		// Il primo valore dopo un caricamento è quello di partenza, non un
+		// aggiornamento: conta solo un cambio rispetto a un valore noto.
+		o.vSeen = o.vSeen || o.vLast >= 0
+		o.vLast, o.vAt = t, now
+	}
+	if !o.vSeen {
+		return 0, false
+	}
+	return float64(t) + float64(now.Sub(o.vAt))/float64(time.Millisecond)*o.rate, true
+}
+
+// sync confronta la posizione del video con quella dell'audio (filePos,
+// secondi nel file) e la corregge: velocità ±2 % per scarti piccoli, salto
+// per quelli grandi.
+func (m *Manager) sync(o *output, filePos float64, now time.Time) {
+	if o.r == nil {
+		return
+	}
+	pos, ok := o.videoPos(now) // aggiorna la stima a ogni tick
+	if !ok || now.Before(o.nextCheck) {
+		return
+	}
+	o.nextCheck = now.Add(syncEvery)
+	audio := max(filePos-m.latency, 0) * 1000
+	diff := pos - audio // > 0: il video è avanti
+	rate := o.rate
+	if m.syncLog {
+		slog.Info("sync", "cue", o.cue, "audio_ms", int(audio), "video_ms", int(pos), "scarto_ms", int(diff), "velocità", rate)
+	}
+	switch {
+	case math.Abs(diff) > syncSeek:
+		o.r.SetTime(int64(audio + seekLead))
+		o.vLast, o.vSeen = int64(audio+seekLead), false
+		o.nextCheck = now.Add(syncEvery + 200*time.Millisecond)
+		rate = 1
+	case math.Abs(diff) > syncOK:
+		rate = 1 - math.Copysign(syncRate, diff)
+	case math.Abs(diff) < syncSettled || (rate-1)*diff > 0: // rientrato (o superato)
+		rate = 1
+	}
+	if rate != o.rate {
+		o.r.SetRate(float32(rate))
+		o.rate = rate
+	}
+}
+
+// preload pre-carica il video della prossima cue su una finestra libera e lo
+// ferma sul punto di inizio, al nero (vedi specs/08-video.md#sincronizzazione).
+func (m *Manager) preload(o *output, v *core.VisualState) {
+	if o.r == nil || o.background || v == nil {
+		m.dropPreload(o)
+		return
+	}
+	if o.pre != v.CueID || o.preFile != v.File {
+		if err := o.r.Load(v.File, false, v.FilePos); err != nil {
+			slog.Error("pre-caricamento", "file", v.File, "err", err)
+			m.dropPreload(o)
+			return
+		}
+		o.r.SetFit(v.Fit, o.w, o.h)
+		o.r.SetBrightness(0)
+		o.bright = 0
+		if err := o.r.Play(); err != nil {
+			m.dropPreload(o)
+			return
+		}
+		o.pre, o.preFile, o.prePaused, o.fit = v.CueID, v.File, false, v.Fit
+		return
+	}
+	if !o.prePaused && o.r.Playing() {
+		o.r.SetPause(true)
+		o.r.SetTime(int64(v.FilePos * 1000))
+		o.prePaused = true
+	}
+}
+
+// dropPreload toglie il video pre-caricato.
+func (m *Manager) dropPreload(o *output) {
+	if o.pre == "" {
+		return
+	}
+	o.pre, o.preFile, o.prePaused = "", "", false
+	if o.r != nil && o.cue == "" {
+		o.r.Stop()
+	}
 }
 
 func envOf(v *core.VisualState, def float64) float64 {
@@ -324,14 +500,35 @@ func (m *Manager) setBright(o *output, b float64) {
 	o.bright = b
 }
 
-func (m *Manager) load(id string, o *output, v core.VisualState) {
+func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) {
+	preloaded := o.pre == v.CueID && o.preFile == v.File && o.prePaused
+	o.pre, o.preFile, o.prePaused = "", "", false
 	o.cue, o.file, o.fit, o.paused = v.CueID, v.File, v.Fit, false
+	o.video = v.Kind == show.VisualVideo
 	o.bright = -1 // forza l'impostazione
+	o.vSeen, o.vLast, o.nextCheck = false, -1, now.Add(syncEvery)
 	m.onAir[id] = v.CueID
 	if o.r == nil {
 		return
 	}
-	if err := o.r.Load(v.File, v.Kind == show.VisualImage); err != nil {
+	if o.rate != 1 {
+		o.r.SetRate(1)
+		o.rate = 1
+	}
+	if m.syncLog {
+		slog.Info("sync: in onda", "cue", v.CueID, "pre-caricato", preloaded, "pos", v.FilePos)
+	}
+	if preloaded { // basta sbloccarlo
+		o.r.SetFit(v.Fit, o.w, o.h)
+		o.r.SetBrightness(float32(math.Max(v.Envelope, 0)))
+		o.r.SetPause(false)
+		return
+	}
+	start := 0.0
+	if o.video {
+		start = max(v.FilePos-m.latency, 0) + startLead
+	}
+	if err := o.r.Load(v.File, !o.video, start); err != nil {
 		slog.Error("visivo", "file", v.File, "err", err)
 		return
 	}
@@ -348,8 +545,11 @@ func (m *Manager) unload(id string, o *output) {
 	}
 	if o.r != nil {
 		o.r.Stop()
+		if o.rate != 1 {
+			o.r.SetRate(1)
+		}
 	}
-	o.cue, o.phase, o.bright, o.paused = "", phaseIdle, 0, false
+	o.cue, o.phase, o.bright, o.paused, o.video, o.rate = "", phaseIdle, 0, false, false, 1
 	delete(m.onAir, id)
 }
 
@@ -360,5 +560,23 @@ func (m *Manager) Debug(f func(id, cue string, phase int, bright float64, r Rend
 	defer m.mu.Unlock()
 	for id, o := range m.outs {
 		f(id, o.cue, int(o.phase), o.bright, o.r)
+	}
+}
+
+// Tools restituisce gli strumenti per le cue video del nucleo (estrazione
+// dell'audio e durata) basati su libVLC.
+func Tools(lib *vlc.Lib) core.VideoTools {
+	return core.VideoTools{
+		Extract: func(src, dst string, progress func(float64)) (float64, bool, error) {
+			in, err := lib.ExtractAudio(context.Background(), src, dst, progress)
+			if errors.Is(err, vlc.ErrNoAudio) {
+				return in.Duration, false, nil
+			}
+			return in.Duration, err == nil, err
+		},
+		Probe: func(path string) (float64, error) {
+			in, err := lib.Probe(context.Background(), path)
+			return in.Duration, err
+		},
 	}
 }

@@ -9,28 +9,49 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/core"
 )
 
-// fakeR registra le chiamate.
+// fakeR registra le chiamate. La posizione del video la decide il test
+// (time); playing dice se il video è partito.
 type fakeR struct {
-	log    []string
-	bright float32
-	file   string
+	log     []string
+	bright  float32
+	file    string
+	start   float64
+	time    int64
+	rate    float32
+	playing bool
 }
 
-func (f *fakeR) Load(p string, image bool) error { f.file = p; f.log = append(f.log, "load "+p); return nil }
-func (f *fakeR) Play() error                     { f.log = append(f.log, "play"); return nil }
-func (f *fakeR) Stop()                           { f.file = ""; f.log = append(f.log, "stop") }
-func (f *fakeR) SetPause(on bool)                { f.log = append(f.log, fmt.Sprint("pause ", on)) }
-func (f *fakeR) SetBrightness(b float32)         { f.bright = b }
-func (f *fakeR) SetFit(fit string, w, h int)     { f.log = append(f.log, fmt.Sprintf("fit %s %dx%d", fit, w, h)) }
-func (f *fakeR) Marquee(t string, size int)      { f.log = append(f.log, "marquee "+t) }
-func (f *fakeR) Release()                        {}
+func (f *fakeR) Load(p string, image bool, start float64) error {
+	f.file, f.start = p, start
+	f.log = append(f.log, "load "+p)
+	return nil
+}
+func (f *fakeR) Play() error             { f.log = append(f.log, "play"); return nil }
+func (f *fakeR) Stop()                   { f.file = ""; f.log = append(f.log, "stop") }
+func (f *fakeR) SetPause(on bool)        { f.log = append(f.log, fmt.Sprint("pause ", on)) }
+func (f *fakeR) Time() int64             { return f.time }
+func (f *fakeR) SetTime(ms int64)        { f.time = ms; f.log = append(f.log, fmt.Sprint("seek ", ms)) }
+func (f *fakeR) SetRate(r float32)       { f.rate = r; f.log = append(f.log, fmt.Sprint("rate ", r)) }
+func (f *fakeR) Playing() bool           { return f.playing }
+func (f *fakeR) SetBrightness(b float32) { f.bright = b }
+func (f *fakeR) SetFit(fit string, w, h int) {
+	f.log = append(f.log, fmt.Sprintf("fit %s %dx%d", fit, w, h))
+}
+func (f *fakeR) Marquee(t string, size int) { f.log = append(f.log, "marquee "+t) }
+func (f *fakeR) Release()                   {}
 
 func setup() (*Manager, *fakeR, *[]core.VisualState) {
-	vis := &[]core.VisualState{}
-	r := &fakeR{}
-	m := NewManager(func() []core.VisualState { return *vis }, func(uintptr) (Renderer, error) { return r, nil })
-	m.Attach("out", 1, 1920, 1080)
+	m, r, vis, _ := setupNext()
 	return m, r, vis
+}
+
+func setupNext() (*Manager, *fakeR, *[]core.VisualState, *[]core.VisualState) {
+	vis, next := &[]core.VisualState{}, &[]core.VisualState{}
+	r := &fakeR{rate: 1, time: -1}
+	m := NewManager(func() ([]core.VisualState, []core.VisualState) { return *vis, *next },
+		func(uintptr) (Renderer, error) { return r, nil })
+	m.Attach("out", 1, 1920, 1080)
+	return m, r, vis, next
 }
 
 func TestShowFollowsEnvelope(t *testing.T) {
@@ -125,5 +146,88 @@ func TestCutWithoutFadeIn(t *testing.T) {
 	m.Tick(t0.Add(4 * time.Second))
 	if !strings.Contains(strings.Join(r.log, ";"), "marquee Uscita 1") || !strings.HasSuffix(strings.Join(r.log, ";"), "marquee ") {
 		t.Fatalf("identifica: %v", r.log)
+	}
+}
+
+func TestPreloadNextVideo(t *testing.T) {
+	m, r, vis, next := setupNext()
+	t0 := time.Now()
+	*next = []core.VisualState{{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2, Fit: "contain"}}
+	m.Tick(t0)
+	if r.file != "v.mp4" || r.start != 2 || r.bright != 0 || len(m.OnAir()) != 0 {
+		t.Fatalf("pre-caricato al nero: %v %v %v", r.log, r.start, r.bright)
+	}
+	m.Tick(t0)
+	r.playing = true
+	m.Tick(t0)
+	if !strings.HasSuffix(strings.Join(r.log, ";"), "pause true;seek 2000") {
+		t.Fatalf("in pausa sul punto di inizio: %v", r.log)
+	}
+	// GO: basta sbloccarlo, senza ricaricare.
+	n := len(r.log)
+	*next = nil
+	*vis = []core.VisualState{{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2, Envelope: 1, Seq: 1}}
+	m.Tick(t0)
+	if got := strings.Join(r.log[n:], ";"); strings.Contains(got, "load") || !strings.Contains(got, "pause false") ||
+		r.bright != 1 || m.OnAir()["out"] != "v" {
+		t.Fatalf("sblocco: %v", got)
+	}
+
+	// Con uno sfondo non si pre-carica; cambiando la prossima cue si toglie.
+	*vis = nil
+	m.Tick(t0)
+	m.SetBackground("out", true)
+	*next = []core.VisualState{{CueID: "w", OutputID: "out", Kind: "video", File: "w.mp4"}}
+	m.Tick(t0)
+	if r.file != "" {
+		t.Fatalf("sfondo: %v", r.log)
+	}
+	m.SetBackground("out", false)
+	m.Tick(t0)
+	*next = nil
+	m.Tick(t0)
+	if r.file != "" {
+		t.Fatalf("prossima tolta: %v", r.log)
+	}
+}
+
+func TestVideoSync(t *testing.T) {
+	m, r, vis := setup()
+	m.SetLatency(0.1)
+	t0 := time.Now()
+	at := func(d time.Duration) time.Time { return t0.Add(d) }
+	v := core.VisualState{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 0, Envelope: 1, Seq: 1}
+	*vis = []core.VisualState{v}
+	m.Tick(t0)
+	if r.start != startLead {
+		t.Fatalf("avvio con anticipo: %v", r.start)
+	}
+	// Il video parte 300 ms in ritardo: al primo controllo si salta.
+	tick := func(d time.Duration, audio float64, video int64) {
+		(*vis)[0].FilePos = audio
+		r.time = video
+		m.Tick(at(d))
+	}
+	tick(0, 0, 0)
+	tick(600*time.Millisecond, 0.6, 200) // primo aggiornamento: 200 ms, audio a 500 ms (latenza)
+	if !strings.Contains(strings.Join(r.log, ";"), "seek 550") {
+		t.Fatalf("salto: %v", r.log)
+	}
+	// Dopo il salto: 80 ms indietro → velocità +2 %.
+	tick(1300*time.Millisecond, 1.3, 1100)
+	tick(1400*time.Millisecond, 1.4, 1120)
+	if r.rate != 1.02 {
+		t.Fatalf("correzione morbida: %v (%v)", r.rate, r.log)
+	}
+	// Rientrato: velocità normale.
+	tick(2000*time.Millisecond, 2.0, 1895)
+	if r.rate != 1 {
+		t.Fatalf("rientro: %v (%v)", r.rate, r.log)
+	}
+	// Scarto piccolo: niente.
+	n := len(r.log)
+	tick(2600*time.Millisecond, 2.6, 2525)
+	if len(r.log) != n {
+		t.Fatalf("scarto tollerato: %v", r.log[n:])
 	}
 }

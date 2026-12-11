@@ -105,6 +105,9 @@ func main() {
 			fyne.Do(func() { fyne.CurrentApp().Quit() })
 		}()
 	}
+	if os.Getenv("CUEBLASTER_VIDEOTEST") != "" {
+		go devVideoTest(c)
+	}
 	if os.Getenv("CUEBLASTER_AUTOPLAY") != "" {
 		go devAutoplay(c)
 	}
@@ -148,6 +151,36 @@ func devAutoplay(c *core.Core) {
 			slog.Warn("autoplay", "err", err)
 		}
 	}
+}
+
+// devVideoTest (sviluppo) aspetta che le cue siano pronte, poi manda in
+// sequenza la prima cue, la quarta (cambio via nero) e il panico.
+func devVideoTest(c *core.Core) {
+	cols := c.Snapshot().Show.Collections
+	if len(cols) == 0 || len(cols[0].Cues) < 4 {
+		return
+	}
+	cues := cols[0].Cues
+	for range 100 {
+		s := c.Snapshot()
+		if s.Status[cues[0].ID] == core.StatusReady && s.Status[cues[3].ID] == core.StatusReady {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	time.Sleep(2 * time.Second) // pre-caricamento
+	slog.Info("videotest: prossime", "next", fmt.Sprint(c.NextVisuals()))
+	run := func(cmd core.Command, wait time.Duration) {
+		slog.Info("videotest", "cmd", fmt.Sprintf("%T", cmd))
+		if err := c.Execute(cmd); err != nil {
+			slog.Warn("videotest", "err", err)
+		}
+		time.Sleep(wait)
+	}
+	run(core.ToggleCue{ID: cues[0].ID}, 8*time.Second)
+	run(core.ToggleCue{ID: cues[3].ID}, 8*time.Second)
+	run(core.StopAll{}, 2*time.Second)
+	slog.Info("videotest: fine")
 }
 
 // devLevel livella tutte le cue dello show dopo 1 s (sviluppo).

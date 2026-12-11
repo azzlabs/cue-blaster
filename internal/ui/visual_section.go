@@ -18,6 +18,8 @@ import (
 // specs/08-video.md).
 type visualSection struct {
 	p        *inspectorPanel
+	title    *widget.Label
+	vAudio   *widget.Check
 	add      *widget.Button
 	details  *fyne.Container
 	file     *widget.Label
@@ -90,6 +92,13 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		return p.update(ids, core.CueFields{ImageDuration: &v})
 	})
 	s.duration.onEscape = m.panic
+	s.vAudio = widget.NewCheck(i18n.T("visual.use_video_audio"), func(on bool) {
+		if p.syncing {
+			return
+		}
+		p.update(p.ids, core.CueFields{UseVideoAudio: &on})
+	})
+
 	s.durBox = container.NewVBox(widget.NewForm(widget.NewFormItem(i18n.T("visual.duration"), s.duration)),
 		hint(i18n.T("visual.duration_hint")))
 
@@ -100,14 +109,16 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 			widget.NewFormItem(i18n.T("visual.output"), s.output),
 			widget.NewFormItem(i18n.T("visual.fit"), s.fit),
 		),
+		s.vAudio,
 		s.durBox,
 	)
-	s.root = container.NewVBox(sectionTitle(i18n.T("inspector.visual")), s.details, s.add)
+	s.title = sectionTitle(i18n.T("inspector.visual")).(*widget.Label)
+	s.root = container.NewVBox(s.title, s.details, s.add)
 	return s
 }
 
 func (s *visualSection) inputs() []fyne.Disableable {
-	return []fyne.Disableable{s.add, s.replace, s.remove, s.output, s.fit, s.duration}
+	return []fyne.Disableable{s.add, s.replace, s.remove, s.output, s.fit, s.duration, s.vAudio}
 }
 
 func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
@@ -124,10 +135,27 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 		s.add.Hide()
 	}
 	if len(withVisual) == 0 {
+		s.title.SetText(i18n.T("inspector.visual"))
 		s.details.Hide()
 		return
 	}
 	s.details.Show()
+	videos := slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return q.Visual.Kind == show.VisualVideo })
+	images := slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return q.Visual.Kind == show.VisualImage })
+	switch {
+	case videos && images:
+		s.title.SetText(i18n.T("inspector.visual_mixed"))
+	case videos:
+		s.title.SetText(i18n.T("inspector.video"))
+	default:
+		s.title.SetText(i18n.T("inspector.visual"))
+	}
+	if videos && !images {
+		bindCheck(s.vAudio, withVisual, func(q *show.Cue) bool { return q.Visual.UseVideoAudio })
+		s.vAudio.Show()
+	} else {
+		s.vAudio.Hide()
+	}
 
 	if len(withVisual) == 1 {
 		q := withVisual[0]

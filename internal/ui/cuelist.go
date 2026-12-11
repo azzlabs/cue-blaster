@@ -220,7 +220,7 @@ func (r *cueRow) bind(q *show.Cue) {
 		r.kind.SetResource(imageAudioIcon)
 		r.kind.Show()
 	case show.KindVideo:
-		r.kind.SetResource(theme.FileVideoIcon())
+		r.kind.SetResource(theme.MediaVideoIcon())
 		r.kind.Show()
 	default:
 		r.kind.Hide()
@@ -281,9 +281,12 @@ func (r *cueRow) applyStyle() {
 	case playhead:
 		r.status.SetText("▸")
 		r.status.Importance = widget.HighImportance
-	case status == core.StatusPreparing:
+	case status == core.StatusPreparing || status == core.StatusExtracting:
 		r.status.SetText("…")
 		r.status.Importance = widget.LowImportance
+	case status == core.StatusUnavailable:
+		r.status.SetText("⚠")
+		r.status.Importance = widget.WarningImportance
 	default:
 		r.status.SetText("")
 		r.status.Importance = widget.MediumImportance

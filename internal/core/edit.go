@@ -271,6 +271,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"crel", f.CompReleaseMS != nil}, {"cknee", f.CompKneeDB != nil}, {"cmk", f.CompMakeupDB != nil},
 		{"vfile", f.VisualFile != nil || f.ClearVisual || f.Visual != nil}, {"vout", f.VisualOutput != nil},
 		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
+		{"vaudio", f.UseVideoAudio != nil},
 	} {
 		if x.set {
 			b.WriteString(x.name)
@@ -293,7 +294,8 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	key := ""
 	f := x.Fields
 	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
-		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration {
+		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration &&
+		f.UseVideoAudio == nil {
 		key = fieldsKey(x.IDs, f)
 	}
 	return c.doLocked(g, key)

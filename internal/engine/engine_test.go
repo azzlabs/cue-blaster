@@ -2,8 +2,8 @@ package engine
 
 import (
 	"math"
-	"time"
 	"testing"
+	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )

@@ -146,6 +146,8 @@ type Snapshot struct {
 	// Analyzing: cue con la misura del loudness in coda o in corso.
 	Analyzing map[string]bool
 	Analysis  AnalysisProgress
+	// Extracting: cue video con l'audio in estrazione → avanzamento (0…1).
+	Extracting map[string]float64
 }
 
 // Snapshot restituisce una copia dello stato.
@@ -165,6 +167,8 @@ func (c *Core) Snapshot() Snapshot {
 		SceneMode: c.locked,
 		Analyzing: c.play.loud.analyzingCopy(),
 		Analysis:  c.play.loud.progressLocked(),
+
+		Extracting: c.play.extractProgressLocked(),
 	}
 }
 
@@ -551,13 +555,13 @@ func expandPaths(paths []string) (files, ignored []string) {
 	return files, ignored
 }
 
-// supported dice se un file si può aggiungere come cue: audio o immagine (i
-// video arrivano con M8b).
+// supported dice se un file si può aggiungere come cue: audio, immagine o
+// video.
 func supported(path string) bool {
 	if _, ok := decode.FormatFromPath(path); ok {
 		return true
 	}
-	return show.VisualKindOf(path) == show.VisualImage
+	return show.VisualKindOf(path) != ""
 }
 
 // fileStamp restituisce dimensione e data di modifica di un file.

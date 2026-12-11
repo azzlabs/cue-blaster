@@ -173,7 +173,8 @@ func (m *MainWindow) addFilesDialog() {
 		m.rememberDir(filepath.Dir(r.URI().Path()))
 		m.addPaths([]string{r.URI().Path()})
 	}, m.win)
-	d.SetFilter(storage.NewExtensionFileFilter(append(decode.SupportedExtensions(), show.ImageExtensions()...)))
+	exts := append(decode.SupportedExtensions(), show.ImageExtensions()...)
+	d.SetFilter(storage.NewExtensionFileFilter(append(exts, show.VideoExtensions()...)))
 	m.setDialogLocation(d)
 	d.Show()
 }
@@ -295,9 +296,17 @@ func (m *MainWindow) offerRelinkIn(dir string) {
 	d.Show()
 }
 
-// visualFileDialog sceglie un'immagine per le cue ids (la aggiunge alle cue
-// audio, la sostituisce alle altre).
+// visualFileDialog sceglie un visivo per le cue ids: un'immagine da
+// aggiungere alle cue audio, un'immagine o un video per sostituire quello
+// delle altre (un video non può avere anche un file audio).
 func (m *MainWindow) visualFileDialog(ids []string) {
+	exts := show.ImageExtensions()
+	if !slices.ContainsFunc(ids, func(id string) bool {
+		q, _, _ := m.snap.Show.FindCue(id)
+		return q != nil && q.HasAudioFile()
+	}) {
+		exts = append(exts, show.VideoExtensions()...)
+	}
 	d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
 		if err != nil || r == nil {
 			return
@@ -307,7 +316,7 @@ func (m *MainWindow) visualFileDialog(ids []string) {
 		m.rememberDir(filepath.Dir(path))
 		m.exec(core.UpdateCues{IDs: ids, Fields: core.CueFields{VisualFile: &path}})
 	}, m.win)
-	d.SetFilter(storage.NewExtensionFileFilter(show.ImageExtensions()))
+	d.SetFilter(storage.NewExtensionFileFilter(exts))
 	m.setDialogLocation(d)
 	d.Show()
 }

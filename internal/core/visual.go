@@ -18,8 +18,8 @@ const imageForever = 24 * 3600.0
 
 func validateVisual(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
-	if f.VisualFile != nil && show.VisualKindOf(*f.VisualFile) != show.VisualImage {
-		return bad("il visivo deve essere un'immagine (PNG, JPEG, WebP, BMP, GIF)")
+	if f.VisualFile != nil && show.VisualKindOf(*f.VisualFile) == "" {
+		return bad("il visivo deve essere un'immagine o un video")
 	}
 	if f.VisualFit != nil && *f.VisualFit != "" && !slices.Contains(show.Fits, *f.VisualFit) {
 		return bad("adattamento")
@@ -33,7 +33,8 @@ func validateVisual(f CueFields) error {
 // visualMediaEdited dice se la modifica cambia i media o la durata della
 // traccia della cue (da ripreparare).
 func (f CueFields) visualMediaEdited() bool {
-	return f.VisualFile != nil || f.ClearVisual || f.Visual != nil || f.ImageDuration != nil || f.ClearImageDuration
+	return f.VisualFile != nil || f.ClearVisual || f.Visual != nil || f.ImageDuration != nil || f.ClearImageDuration ||
+		f.UseVideoAudio != nil
 }
 
 // checkMedia controlla che dopo la modifica la cue abbia ancora almeno un
@@ -43,22 +44,30 @@ func checkMedia(q *show.Cue, f CueFields) error {
 	if f.AudioFile != nil {
 		audio = *f.AudioFile != ""
 	}
-	visual := q.Visual != nil
+	kind := ""
+	if q.Visual != nil {
+		kind = q.Visual.Kind
+	}
 	switch {
 	case f.ClearVisual:
-		visual = false
-	case f.Visual != nil || f.VisualFile != nil:
-		visual = true
+		kind = ""
+	case f.VisualFile != nil:
+		kind = show.VisualKindOf(*f.VisualFile)
+	case f.Visual != nil:
+		kind = f.Visual.Kind
 	}
-	if !audio && !visual {
-		return fmt.Errorf("%w: la cue deve avere almeno un file audio o un'immagine", ErrInvalid)
+	if !audio && kind == "" {
+		return fmt.Errorf("%w: la cue deve avere almeno un file audio o un visivo", ErrInvalid)
+	}
+	if audio && kind == show.VisualVideo {
+		return fmt.Errorf("%w: un video non può avere anche un file audio", ErrInvalid)
 	}
 	return nil
 }
 
 // applyVisual applica a q i campi del visivo e restituisce l'inverso.
 func applyVisual(q *show.Cue, f CueFields, inv *CueFields) {
-	if !f.visualMediaEdited() && f.VisualOutput == nil && f.VisualFit == nil {
+	if !f.visualMediaEdited() && f.VisualOutput == nil && f.VisualFit == nil && f.UseVideoAudio == nil {
 		return
 	}
 	if q.Visual != nil {
@@ -105,6 +114,13 @@ func applyVisual(q *show.Cue, f CueFields, inv *CueFields) {
 	case f.ImageDuration != nil:
 		d := *f.ImageDuration
 		v.ImageDuration = &d
+	}
+	if f.UseVideoAudio != nil && *f.UseVideoAudio != v.UseVideoAudio {
+		v.UseVideoAudio = *f.UseVideoAudio
+		q.Analysis = nil // la traccia cambia: misure e forma d'onda vanno rifatte
+	}
+	if f.VisualFile != nil && v.Kind == show.VisualVideo {
+		q.Analysis = nil // nuovo video, nuovo audio
 	}
 }
 
@@ -189,4 +205,36 @@ func (p *player) startVisualLocked(q *show.Cue) {
 	}
 	p.seq++
 	p.visualSeq[q.ID] = p.seq
+}
+
+// NextVisuals restituisce le cue video sotto il playhead delle collezioni
+// (pronte e non in riproduzione): le finestre libere le pre-caricano, così
+// il GO deve solo sbloccarle (vedi specs/08-video.md#sincronizzazione).
+func (c *Core) NextVisuals() []VisualState {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []VisualState
+	for _, col := range c.show.Collections {
+		id := c.playheads[col.ID].cueID
+		if id == "" {
+			continue
+		}
+		q, _, _ := c.show.FindCue(id)
+		if q == nil || q.Kind() != show.KindVideo {
+			continue
+		}
+		if _, active := c.play.cueVoice[id]; active {
+			continue
+		}
+		if e := c.play.clips[id]; e == nil || e.status != StatusReady {
+			continue
+		}
+		o := c.show.OutputOf(q)
+		if o == nil {
+			continue
+		}
+		out = append(out, VisualState{CueID: id, Name: q.Name, OutputID: o.ID, Kind: show.VisualVideo,
+			File: q.Visual.File, Fit: c.show.FitOf(q), FilePos: q.Start, FadeIn: q.FadeIn})
+	}
+	return out
 }

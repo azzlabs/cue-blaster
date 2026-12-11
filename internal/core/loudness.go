@@ -92,14 +92,15 @@ func measured(q *show.Cue) bool { return q.LoudnessMeasured() }
 // requestLocked mette in coda la misura della cue (se force, anche se ne ha
 // già una valida). Restituisce true se la misura è in coda.
 func (a *analyzer) requestLocked(q *show.Cue, force bool) bool {
-	if q.AudioFile == nil || *q.AudioFile == "" || (!force && measured(q)) {
+	path, stamp := a.c.play.audioFileLocked(q)
+	if path == "" || (!force && measured(q)) {
 		return false
 	}
-	size, mtime, ok := fileStamp(*q.AudioFile)
+	size, mtime, ok := fileStamp(stamp)
 	if !ok {
 		return false
 	}
-	j := loudJob{cueID: q.ID, path: *q.AudioFile, start: q.Start, end: q.EndSeconds(), size: size, mtime: mtime}
+	j := loudJob{cueID: q.ID, path: path, start: q.Start, end: q.EndSeconds(), size: size, mtime: mtime}
 	j.key = fmt.Sprintf("%s|%s|%d|%g|%g", j.path, j.mtime, j.size, j.start, j.end)
 	if a.pending[q.ID] == j.key {
 		return true
@@ -133,19 +134,17 @@ func (a *analyzer) idleLocked() bool { return len(a.pending) == 0 && len(a.compB
 
 // compKey descrive ciò da cui dipende il guadagno trovato attraverso il
 // compressore: se cambia durante la ricerca, il risultato non vale più.
-func compKey(q *show.Cue) string {
-	file := ""
-	if q.AudioFile != nil {
-		file = *q.AudioFile
-	}
+func (a *analyzer) compKey(q *show.Cue) string {
+	file, _ := a.c.play.audioFileLocked(q)
 	return fmt.Sprintf("%s|%g|%g|%+v", file, q.Start, q.EndSeconds(), compParams(q))
 }
 
 // requestCompLocked mette in coda la ricerca del guadagno di livellamento
 // attraverso il compressore della cue.
 func (a *analyzer) requestCompLocked(q *show.Cue, req *levelReq, target float64) {
-	j := loudJob{cueID: q.ID, path: *q.AudioFile, start: q.Start, end: q.EndSeconds(),
-		comp: compParams(q), target: target, raw: *q.Analysis.IntegratedLUFS, req: req, gen: a.gen, key: compKey(q)}
+	path, _ := a.c.play.audioFileLocked(q)
+	j := loudJob{cueID: q.ID, path: path, start: q.Start, end: q.EndSeconds(),
+		comp: compParams(q), target: target, raw: *q.Analysis.IntegratedLUFS, req: req, gen: a.gen, key: a.compKey(q)}
 	select {
 	case a.jobs <- j:
 		a.compBusy[q.ID]++
@@ -197,7 +196,7 @@ func (a *analyzer) finish(j loudJob, r loudness.Result, ok bool) {
 	a.done++
 	if a.pending[j.cueID] == j.key {
 		delete(a.pending, j.cueID)
-		if q, _, _ := c.show.FindCue(j.cueID); ok && q != nil && q.AudioFile != nil && *q.AudioFile == j.path &&
+		if q, _, _ := c.show.FindCue(j.cueID); ok && q != nil && c.play.trackFileIs(q, j.path) &&
 			q.Start == j.start && q.EndSeconds() == j.end {
 			an := q.Analysis
 			if an == nil || an.FileSize != j.size || an.FileMtime != j.mtime {
@@ -336,7 +335,11 @@ func (c *Core) levelLocked(ids []string) error {
 	// Le cue senza audio (immagini) non si livellano.
 	ids = slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
 		q, _, _ := c.show.FindCue(id)
-		return q != nil && !q.HasAudioFile()
+		if q == nil {
+			return false
+		}
+		path, _ := c.play.audioFileLocked(q)
+		return path == ""
 	})
 	var waiting int
 	for _, id := range ids {
@@ -426,7 +429,7 @@ func (c *Core) applyLevelLocked(ids []string, comp map[string]compResult) error 
 		}
 		if compActive(q) {
 			r, ok := comp[id]
-			if !ok || !r.ok || r.key != compKey(q) { // ricerca fallita o cue cambiata nel frattempo
+			if !ok || !r.ok || r.key != c.play.loud.compKey(q) { // ricerca fallita o cue cambiata nel frattempo
 				skipped = append(skipped, q.Name)
 				continue
 			}

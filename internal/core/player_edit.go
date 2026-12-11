@@ -131,7 +131,8 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	if p.mixer == nil {
 		return ErrNoAudio
 	}
-	if q.AudioFile == nil || *q.AudioFile == "" {
+	path, _ := p.audioFileLocked(q)
+	if path == "" {
 		return fmt.Errorf("la cue %q non ha un file audio", q.Name)
 	}
 	end := q.EndSeconds()
@@ -145,7 +146,7 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	if atEnd {
 		from, to = max(end-AuditionSeconds, q.Start), end
 	}
-	clip, err := p.mixer.PrepareFile(*q.AudioFile, from, to)
+	clip, err := p.mixer.PrepareFile(path, from, to)
 	if err != nil {
 		return err
 	}
@@ -174,7 +175,11 @@ func (p *player) fileDurationLocked(q *show.Cue) float64 {
 	if e := p.clips[q.ID]; e != nil && e.clip != nil {
 		return e.clip.Info().Duration()
 	}
-	clip, err := p.mixer.PrepareFile(*q.AudioFile, 0, 0)
+	path, _ := p.audioFileLocked(q)
+	if path == "" {
+		return 0
+	}
+	clip, err := p.mixer.PrepareFile(path, 0, 0)
 	if err != nil {
 		return 0
 	}

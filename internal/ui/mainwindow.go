@@ -90,6 +90,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, version string) 
 		sel:     map[string]bool{},
 		stop:    make(chan struct{}),
 	}
+	m.openMediaCache()
 	m.snap = c.Snapshot()
 	m.win.SetContent(m.buildContent())
 	m.outputs = newOutputs(m)
@@ -341,6 +342,7 @@ func (m *MainWindow) runLive() {
 				if slowTick {
 					m.refreshStatus()
 					m.outputs.poll()
+					m.outputs.updateLatency()
 				}
 			})
 		}

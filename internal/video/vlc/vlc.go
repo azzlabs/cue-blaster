@@ -85,6 +85,13 @@ type Lib struct {
 	marqueeString  func(mp uintptr, opt uint32, v string)
 	videoGetSize   func(mp uintptr, num uint32, w, h *uint32) int32
 	takeSnapshot   func(mp uintptr, num uint32, path string, w, h uint32) int32
+	playerGetPos   func(mp uintptr) float32
+
+	mediaParse         func(media uintptr, flags int32, timeoutMS int32) int32
+	mediaParsedStatus  func(media uintptr) int32
+	mediaDuration      func(media uintptr) int64
+	mediaTracksGet     func(media uintptr, tracks ***mediaTrack) uint32
+	mediaTracksRelease func(tracks **mediaTrack, n uint32)
 
 	setDrawable func(mp uintptr, handle uintptr) // nsobject / hwnd / xwindow
 }
@@ -141,6 +148,12 @@ func load() (*Lib, error) {
 		{&l.marqueeString, "libvlc_video_set_marquee_string"},
 		{&l.videoGetSize, "libvlc_video_get_size"},
 		{&l.takeSnapshot, "libvlc_video_take_snapshot"},
+		{&l.playerGetPos, "libvlc_media_player_get_position"},
+		{&l.mediaParse, "libvlc_media_parse_with_options"},
+		{&l.mediaParsedStatus, "libvlc_media_get_parsed_status"},
+		{&l.mediaDuration, "libvlc_media_get_duration"},
+		{&l.mediaTracksGet, "libvlc_media_tracks_get"},
+		{&l.mediaTracksRelease, "libvlc_media_tracks_release"},
 		{&l.setDrawable, drawableSymbol},
 	}
 	for _, s := range syms {
@@ -210,8 +223,9 @@ func (l *Lib) NewPlayer() (*Player, error) {
 // SetDrawable collega il player alla finestra nativa (vedi Drawable).
 func (p *Player) SetDrawable(handle uintptr) { p.l.setDrawable(p.mp, handle) }
 
-// Load prepara un file. image: l'immagine resta finché non si ferma il player.
-func (p *Player) Load(path string, image bool) error {
+// Load prepara un file. image: l'immagine resta finché non si ferma il
+// player; start: secondi da cui parte un video.
+func (p *Player) Load(path string, image bool, start float64) error {
 	m := p.l.mediaNewPath(p.l.inst, path)
 	if m == 0 {
 		return fmt.Errorf("media %q: %s", path, p.l.errmsg())
@@ -220,6 +234,11 @@ func (p *Player) Load(path string, image bool) error {
 	p.l.mediaAddOption(m, ":no-video-title-show")
 	if image {
 		p.l.mediaAddOption(m, ":image-duration=-1")
+	} else if start > 0 {
+		p.l.mediaAddOption(m, fmt.Sprintf(":start-time=%.3f", start))
+	}
+	for _, o := range strings.Fields(os.Getenv("CUEBLASTER_VLC_OPTS")) {
+		p.l.mediaAddOption(m, o)
 	}
 	p.l.playerSetMedia(p.mp, m)
 	p.l.mediaRelease(m)
@@ -264,6 +283,10 @@ func (p *Player) SetRate(r float32) { p.l.playerSetRate(p.mp, r) }
 
 // State restituisce lo stato del player.
 func (p *Player) State() State { return State(p.l.playerGetState(p.mp)) }
+
+// Playing dice se il player sta riproducendo (ha superato apertura e
+// buffering).
+func (p *Player) Playing() bool { return p.State() == StatePlaying }
 
 // SetBrightness regola la luminosità: 1 normale, 0 nero.
 func (p *Player) SetBrightness(b float32) {

@@ -402,10 +402,15 @@ func (p *inspectorPanel) refresh() {
 	} else {
 		p.title.SetText(q.Number + " · " + q.Name)
 		p.single.Show()
-		if q.HasAudioFile() {
+		if q.HasAudioFile() || q.Kind() == show.KindVideo {
 			p.trim.Show()
 		} else {
 			p.trim.Hide()
+		}
+		if q.Kind() == show.KindVideo { // in v1 un video non ha anche un file audio
+			p.replace.Hide()
+		} else {
+			p.replace.Show()
 		}
 		if q.Kind() == show.KindImageAudio {
 			p.removeAud.Show()
@@ -472,7 +477,7 @@ func (p *inspectorPanel) refresh() {
 	p.levelInfo.SetText(p.m.levelText(cues))
 	p.comp.refresh(cues, ids)
 	p.visual.refresh(cues, ids)
-	hasAudio := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.HasAudioFile() })
+	hasAudio := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.HasAudioTrack() })
 	for _, o := range p.audioOnly {
 		if hasAudio {
 			o.Show()
@@ -510,7 +515,11 @@ func (p *inspectorPanel) infoText(q *show.Cue) string {
 		}
 		parts = append(parts, kind)
 	}
-	parts = append(parts, statusLabel(p.m.snap.Status[q.ID], p.m.snap.Active[q.ID]))
+	st := statusLabel(p.m.snap.Status[q.ID], p.m.snap.Active[q.ID])
+	if f, ok := p.m.snap.Extracting[q.ID]; ok && !p.m.snap.Active[q.ID] {
+		st = i18n.T("cue_status.extracting", int(f*100))
+	}
+	parts = append(parts, st)
 	return strings.Join(parts, " · ")
 }
 
@@ -638,6 +647,10 @@ func statusLabel(s core.CueStatus, active bool) string {
 		return i18n.T("cue_status.missing")
 	case core.StatusError:
 		return i18n.T("cue_status.error")
+	case core.StatusExtracting:
+		return i18n.T("cue_status.extracting", 0)
+	case core.StatusUnavailable:
+		return i18n.T("cue_status.video_unavailable")
 	}
 	return "—"
 }
