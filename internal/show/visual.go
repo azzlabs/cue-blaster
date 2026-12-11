@@ -62,23 +62,32 @@ func VisualKindOf(path string) string {
 	return ""
 }
 
-// NewVisualCue crea una cue immagine o video con i default dello show.
-func (s *Show) NewVisualCue(number, name, file, kind string) *Cue {
-	return &Cue{
-		ID:        NewID(),
-		Number:    number,
-		Name:      name,
-		Visual:    &Visual{Kind: kind, File: file, UseVideoAudio: true},
-		FadeIn:    s.Settings.DefaultFadeIn,
-		FadeOut:   s.Settings.DefaultFadeOut,
-		FadeCurve: "equal_power",
-		Follow:    FollowNone,
+// NewVisualCue crea una cue immagine o video con i default dello show e d.
+// Un'immagine senza audio non va in loop (non avrebbe senso).
+func (s *Show) NewVisualCue(number, name, file, kind string, d CueDefaults) *Cue {
+	q := s.newCue(number, name, d)
+	q.Visual = &Visual{Kind: kind, File: file, UseVideoAudio: d.UseVideoAudio}
+	if d.Fit != nil && slices.Contains(Fits, *d.Fit) {
+		f := *d.Fit
+		q.Visual.Fit = &f
 	}
+	if kind == VisualImage {
+		q.Loop = false
+		if d.ImageDuration != nil && *d.ImageDuration > 0 {
+			v := *d.ImageDuration
+			q.Visual.ImageDuration = &v
+		}
+	}
+	return q
 }
 
-// NewVideoOutput crea la definizione di una finestra di uscita.
-func NewVideoOutput(name string) VideoOutput {
-	return VideoOutput{ID: NewID(), Name: name, Fit: FitContain, OpenOnLoad: true}
+// NewVideoOutput crea la definizione di una finestra di uscita (fit "" =
+// contain).
+func NewVideoOutput(name, fit string) VideoOutput {
+	if !slices.Contains(Fits, fit) {
+		fit = FitContain
+	}
+	return VideoOutput{ID: NewID(), Name: name, Fit: fit, OpenOnLoad: true}
 }
 
 // HasAudioFile dice se la cue ha un file audio.

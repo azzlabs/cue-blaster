@@ -15,46 +15,79 @@ var (
 	ColorError    = color.NRGBA{R: 0xef, G: 0x44, B: 0x44, A: 0xff} // rosso
 )
 
-// PrefLightTheme è la preferenza dell'app per il tema chiaro.
+// PrefLightTheme è la vecchia preferenza del tema chiaro (sostituita da
+// PrefThemeMode, letta solo per migrare).
 const PrefLightTheme = "ui.light_theme"
 
-// appTheme forza una variante del tema di Fyne, indipendentemente dalle
-// impostazioni del sistema: scuro di default (in scena si lavora al buio),
-// chiaro a scelta dal menu Vista.
+// appTheme è il tema di Fyne con la variante scelta nelle impostazioni
+// (scuro di default: in scena si lavora al buio; chiaro; o quella del
+// sistema) e la scala dell'interfaccia.
 type appTheme struct {
 	fyne.Theme
-	variant fyne.ThemeVariant
+	mode  string // dark, light, system
+	scale float32
 }
+
+// uiScaleFactor è la scala corrente, per le misure fisse del layout (colonne
+// della lista).
+var uiScaleFactor float32 = 1
 
 // NewTheme restituisce il tema dell'applicazione secondo le preferenze.
-func NewTheme(prefs fyne.Preferences) fyne.Theme { return ThemeFor(prefs.Bool(PrefLightTheme)) }
-
-// ThemeFor restituisce il tema chiaro o scuro.
-func ThemeFor(light bool) fyne.Theme {
-	v := theme.VariantDark
-	if light {
-		v = theme.VariantLight
-	}
-	return appTheme{Theme: theme.DefaultTheme(), variant: v}
+func NewTheme(prefs fyne.Preferences) fyne.Theme {
+	uiScaleFactor = uiScale(prefs)
+	return appTheme{Theme: theme.DefaultTheme(), mode: themeMode(prefs), scale: uiScaleFactor}
 }
 
-func (t appTheme) Color(name fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
+// ThemeFor restituisce il tema chiaro o scuro a scala 1 (sviluppo).
+func ThemeFor(light bool) fyne.Theme {
+	mode := "dark"
+	if light {
+		mode = "light"
+	}
+	return appTheme{Theme: theme.DefaultTheme(), mode: mode, scale: 1}
+}
+
+func (t appTheme) variant(v fyne.ThemeVariant) fyne.ThemeVariant {
+	switch t.mode {
+	case "light":
+		return theme.VariantLight
+	case "system":
+		return v
+	}
+	return theme.VariantDark
+}
+
+func (t appTheme) Color(name fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
+	v = t.variant(v)
 	switch {
 	case name == theme.ColorNamePrimary:
 		return ColorPlayhead
-	case t.variant == theme.VariantLight && name == theme.ColorNameDisabled:
+	case v == theme.VariantLight && name == theme.ColorNameDisabled:
 		// Il grigio di Fyne sul bianco è quasi invisibile (etichette secondarie).
 		return color.NRGBA{A: 0x80}
 	}
-	return t.Theme.Color(name, t.variant)
+	return t.Theme.Color(name, v)
 }
 
-// toggleTheme passa dal tema scuro a quello chiaro e viceversa.
+func (t appTheme) Size(name fyne.ThemeSizeName) float32 {
+	return t.Theme.Size(name) * t.scale
+}
+
+// applyTheme applica il tema delle preferenze.
+func (m *MainWindow) applyTheme() {
+	m.app.Settings().SetTheme(NewTheme(m.app.Preferences()))
+	m.refreshMenu()
+}
+
+// toggleTheme passa dal tema scuro a quello chiaro e viceversa (menu Vista).
 func (m *MainWindow) toggleTheme() {
 	p := m.app.Preferences()
-	p.SetBool(PrefLightTheme, !p.Bool(PrefLightTheme))
-	m.app.Settings().SetTheme(NewTheme(p))
-	m.refreshMenu()
+	mode := "light"
+	if themeMode(p) == "light" {
+		mode = "dark"
+	}
+	p.SetString(PrefThemeMode, mode)
+	m.applyTheme()
 }
 
 // cueColors sono i colori delle cue (Cue.Color), nell'ordine di show.CueColors.

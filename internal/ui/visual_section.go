@@ -91,7 +91,7 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		}
 		return p.update(ids, core.CueFields{ImageDuration: &v})
 	})
-	s.duration.onEscape = m.panic
+	s.duration.onEscape = m.escapeFromField
 	s.vAudio = widget.NewCheck(i18n.T("visual.use_video_audio"), func(on bool) {
 		if p.syncing {
 			return

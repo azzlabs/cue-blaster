@@ -226,6 +226,8 @@ func (m *MainWindow) applyShowSettings(targetText, panicText, inText, outText st
 	}
 	if asDefault {
 		m.app.Preferences().SetFloat(PrefDefaultTarget, t)
+		m.core.SetDefaults(LoadDefaults(m.app.Preferences()))
+		m.refreshSettings()
 	}
 	if f == (core.ShowSettingsFields{}) || !m.exec(core.UpdateShowSettings{Fields: f}) || f.LoudnessTargetLUFS == nil {
 		return

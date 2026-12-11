@@ -125,14 +125,7 @@ func (o *outputs) newWindow(def show.VideoOutput) *outputWindow {
 	w.win.SetCloseIntercept(w.hide)
 	// Dalla finestra di uscita passano solo GO e panico: gli altri tasti non
 	// devono modificare lo show per errore.
-	w.win.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) {
-		switch e.Name {
-		case fyne.KeySpace:
-			o.m.goActive()
-		case fyne.KeyEscape:
-			o.m.panic()
-		}
-	})
+	w.win.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { o.m.keys.typed(e.Name, false, true) })
 	return w
 }
 

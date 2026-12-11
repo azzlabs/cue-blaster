@@ -314,3 +314,32 @@ func TestSeekCue(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDefaults(t *testing.T) {
+	c, _ := newTestCore(t)
+	d := FactoryDefaults()
+	d.Show = ShowDefaults{LoudnessTargetLUFS: -23, PanicFade: 0.5, FadeIn: 1, FadeOut: 3, Limiter: false}
+	d.Cue.VolumeDB, d.Cue.FadeCurve, d.Cue.Follow, d.Cue.FollowOverlap = -6, "linear", true, 1.5
+	dur := 5.0
+	d.Cue.ImageDuration, d.Cue.UseVideoAudio, d.OutputFit = &dur, false, show.FitCover
+	c.SetDefaults(d)
+	_ = c.Execute(NewShow{Name: "N", FirstCollection: "C"})
+	st := c.Snapshot().Show.Settings
+	if st.LoudnessTargetLUFS != -23 || st.PanicFade != 0.5 || st.DefaultFadeIn != 1 || st.DefaultFadeOut != 3 || st.Outputs.Main.Limiter {
+		t.Fatalf("impostazioni del nuovo show: %+v", st)
+	}
+	img := filepath.Join(t.TempDir(), "a.png")
+	copyFile(t, filepath.Join(td, "..", "cmd", "cueblaster", "Icon.png"), img)
+	_ = c.Execute(AddFiles{CollectionID: firstCollection(c).ID, Paths: []string{filepath.Join(td, "tone-48k-mono.wav"), img}})
+	cues := firstCollection(c).Cues
+	a, i := cues[0], cues[1]
+	if a.VolumeDB != -6 || a.FadeCurve != "linear" || a.Follow != show.FollowAfter || a.FollowOverlap != 1.5 || a.FadeIn != 1 || a.FadeOut != 3 {
+		t.Fatalf("cue audio: %+v", a)
+	}
+	if i.Visual.ImageDuration == nil || *i.Visual.ImageDuration != 5 || i.Visual.UseVideoAudio {
+		t.Fatalf("cue immagine: %+v", i.Visual)
+	}
+	if o := c.Snapshot().Show.Settings.VideoOutputs; len(o) != 1 || o[0].Fit != show.FitCover {
+		t.Fatalf("finestra: %+v", o)
+	}
+}

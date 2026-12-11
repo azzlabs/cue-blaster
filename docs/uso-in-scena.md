@@ -65,6 +65,8 @@ Si spegne in **Show → Impostazioni dello show…**, ad esempio se a valle c'è
 
 ## Scorciatoie
 
+Queste sono quelle di default: si cambiano in **Impostazioni → Scorciatoie** (vedi [Impostazioni](impostazioni.md#scorciatoie)).
+
 | Tasto                     | Azione                                   |
 | ------------------------- | ---------------------------------------- |
 | `Spazio`                  | GO                                       |
@@ -81,7 +83,8 @@ Si spegne in **Show → Impostazioni dello show…**, ad esempio se a valle c'è
 | `Alt+I` / `Alt+O`         | Azzera inizio / fine                     |
 | `Alt+↑/↓`                 | Sposta la cue                            |
 | `Cmd/Ctrl+S` / `O` / `N`  | Salva / apri / nuovo show                |
-| `Cmd/Ctrl+,`              | Impostazioni dello show                  |
+| `Cmd/Ctrl+Shift+,`        | Impostazioni dello show                  |
+| `Cmd/Ctrl+,`              | Impostazioni dell'app                    |
 | `Cmd/Ctrl+Shift+L`        | Livella…                                 |
 | `Cmd/Ctrl+Shift+V`        | Pannello Uscite video                    |
 | `Cmd/Ctrl+Alt+H`          | Porta qui tutte le finestre di uscita    |

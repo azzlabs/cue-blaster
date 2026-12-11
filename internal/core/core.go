@@ -65,6 +65,7 @@ type Core struct {
 	hist      history
 	playheads map[string]playhead // per collezione (non salvati nel file)
 	locked    bool                // modalità scena
+	defaults  Defaults
 
 	untitledAutosave string
 	autosaved        uint64 // versione dell'ultimo salvataggio di recupero
@@ -80,6 +81,7 @@ func New(audio Audio, showName, firstCollection string) *Core {
 	c := &Core{
 		audio:        audio,
 		show:         show.New(showName, firstCollection),
+		defaults:     FactoryDefaults(),
 		playheads:    map[string]playhead{},
 		stopAutosave: make(chan struct{}),
 	}
@@ -224,6 +226,7 @@ func (c *Core) Execute(cmd Command) error {
 		c.play.stopAllLocked(true)
 		removeAutosave(c.autosavePathFor(c.path)) // modifiche scartate
 		c.show = show.New(x.Name, x.FirstCollection)
+		applyShowDefaults(c.show, c.defaults.Show)
 		if x.LoudnessTargetLUFS != 0 {
 			c.show.Settings.LoudnessTargetLUFS = min(max(x.LoudnessTargetLUFS, MinTargetLUFS), MaxTargetLUFS)
 		}
@@ -276,7 +279,7 @@ func (c *Core) Execute(cmd Command) error {
 	case UpdateShowSettings:
 		return c.doLocked(opSetSettings{f: x.Fields}, "settings")
 	case AddVideoOutput:
-		o := show.NewVideoOutput(strings.TrimSpace(x.Name))
+		o := show.NewVideoOutput(strings.TrimSpace(x.Name), c.defaults.OutputFit)
 		return c.doLocked(opInsertOutput{index: len(c.show.Settings.VideoOutputs), out: o}, "")
 	case UpdateVideoOutput:
 		return c.updateOutputLocked(x)
@@ -498,10 +501,10 @@ func (c *Core) addFilesLocked(x AddFiles) error {
 	for _, f := range files {
 		var q *show.Cue
 		if kind := show.VisualKindOf(f); kind != "" {
-			q = c.show.NewVisualCue(probe.NextNumber(), show.NameFromPath(f), f, kind)
+			q = c.show.NewVisualCue(probe.NextNumber(), show.NameFromPath(f), f, kind, c.defaults.Cue)
 			visual = true
 		} else {
-			q = c.show.NewAudioCue(probe.NextNumber(), show.NameFromPath(f), f)
+			q = c.show.NewAudioCue(probe.NextNumber(), show.NameFromPath(f), f, c.defaults.Cue)
 		}
 		probe.Cues = append(probe.Cues, q)
 		added = append(added, q)

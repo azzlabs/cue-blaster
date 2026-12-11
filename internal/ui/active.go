@@ -112,6 +112,9 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 			}
 		}
 		r.bar.set(a.Position, a.Length)
+		rem := a.Length - a.Position
+		r.bar.setAlert(a.Length > 0 && p.m.blinkSeconds > 0 && rem <= p.m.blinkSeconds &&
+			a.State != engine.StatePaused && now.UnixMilli()/400%2 == 0)
 		r.meter.Push(a.Peak, now)
 		if a.Compressor || a.Reduction > 0 {
 			r.grBox.Show()

@@ -28,12 +28,12 @@ type columnsLayout struct{ widths []float32 }
 func (l columnsLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	fixed := float32(0)
 	for _, w := range l.widths {
-		fixed += w
+		fixed += w * uiScaleFactor
 	}
 	flex := max(size.Width-fixed, 40)
 	x := float32(0)
 	for i, o := range objs {
-		w := l.widths[i]
+		w := l.widths[i] * uiScaleFactor
 		if w == 0 {
 			w = flex
 		}
@@ -50,7 +50,7 @@ func (l columnsLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 	}
 	w := float32(0)
 	for _, x := range l.widths {
-		w += x
+		w += x * uiScaleFactor
 	}
 	return fyne.NewSize(w+80, h)
 }
@@ -328,8 +328,8 @@ func (r *cueRow) MouseDown(e *desktop.MouseEvent) {
 	if e.Button != desktop.MouseButtonPrimary || r.cueID == "" {
 		return
 	}
-	m.win.Canvas().Unfocus()          // i tasti tornano alla lista
-	if e.Position.X < cueColumns[0] { // click sul margine: playhead qui
+	m.win.Canvas().Unfocus()                        // i tasti tornano alla lista
+	if e.Position.X < cueColumns[0]*uiScaleFactor { // click sul margine: playhead qui
 		m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: r.cueID})
 		return
 	}
@@ -353,25 +353,25 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	id := r.cueID
 	paste := item(i18n.T("menu.edit.paste"), m.paste)
 	paste.Disabled = len(m.clipboard) == 0
-	rename := item(i18n.T("menu.rename"), func() { m.renameCue(id) })
+	rename := m.keys.contextItem("rename", func() { m.renameCue(id) })
 	rename.Disabled = m.snap.SceneMode
 	menu := fyne.NewMenu("",
 		rename,
 		fyne.NewMenuItemSeparator(),
 		item(i18n.T("menu.playback.playhead_here"), func() { m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: id}) }),
-		item(i18n.T("menu.playback.toggle"), func() { m.exec(core.ToggleCue{ID: id}) }),
-		item(i18n.T("menu.playback.pause_cue"), func() { m.exec(core.PauseCue{ID: id}) }),
-		item(i18n.T("menu.playback.stop_cue"), func() { m.exec(core.StopCue{ID: id}) }),
-		item(i18n.T("menu.playback.cut_cue"), func() { m.exec(core.CutCue{ID: id}) }),
+		m.keys.contextItem("toggle", func() { m.exec(core.ToggleCue{ID: id}) }),
+		m.keys.contextItem("pause_cue", func() { m.exec(core.PauseCue{ID: id}) }),
+		m.keys.contextItem("stop_cue", func() { m.exec(core.StopCue{ID: id}) }),
+		m.keys.contextItem("cut_cue", func() { m.exec(core.CutCue{ID: id}) }),
 		fyne.NewMenuItemSeparator(),
 		item(i18n.T("menu.edit.cut"), m.cutSelected),
 		item(i18n.T("menu.edit.copy"), m.copySelected),
 		paste,
 		fyne.NewMenuItemSeparator(),
-		item(i18n.T("menu.edit.move_up"), func() { m.moveSelected(-1) }),
-		item(i18n.T("menu.edit.move_down"), func() { m.moveSelected(+1) }),
+		m.keys.contextItem("move_up", func() { m.moveSelected(-1) }),
+		m.keys.contextItem("move_down", func() { m.moveSelected(+1) }),
 		fyne.NewMenuItemSeparator(),
-		item(i18n.T("menu.edit.remove_cue"), m.removeSelected),
+		m.keys.contextItem("remove", m.removeSelected),
 	)
 	widget.ShowPopUpMenuAtPosition(menu, m.win.Canvas(), e.AbsolutePosition)
 }

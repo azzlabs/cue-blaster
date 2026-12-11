@@ -30,8 +30,7 @@ const (
 
 func (m *MainWindow) newShow() {
 	m.askSaveThen(func() {
-		m.exec(core.NewShow{Name: i18n.T("show.untitled"), FirstCollection: i18n.T("collection.default_name", 1),
-			LoudnessTargetLUFS: DefaultTarget(m.app.Preferences())})
+		m.exec(core.NewShow{Name: i18n.T("show.untitled"), FirstCollection: i18n.T("collection.default_name", 1)})
 	})
 }
 
@@ -50,12 +49,18 @@ func (m *MainWindow) openShowDialog() {
 	})
 }
 
-func (m *MainWindow) openPath(path string) {
+func (m *MainWindow) openPath(path string) { m.openPathThen(path, nil) }
+
+// openPathThen apre uno show e poi esegue then (anche se l'apertura non riesce).
+func (m *MainWindow) openPathThen(path string, then func()) {
 	open := func(recover bool) {
 		if m.exec(core.OpenShow{Path: path, Recover: recover}) {
 			m.addRecent(path)
 			m.rememberDir(filepath.Dir(path))
 			m.checkMissing()
+		}
+		if then != nil {
+			then()
 		}
 	}
 	if auto, ok := m.core.RecoveryFile(path); ok {
@@ -79,9 +84,14 @@ func (m *MainWindow) askRecover(name, auto string, then func(recover bool)) {
 
 // CheckUntitledRecovery propone il recupero dello show senza titolo rimasto
 // da una sessione chiusa male (all'avvio senza file da aprire).
-func (m *MainWindow) CheckUntitledRecovery() {
+func (m *MainWindow) CheckUntitledRecovery() { m.checkUntitledRecoveryThen(nil) }
+
+func (m *MainWindow) checkUntitledRecoveryThen(then func()) {
 	auto, ok := m.core.RecoveryFile("")
 	if !ok {
+		if then != nil {
+			then()
+		}
 		return
 	}
 	m.askRecover(i18n.T("show.untitled"), auto, func(recover bool) {
@@ -91,6 +101,9 @@ func (m *MainWindow) CheckUntitledRecovery() {
 			}
 		} else {
 			_ = os.Remove(auto)
+		}
+		if then != nil {
+			then()
 		}
 	})
 }

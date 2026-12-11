@@ -217,19 +217,55 @@ func (s *Show) Clone() *Show {
 
 // Cue ------------------------------------------------------------------------
 
-// NewAudioCue crea una cue audio con i default dello show.
-func (s *Show) NewAudioCue(number, name, file string) *Cue {
-	f := file
-	return &Cue{
-		ID:        NewID(),
-		Number:    number,
-		Name:      name,
-		AudioFile: &f,
-		FadeIn:    s.Settings.DefaultFadeIn,
-		FadeOut:   s.Settings.DefaultFadeOut,
-		FadeCurve: "equal_power",
-		Follow:    FollowNone,
+// CueDefaults sono i valori delle cue nuove che non stanno nello show
+// (impostazioni dell'app): i fade proposti invece sono dello show.
+type CueDefaults struct {
+	VolumeDB      float64
+	FadeCurve     string
+	FadeOutAtEnd  bool
+	Loop          bool
+	Follow        bool
+	FollowOverlap float64
+	ImageDuration *float64 // nil = finché non viene fermata
+	UseVideoAudio bool
+	Fit           *string // nil = quello della finestra
+}
+
+// DefaultCueDefaults sono i default di fabbrica delle cue nuove.
+func DefaultCueDefaults() CueDefaults {
+	return CueDefaults{FadeCurve: "equal_power", UseVideoAudio: true}
+}
+
+// newCue crea una cue con i fade dello show e i default d.
+func (s *Show) newCue(number, name string, d CueDefaults) *Cue {
+	q := &Cue{
+		ID:            NewID(),
+		Number:        number,
+		Name:          name,
+		VolumeDB:      d.VolumeDB,
+		FadeIn:        s.Settings.DefaultFadeIn,
+		FadeOut:       s.Settings.DefaultFadeOut,
+		FadeCurve:     d.FadeCurve,
+		FadeOutAtEnd:  d.FadeOutAtEnd,
+		Loop:          d.Loop,
+		Follow:        FollowNone,
+		FollowOverlap: max(d.FollowOverlap, 0),
 	}
+	if q.FadeCurve == "" {
+		q.FadeCurve = "equal_power"
+	}
+	if d.Follow {
+		q.Follow = FollowAfter
+	}
+	return q
+}
+
+// NewAudioCue crea una cue audio con i default dello show e d.
+func (s *Show) NewAudioCue(number, name, file string, d CueDefaults) *Cue {
+	f := file
+	q := s.newCue(number, name, d)
+	q.AudioFile = &f
+	return q
 }
 
 // GainDB restituisce il guadagno effettivo: volume manuale + livellamento.

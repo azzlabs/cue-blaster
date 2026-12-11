@@ -71,7 +71,7 @@ Menu legati al loudness (M5):
 - **Strumenti → Analizza loudness** › cue selezionate / collezione / tutto lo show (rimisura anche quelle già misurate).
 - **Strumenti → Livella…** (`Cmd/Ctrl+Shift+L`): sceglie l'ambito (selezione, collezione attiva, show) e ricorda target e limiti. Il risultato ("livellate N cue…", cue limitate o senza misura) va nella barra di stato.
 - **Strumenti → Analizza automaticamente le cue aggiunte**: spunta, impostazione dell'app (default attiva). Vale per le cue aggiunte e per quelle a cui cambiano file, inizio o fine; all'apertura di uno show non si analizza nulla da solo.
-- **Show → Impostazioni dello show…** (`Cmd/Ctrl+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue; limiter master della sala. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
+- **Show → Impostazioni dello show…** (`Cmd/Ctrl+Shift+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue; limiter master della sala. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
 - Durante le analisi la barra di stato mostra "Analisi loudness 3/12".
 
 Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
@@ -87,12 +87,41 @@ GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop
 
 Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.
 
+## Impostazioni
+
+**Show → Impostazioni…** (`Cmd/Ctrl+,`) apre una finestra separata con le impostazioni dell'app (salvate con `fyne.Preferences`, valgono per tutti gli show). Ogni modifica si applica e si salva subito; i campi numerici con `Invio` o uscendo dal campo. Le schede, a sinistra:
+
+- **Generale**: riapri l'ultimo show all'avvio (default no); conferma alla chiusura con cue in riproduzione (default sì); analisi automatica del loudness delle cue aggiunte (la stessa spunta del menu Strumenti); limite della cache dei media.
+- **Default**, in tre gruppi, più "Ripristina i default di fabbrica":
+  - *Nuovi show*: target loudness, fade di panico, fade-in e fade-out proposti alle nuove cue, limiter della sala. Fanno da **modello**: vengono copiati nello show quando nasce (nuovo show o show senza nome all'avvio); da lì in poi valgono le Impostazioni dello show.
+  - *Nuove cue* (solo nell'app, non nello show): volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo.
+  - *Nuove immagini, video e finestre*: durata delle immagini (vuoto = finché non viene fermata), uso dell'audio dei video, adattamento delle cue (default "come la finestra"), adattamento delle nuove finestre di uscita. Le immagini senza audio non prendono il loop.
+- **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio.
+- **Aspetto**: tema scuro / chiaro / come il sistema (il menu Vista → Tema chiaro alterna scuro e chiaro); dimensione dell'interfaccia 90–150% (scala tutte le misure del tema e le colonne della lista).
+- **In scena**: "Stop tutto" premuto due volte entro N s (default 1) diventa stop secco (disattivabile; non vale per il pulsante ■ della barra); lampeggio del tempo rimanente nel pannello "In riproduzione" negli ultimi N s (default 10, 0 = mai: il tempo diventa rosso e lampeggia, non in pausa); avvio in modalità scena (dopo l'apertura dello show).
+- **Scorciatoie**: vedi sotto.
+
 ## Scorciatoie da tastiera
+
+Le azioni di show control e di modifica sono **rimappabili** nella scheda **Scorciatoie** delle impostazioni: per ogni azione la combinazione corrente (in evidenza se diversa dal default), **Impara** (si preme la nuova combinazione, anche `Esc`, `Tab` o con `Cmd/Ctrl/Alt`), togli e ripristina; in fondo "Ripristina tutte le scorciatoie". Se la combinazione è già usata da un'altra azione chiede se spostarla. Si salvano solo le azioni diverse dal default.
+
+- Le combinazioni con `Cmd/Ctrl/Alt` sono scorciatoie: funzionano anche mentre si scrive in un campo; se l'azione ha una voce di menu la combinazione sta nella voce (su macOS la gestisce il menu nativo). Gli altri tasti (anche con `Shift`) valgono solo fuori dai campi e compaiono tra parentesi nelle voci di menu.
+- Durante "Impara" le scorciatoie delle azioni sono sospese, anche nel menu nativo.
+- `Esc` in un campo applica il valore, esce dal campo ed esegue l'azione legata a `Esc`.
+- Dalla finestra di uscita valgono solo GO, pausa di tutto, stop tutto e stop secco di tutto.
+- Fisse (non rimappabili): nuovo, apri, salva, salva con nome, annulla/ripeti, taglia/copia/incolla, seleziona tutto, impostazioni e `Cmd/Ctrl+1…9`.
+
+Azioni e default:
 
 | Tasto              | Azione                                         |
 | ------------------ | ---------------------------------------------- |
 | `Spazio`           | GO                                             |
 | `Esc`              | Stop tutto (due volte: stop secco di tutto)           |
+| —                  | Stop secco di tutto (panico)                   |
+| `F2`               | Rinomina la cue selezionata                    |
+| `Canc` / `⌫`       | Elimina le cue selezionate                     |
+| `⌥↑` / `⌥↓`        | Sposta le cue selezionate                      |
+| —                  | Modalità scena, Identifica, Tema chiaro        |
 | `↑` / `↓`          | Selezione precedente/successiva                |
 | `Shift+↑/↓`        | Sposta il playhead                             |
 | `Invio`            | Avvia/ferma la cue selezionata                 |
@@ -107,7 +136,8 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
 | `Cmd/Ctrl+1…9`     | Passa alla collezione N                        |
 | `Shift+Invio`      | Playhead sulla cue selezionata                 |
 | `Cmd/Ctrl+S`, `O`, `N` | Salva, apri, nuovo show                    |
-| `Cmd/Ctrl+,`       | Impostazioni dello show                        |
+| `Cmd/Ctrl+Shift+,` | Impostazioni dello show                        |
+| `Cmd/Ctrl+,`       | Impostazioni (fissa)                           |
 | `Cmd/Ctrl+Shift+L` | Livella…                                       |
 | `Cmd/Ctrl+Z` / `Shift+Z` | Annulla / ripeti modifiche al modello   |
 | `Cmd/Ctrl+X` / `C` / `V` / `A` | Taglia / copia / incolla / seleziona tutte le cue |

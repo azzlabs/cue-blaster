@@ -53,7 +53,7 @@ Tracce prese da fonti diverse hanno volumi percepiti molto diversi. Il livellame
 2. **Strumenti → Livella…** (`Cmd/Ctrl+Shift+L`) livella le cue selezionate, la collezione o tutto lo show.
 3. Il guadagno trovato si vede nella sezione **Loudness** dell'inspector e si può togliere. Il **Volume** della cue resta tuo: se una traccia la vuoi 3 dB sotto le altre, abbassa il volume dopo aver livellato.
 
-Il target si sceglie in **Show → Impostazioni dello show…** (`Cmd/Ctrl+,`): −16 LUFS va bene per il live, −23 per il broadcast, −14 per lo streaming. Cambiando il target l'app propone di rilivellare le cue già livellate.
+Il target si sceglie in **Show → Impostazioni dello show…** (`Cmd/Ctrl+Shift+,`): −16 LUFS va bene per il live, −23 per il broadcast, −14 per lo streaming. Cambiando il target l'app propone di rilivellare le cue già livellate.
 
 ## Il compressore
 
@@ -69,7 +69,7 @@ In **Show → Impostazioni dello show…**:
 
 - **Target loudness** del livellamento (e se usarlo per i nuovi show);
 - **Fade di panico**: quanto dura la sfumatura di "Stop tutto" (default 1 s);
-- **Fade-in / Fade-out** proposti alle cue nuove;
+- **Fade-in / Fade-out** proposti alle cue nuove (gli altri default delle cue nuove, come curva o volume, sono nelle [Impostazioni](impostazioni.md#default) dell'app);
 - **Limiter master della sala** (vedi [Uso in scena](uso-in-scena.md#volume-della-sala-e-limiter)).
 
 ## Salvare

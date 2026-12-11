@@ -90,7 +90,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p := &inspectorPanel{m: m}
 	p.title = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	p.title.Truncation = fyne.TextTruncateEllipsis
-	esc := m.panic
+	esc := m.escapeFromField
 
 	// --- intestazione (cue singola)
 	p.name = newFieldEntry(false, func(ids []string, s string) bool {

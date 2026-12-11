@@ -125,5 +125,5 @@ func (c *Core) ensureOutputOp() op {
 	if len(c.show.Settings.VideoOutputs) > 0 {
 		return nil
 	}
-	return opInsertOutput{index: 0, out: show.NewVideoOutput(fmt.Sprintf(DefaultOutputName, 1))}
+	return opInsertOutput{index: 0, out: show.NewVideoOutput(fmt.Sprintf(DefaultOutputName, 1), c.defaults.OutputFit)}
 }

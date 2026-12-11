@@ -21,6 +21,7 @@ type scrubBar struct {
 	hover       float32 // x del puntatore; < 0 = fuori
 	dragging    bool
 	dragT       float64
+	alert       bool
 
 	onSeek func(t float64)
 }
@@ -37,6 +38,14 @@ func (b *scrubBar) set(pos, length float64) {
 	}
 	b.pos, b.length = pos, length
 	b.Refresh()
+}
+
+// setAlert colora di rosso il tempo (lampeggio degli ultimi secondi).
+func (b *scrubBar) setAlert(on bool) {
+	if on != b.alert {
+		b.alert = on
+		b.Refresh()
+	}
 }
 
 func (b *scrubBar) seekable() bool { return b.length > 0 && b.onSeek != nil }
@@ -193,6 +202,10 @@ func (r *scrubRenderer) Refresh() {
 		r.text.Text = formatTime(b.pos) + "  /  −" + formatTime(b.length-b.pos)
 	}
 	r.text.Color = theme.Color(theme.ColorNameForeground)
+	r.text.TextStyle.Bold = b.alert
+	if b.alert {
+		r.text.Color = ColorError
+	}
 	r.tip.Color = theme.Color(theme.ColorNameForeground)
 	r.tipBg.FillColor = theme.Color(theme.ColorNameBackground)
 	r.tipBg.StrokeColor = theme.Color(theme.ColorNameForeground)

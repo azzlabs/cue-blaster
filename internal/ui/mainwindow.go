@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"os"
 	"path/filepath"
 	"runtime"
 	"sync/atomic"
@@ -26,10 +27,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-const (
-	liveFrameTime  = time.Second / 30
-	panicDoubleTap = time.Second
-)
+const liveFrameTime = time.Second / 30
 
 // AudioInfo sono le informazioni dell'uscita audio lette dalla UI.
 type AudioInfo interface {
@@ -74,6 +72,10 @@ type MainWindow struct {
 
 	lastEsc        time.Time
 	shift          bool // Shift premuto (vedi registerKeys)
+	keys           *keyMap
+	settingsWin    fyne.Window
+	settingsUI     *settingsWindow
+	blinkSeconds   float64 // lampeggio del tempo rimanente (0 = no)
 	refreshPending atomic.Bool
 	stop           chan struct{}
 }
@@ -94,6 +96,8 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, version string) 
 	m.snap = c.Snapshot()
 	m.win.SetContent(m.buildContent())
 	m.outputs = newOutputs(m)
+	m.initKeys()
+	m.loadUIPrefs()
 	m.win.SetMainMenu(m.buildMenu())
 	m.win.Resize(fyne.NewSize(1280, 800))
 	m.win.SetMaster()
@@ -391,18 +395,6 @@ func (m *MainWindow) stopSelected(cut bool) {
 	}
 }
 
-// panic: Esc ferma tutto con dissolvenza; due volte entro un secondo, stop secco.
-func (m *MainWindow) panic() {
-	now := time.Now()
-	if now.Sub(m.lastEsc) < panicDoubleTap {
-		m.exec(core.CutAll{})
-		m.lastEsc = time.Time{}
-		return
-	}
-	m.lastEsc = now
-	m.exec(core.StopAll{})
-}
-
 func (m *MainWindow) removeSelected() {
 	ids := m.selectedIDs()
 	if len(ids) == 0 {
@@ -576,66 +568,20 @@ func (m *MainWindow) registerKeys() {
 			}
 		})
 	}
-	c.SetOnTypedKey(func(e *fyne.KeyEvent) {
-		shift := m.shift
-		switch e.Name {
-		case fyne.KeySpace:
-			m.goActive()
-		case fyne.KeyReturn, fyne.KeyEnter:
-			if shift {
-				m.playheadToSelection()
-			} else {
-				m.toggleSelected()
-			}
-		case fyne.KeyEscape:
-			m.panic()
-		case fyne.KeyS:
-			m.stopSelected(shift)
-		case fyne.KeyDelete, fyne.KeyBackspace:
-			m.removeSelected()
-		case fyne.KeyUp:
-			if shift {
-				m.movePlayhead(-1)
-			} else {
-				m.moveSelection(-1)
-			}
-		case fyne.KeyDown:
-			if shift {
-				m.movePlayhead(+1)
-			} else {
-				m.moveSelection(+1)
-			}
-		case fyne.KeyP:
-			if shift {
-				m.exec(core.PauseAll{})
-			} else {
-				m.pauseSelected()
-			}
-		case fyne.KeyI:
-			m.setPointHere(false)
-		case fyne.KeyO:
-			m.setPointHere(true)
-		}
-	})
-	add := func(key fyne.KeyName, mod fyne.KeyModifier, f func()) {
-		c.AddShortcut(&desktop.CustomShortcut{KeyName: key, Modifier: mod}, func(fyne.Shortcut) { f() })
-	}
+	c.SetOnTypedKey(func(e *fyne.KeyEvent) { m.keys.typed(e.Name, m.shift, false) })
 	for i, k := range []fyne.KeyName{fyne.Key1, fyne.Key2, fyne.Key3, fyne.Key4, fyne.Key5, fyne.Key6, fyne.Key7, fyne.Key8, fyne.Key9} {
-		add(k, fyne.KeyModifierShortcutDefault, func() { m.selectCollectionN(i) })
+		c.AddShortcut(&desktop.CustomShortcut{KeyName: k, Modifier: fyne.KeyModifierShortcutDefault},
+			func(fyne.Shortcut) { m.selectCollectionN(i) })
 	}
-	add(fyne.KeyI, fyne.KeyModifierAlt, func() { m.resetPoint(false) })
-	add(fyne.KeyO, fyne.KeyModifierAlt, func() { m.resetPoint(true) })
-	add(fyne.KeyUp, fyne.KeyModifierAlt, func() { m.moveSelected(-1) })
-	add(fyne.KeyDown, fyne.KeyModifierAlt, func() { m.moveSelected(+1) })
-	add(fyne.KeyUp, fyne.KeyModifierShortcutDefault, func() { m.stepMaster(+1) })
-	add(fyne.KeyDown, fyne.KeyModifierShortcutDefault, func() { m.stepMaster(-1) })
+	m.keys.apply()
 
 	// Su macOS le scorciatoie dei menu le gestisce il menu nativo; altrove
-	// vanno registrate anche sulla finestra.
+	// vanno registrate anche sulla finestra (quelle fisse: le azioni
+	// rimappabili le registra keyMap).
 	if runtime.GOOS != "darwin" {
 		for _, menu := range m.menu.Items {
 			for _, it := range menu.Items {
-				if it.Shortcut != nil && it.Action != nil {
+				if it.Shortcut != nil && it.Action != nil && !m.keys.managed(it) {
 					action := it.Action
 					c.AddShortcut(it.Shortcut, func(fyne.Shortcut) { action() })
 				}
@@ -650,7 +596,7 @@ func (m *MainWindow) confirmClose() {
 	switch {
 	case m.snap.Dirty:
 		m.askSaveThen(func() { m.quit() })
-	case len(m.snap.Active) > 0:
+	case len(m.snap.Active) > 0 && m.app.Preferences().BoolWithFallback(prefConfirmQuit, true):
 		dialog.ShowConfirm(i18n.T("confirm.quit_active.title"), i18n.T("confirm.quit_active.body"),
 			func(ok bool) {
 				if ok {
@@ -680,9 +626,6 @@ func (m *MainWindow) DeviceLost(name string) {
 		}
 	})
 }
-
-// OpenAtStartup apre uno show passato da riga di comando.
-func (m *MainWindow) OpenAtStartup(path string) { m.openPath(path) }
 
 // DevSelectFirst seleziona la prima cue della collezione attiva (solo
 // sviluppo: screenshot dell'inspector).
@@ -763,4 +706,32 @@ func (m *MainWindow) selectCollectionN(i int) {
 
 func (m *MainWindow) toggleSceneMode() {
 	m.exec(core.SetSceneMode{On: !m.snap.SceneMode})
+}
+
+// loadUIPrefs rilegge le impostazioni usate a ogni fotogramma.
+func (m *MainWindow) loadUIPrefs() {
+	m.blinkSeconds = m.app.Preferences().FloatWithFallback(prefBlinkSeconds, defaultBlink)
+}
+
+// StartUp apre lo show iniziale: quello passato (path), altrimenti l'ultimo
+// se richiesto dalle impostazioni, altrimenti propone il recupero dello show
+// senza nome. Poi, se richiesto, entra in modalità scena.
+func (m *MainWindow) StartUp(path string) {
+	p := m.app.Preferences()
+	then := func() { // dopo l'apertura: in modalità scena l'apertura è bloccata
+		if p.Bool(PrefStartInScene) {
+			m.exec(core.SetSceneMode{On: true})
+		}
+	}
+	recent := m.recentFiles()
+	if path == "" && p.Bool(PrefReopenLast) && len(recent) > 0 {
+		if _, err := os.Stat(recent[0]); err == nil {
+			path = recent[0]
+		}
+	}
+	if path != "" {
+		m.openPathThen(path, then)
+	} else {
+		m.checkUntitledRecoveryThen(then)
+	}
 }

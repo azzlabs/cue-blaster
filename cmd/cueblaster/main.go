@@ -56,10 +56,8 @@ func main() {
 	c := core.New(audio, i18n.T("show.untitled"), i18n.T("collection.default_name", 1))
 	defer c.Close()
 	c.SetAutoAnalyze(a.Preferences().BoolWithFallback(ui.PrefLoudnessAuto, true))
-	if t := ui.DefaultTarget(a.Preferences()); t != core.DefaultTargetLUFS {
-		_ = c.Execute(core.NewShow{Name: i18n.T("show.untitled"), FirstCollection: i18n.T("collection.default_name", 1),
-			LoudnessTargetLUFS: t})
-	}
+	c.SetDefaults(ui.LoadDefaults(a.Preferences()))
+	c.ApplyShowDefaults()
 	if root := a.Storage().RootURI(); root != nil {
 		if err := os.MkdirAll(root.Path(), 0o755); err == nil {
 			c.SetUntitledAutosave(filepath.Join(root.Path(), "untitled.cueshow"+core.AutosaveSuffix))
@@ -72,11 +70,11 @@ func main() {
 	w := ui.NewMainWindow(a, c, audio, version)
 	audio.OnDeviceLost = func(name string) { w.DeviceLost(name) }
 
+	startPath := ""
 	if len(os.Args) > 1 {
-		w.OpenAtStartup(os.Args[1])
-	} else {
-		w.CheckUntitledRecovery()
+		startPath = os.Args[1]
 	}
+	w.StartUp(startPath)
 	var ww, wh float32
 	if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_WINSIZE"), "%fx%f", &ww, &wh); err == nil {
 		w.Window().Resize(fyne.NewSize(ww, wh))
@@ -120,7 +118,12 @@ func main() {
 		go devAutoplay(c)
 	}
 	if path := os.Getenv("CUEBLASTER_SCREENSHOT"); path != "" {
-		go devScreenshot(w.Window(), path)
+		win := w.Window()
+		var tab int
+		if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_SETTINGS"), "%d", &tab); err == nil { // sviluppo: impostazioni
+			win = w.DevOpenSettings(tab)
+		}
+		go devScreenshot(win, path)
 	}
 	w.Window().ShowAndRun()
 }

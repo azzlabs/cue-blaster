@@ -17,7 +17,7 @@ func TestNewDefaults(t *testing.T) {
 	if !st.Outputs.Main.Enabled || st.Outputs.Preview.Enabled || st.LoudnessTargetLUFS != -16 || st.DefaultFadeOut != 2 || st.PanicFade != 1 {
 		t.Fatalf("default errati: %+v", st)
 	}
-	q := s.NewAudioCue("1", "Apertura", "/a/b.wav")
+	q := s.NewAudioCue("1", "Apertura", "/a/b.wav", DefaultCueDefaults())
 	if q.FadeOut != 2 || q.Follow != FollowNone || q.FadeCurve != "equal_power" || *q.AudioFile != "/a/b.wav" {
 		t.Fatalf("cue nuova errata: %+v", q)
 	}
@@ -30,11 +30,11 @@ func TestSaveLoadRoundTripWithRelativePaths(t *testing.T) {
 
 	s := New("Spettacolo", "Atto 1")
 	c := s.Collections[0]
-	q1 := s.NewAudioCue("1", "Apertura", media)
+	q1 := s.NewAudioCue("1", "Apertura", media, DefaultCueDefaults())
 	q1.VolumeDB = -3
 	lvl := -1.5
 	q1.LevelGainDB = &lvl
-	q2 := s.NewAudioCue("2", "Esterno", outside)
+	q2 := s.NewAudioCue("2", "Esterno", outside, DefaultCueDefaults())
 	c.Cues = append(c.Cues, q1, q2)
 
 	path := filepath.Join(dir, "spettacolo"+Extension)
@@ -72,7 +72,7 @@ func TestSaveAsMovesRelativePaths(t *testing.T) {
 	oldDir, newDir := t.TempDir(), t.TempDir()
 	media := filepath.Join(oldDir, "a.wav")
 	s := New("S", "C")
-	s.Collections[0].Cues = append(s.Collections[0].Cues, s.NewAudioCue("1", "A", "a.wav")) // relativo a oldDir
+	s.Collections[0].Cues = append(s.Collections[0].Cues, s.NewAudioCue("1", "A", "a.wav", DefaultCueDefaults())) // relativo a oldDir
 	s.MakeAbsolute(oldDir)
 	if err := Save(s, filepath.Join(newDir, "s"+Extension)); err != nil {
 		t.Fatal(err)
@@ -111,7 +111,7 @@ func TestNextNumberAndDuration(t *testing.T) {
 		t.Fatal("prima cue: 1")
 	}
 	for _, n := range []string{"1", "2.5", "A3", "7"} {
-		q := s.NewAudioCue(n, n, "x.wav")
+		q := s.NewAudioCue(n, n, "x.wav", DefaultCueDefaults())
 		c.Cues = append(c.Cues, q)
 	}
 	if c.NextNumber() != "8" {

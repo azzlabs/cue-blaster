@@ -7,6 +7,7 @@ Riproduttore musicale e cue launcher desktop per spettacoli ed eventi, scritto i
 - Pulsante GO per il lancio in sequenza, stop / stop secco / panico.
 - Compressore per traccia e livellamento automatico del loudness.
 - Immagini e video come cue, su finestre di uscita separate (senza bordi / tutto schermo).
+- Impostazioni dell'app: default delle nuove cue e dei nuovi show, tema e scala, scorciatoie da tastiera rimappabili.
 - (v2) Controllo in rete: un'istanza slave pilota il master, streaming audio, interfaccia web.
 
 Piattaforme: macOS, Windows, Linux. Formati audio: WAV, MP3, FLAC, OGG Vorbis; immagini e video tramite libVLC 3 (inclusa nei pacchetti macOS e Windows).

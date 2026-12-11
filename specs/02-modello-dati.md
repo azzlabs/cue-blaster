@@ -178,10 +178,15 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 
 Salvate con `fyne.Preferences` (non nello show):
 
-- dimensione del buffer audio (frame) e frequenza di campionamento preferita;
-- file recenti (max 10);
-- loudness target proposto ai nuovi show (default −16 LUFS);
+- dispositivo audio, dimensione del buffer (frame) e frequenza di campionamento preferita;
+- file recenti (max 10), ultima cartella, riapertura dell'ultimo show all'avvio;
+- default dei nuovi show (copiati nello show alla creazione): target loudness (−16 LUFS), fade di panico (1 s), fade-in (0) e fade-out (2 s) proposti, limiter (sì);
+- default delle nuove cue, solo nell'app: volume, curva, fade-out a fine cue, loop, concatenazione, anticipo, durata delle immagini, audio dei video, adattamento; adattamento delle nuove finestre di uscita;
+- tema (scuro / chiaro / sistema) e dimensione dell'interfaccia;
+- comportamento in scena: doppio "stop tutto" = stop secco e sua finestra, lampeggio del tempo rimanente, avvio in modalità scena;
+- scorciatoie rimappate (solo quelle diverse dal default);
 - dimensioni e layout della finestra;
 - conferma alla chiusura con voci attive (default sì);
+- analisi automatica del loudness;
 - limite della cache dei media (default 5 GB; Video → Cache dei media…);
 - (v2) rete: porta, PIN dello slave e del web, abbinamenti salvati (token e impronta del certificato), dispositivo audio locale dello slave.

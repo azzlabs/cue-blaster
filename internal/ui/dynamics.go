@@ -210,7 +210,7 @@ func newCompSection(p *inspectorPanel) *compSection {
 			}
 			return p.update(ids, set(v))
 		})
-		e.onEscape = m.panic
+		e.onEscape = m.escapeFromField
 		s.fields = append(s.fields, compField{entry: e, get: get, set: set, decimals: decimals})
 		s.entries = append(s.entries, e)
 		return widget.NewFormItem(label, e)
