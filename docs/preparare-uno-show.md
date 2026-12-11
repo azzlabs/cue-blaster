@@ -77,7 +77,26 @@ Per le tracce con dinamica troppo ampia (un parlato con picchi, una musica con u
 
 - Scegli un preset (**Leggero**, **Voce/parlato**, **Contenimento**) oppure regola soglia, rapporto, attacco, rilascio, ginocchio e makeup.
 - Mentre la cue suona, il pannello **In riproduzione** mostra quanto il compressore sta riducendo ("rid.", barra arancio).
-- Il compressore abbassa il volume percepito: se la cue era livellata, l'app propone di **rianalizzarla con il compressore**, per trovare il guadagno giusto tenendo conto della compressione. Lo stesso pulsante è nell'inspector.
+- Il **grafico** sotto i parametri mostra come lavora: in orizzontale il livello che entra, in verticale quello che esce. Sotto la soglia (linea gialla) la curva segue la diagonale; sopra si piega, tanto più quanto è alto il rapporto. Mentre la cue suona, un pallino mostra dove si trova il segnale in quel momento.
+- Il compressore abbassa il volume percepito: se la cue era livellata, l'app propone di **rianalizzarla** (pulsante **Rianalizza con elaborazione**), per trovare il guadagno giusto tenendo conto della compressione.
+
+## L'EQ grafico
+
+Nella sezione **EQ grafico** dell'inspector (prima del compressore) ci sono 10 cursori, uno per ottava da 31 Hz a 16 kHz, da −12 a +12 dB. Il grafico sopra mostra la curva risultante.
+
+- Basta muovere un cursore: l'EQ si accende da solo. **Attivo** lo spegne senza perdere le regolazioni, **Togli** lo elimina.
+- Preset pronti: **Taglia i bassi** (toglie rimbombo e colpi sul microfono), **Voce** (taglia i bassi e porta avanti la parola), **Più brillante**, **Più caldo**.
+- Funziona anche mentre la cue suona.
+- Anche l'EQ cambia il volume percepito: dopo averlo regolato usa **Rianalizza con elaborazione**. Finché non lo fai, la colonna LUFS di quella cue mostra "—".
+
+## Copiare compressore ed EQ, preset dello show
+
+Il pulsante **⋯** accanto al menu dei preset (sia del compressore sia dell'EQ):
+
+- **Copia** prende le impostazioni della cue selezionata;
+- seleziona altre cue (anche in un'altra collezione) e scegli **Incolla sulle cue selezionate**;
+- **Salva come preset dello show…** dà un nome alle impostazioni: il preset compare nel menu dei preset di tutte le cue dello show, con una ★, e si salva nel file dello show;
+- **Elimina il preset** quando il menu mostra un preset dello show.
 
 ## Impostazioni dello show
 

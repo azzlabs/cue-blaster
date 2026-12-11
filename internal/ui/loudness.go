@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -306,6 +307,14 @@ func (m *MainWindow) levelText(cues []*show.Cue) string {
 		return i18n.T("inspector.mixed")
 	case v == "":
 		return i18n.T("loudness.not_leveled")
+	}
+	// Con EQ o compressore il livellamento vale per l'elaborazione con cui è
+	// stato fatto.
+	if slices.ContainsFunc(cues, func(q *show.Cue) bool {
+		k := q.ProcessingKey()
+		return k != "" && (q.ProcessedLoudness == nil || q.ProcessedLoudness.Key != k)
+	}) {
+		return i18n.T("loudness.gain_stale", v)
 	}
 	return i18n.T("loudness.gain", v)
 }

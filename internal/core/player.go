@@ -481,6 +481,7 @@ func voiceParams(q *show.Cue) engine.VoiceParams {
 		Curve:        curve,
 		Loop:         q.Loop,
 		Compressor:   compParams(q),
+		EQ:           eqGains(q),
 	}
 }
 

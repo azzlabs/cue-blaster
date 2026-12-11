@@ -67,7 +67,8 @@ Modifica della cue selezionata, in sezioni con titolo (Riproduzione, Immagine/Vi
 - Volume, loop e fine valgono subito anche sulla cue in riproduzione; il cursore del volume va da −∞ (in fondo, −60 dB) a +12 dB.
 - La forma d'onda è scalata sul picco del file, così anche i brani bassi restano leggibili. Il punto di riproduzione si muove sopra.
 - Sezione **Loudness** (anche con più cue): misura (`−14,2 LUFS · picco −1,3 dBTP`, oppure "non misurato", "in analisi…", "vecchia" se inizio o fine sono cambiati; con più cue "N di M misurate"), guadagno di livellamento ("non livellata", "+2,1 dB"), pulsanti **Analizza** (rimisura), **Livella** (al target dello show) e **Azzera** (toglie il livellamento). Livella e Azzera sono bloccati in modalità scena.
-- Sezione **Compressore** (anche con più cue): casella **Attivo**, menu dei preset (o "Personalizzato"), soglia, rapporto, attacco, rilascio, ginocchio e makeup (vuoti se diversi tra le cue), pulsanti **Rianalizza con compressore** (solo se acceso) e **Togli**. I parametri compaiono solo se almeno una cue ha un compressore. Accendendolo su cue già livellate propone di rianalizzarle.
+- Sezione **EQ grafico** (M11b, prima del Compressore): vedi [06](06-dinamica-livellamento.md#eq-grafico).
+- Sezione **Compressore** (anche con più cue): casella **Attivo**, menu dei preset (o "Personalizzato", più i preset dello show con ★), menu **⋯** (copia, incolla, salva come preset, elimina preset, vedi [06](06-dinamica-livellamento.md#copia-e-preset)), soglia, rapporto, attacco, rilascio, ginocchio e makeup (vuoti se diversi tra le cue), il **grafico** della curva con il punto dal vivo, pulsanti **Rianalizza con elaborazione** (solo con EQ o compressore attivi) e **Togli**. I parametri compaiono solo se almeno una cue ha un compressore. Accendendolo su cue già livellate propone di rianalizzarle.
 
 Menu legati al loudness (M5):
 

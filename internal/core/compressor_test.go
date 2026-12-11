@@ -117,10 +117,17 @@ func TestLevelThroughCompressor(t *testing.T) {
 	// Il segnale compresso, con quel guadagno, è al target.
 	q := cue(c, ids[0])
 	// Stima di partenza = guadagno trovato: se è giusto, la ricerca si ferma lì.
-	j := loudJob{path: *q.AudioFile, comp: compParams(q), target: -16, raw: -16 - compressed}
-	g, _, err := levelThroughCompressor(j, nil)
+	j := loudJob{path: *q.AudioFile, proc: true, comp: compParams(q), target: -16, raw: -16 - compressed}
+	g, _, _, err := levelThroughProcessing(j, nil)
 	if err != nil || math.Abs(g-compressed) > 0.15 {
 		t.Fatalf("la misura col guadagno trovato non è al target: %v %v", g, err)
+	}
+	// Il loudness elaborato resta nella cue, legato all'elaborazione.
+	if pl := q.ProcessedLoudness; pl == nil || pl.Key != q.ProcessingKey() || math.Abs(pl.LUFS+16) > 0.2 {
+		t.Fatalf("loudness elaborato: %+v", pl)
+	}
+	if cue(c, ids[1]).ProcessedLoudness != nil {
+		t.Fatal("senza elaborazione niente loudness elaborato")
 	}
 	if s := c.Snapshot(); len(s.Analyzing) != 0 || s.Analysis.Total != 0 {
 		t.Fatalf("analisi finite: %+v %+v", s.Analyzing, s.Analysis)

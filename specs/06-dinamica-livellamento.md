@@ -3,9 +3,10 @@
 Due strumenti diversi, che si combinano:
 
 - il **livellamento** (statico) calcola **un guadagno fisso** per ogni cue, così tutte le tracce hanno lo stesso volume percepito;
-- il **compressore** (dinamico) riduce la differenza tra parti forti e piano **dentro** una traccia.
+- il **compressore** (dinamico) riduce la differenza tra parti forti e piano **dentro** una traccia;
+- l'**EQ grafico** (M11b) corregge il timbro della traccia.
 
-L'ordine nella catena di una voce è: `file → guadagno (volume + livellamento) → fade → compressore → bus dell'uscita → volume master dell'uscita → limiter`.
+L'ordine nella catena di una voce è: `file → guadagno (volume + livellamento) → fade → EQ → compressore → bus dell'uscita → volume master dell'uscita → limiter`.
 
 > Nota: con il fade prima del compressore, durante un fade-out il compressore smette di lavorare man mano che il segnale scende (comportamento naturale). Il guadagno di livellamento prima del compressore fa sì che la soglia agisca su tracce già allineate.
 
@@ -27,7 +28,7 @@ L'ordine nella catena di una voce è: `file → guadagno (volume + livellamento)
 1. analizza le cue senza misura valida, e applica il livellamento quando tutte le misure sono pronte (le cue silenziose, più corte di 400 ms o illeggibili restano fuori e vengono elencate);
 2. per ogni cue calcola `level_gain_db = target − integrated_lufs`;
 3. **limita** il guadagno in modo che `true_peak + level_gain_db ≤ −1 dBTP`, a meno che sia attivo il limiter master (in quel caso il guadagno è applicato pieno e il limiter fa da rete di sicurezza); il limite viene segnalato;
-   - per le cue con **compressore acceso** il guadagno si cerca sul segnale compresso (vedi *Livellare attraverso il compressore*), senza limite sul picco;
+   - per le cue con **compressore o EQ attivi** il guadagno si cerca sul segnale elaborato (vedi *Livellare attraverso il compressore*), senza limite sul picco;
 4. guadagno massimo applicabile: +12 dB;
 5. il guadagno si arrotonda a 0,1 dB; tutte le cue livellate insieme sono un solo passo di annulla.
 
@@ -66,17 +67,46 @@ Compressore feed-forward, stereo collegato (la riduzione è la stessa su L e R p
 - Un parametro modificato su una cue senza compressore lo crea con i valori di default; **Togli** lo elimina (annullabile).
 - Meter della riduzione di guadagno nel pannello "In riproduzione".
 - Niente makeup automatico (va d'accordo male col livellamento): quando si accende il compressore su cue già livellate, l'inspector propone "Rianalizzarle con il compressore?".
+- **Grafico** (M11b) sotto i parametri: curva statica ingresso → uscita (−60…0 dBFS in ingresso, makeup compreso), la retta 1:1 di riferimento e una linea sulla soglia. Mentre la cue selezionata suona (in sala o in cuffia), un punto mostra il livello attuale: uscita = picco della voce, ingresso stimato come uscita − makeup + riduzione in corso.
 
 ### Livellare attraverso il compressore
 
-Il compressore viene dopo il guadagno di livellamento, quindi cambiare il guadagno cambia anche quanto comprime: la relazione tra guadagno e loudness in uscita non è lineare (la pendenza sta tra 1/ratio e 1). Per le cue con compressore acceso il livellamento:
+Il compressore viene dopo il guadagno di livellamento, quindi cambiare il guadagno cambia anche quanto comprime: la relazione tra guadagno e loudness in uscita non è lineare (la pendenza sta tra 1/ratio e 1). Per le cue con compressore o EQ attivi il livellamento (l'EQ entra nella stessa ricerca, prima del compressore):
 
 1. parte dalla stima sul file grezzo (`target − integrated_lufs`);
-2. misura il loudness del segnale **guadagno → compressore** con il render offline (stesso decoder, alla frequenza del file);
+2. misura il loudness del segnale **guadagno → EQ → compressore** con il render offline (stesso decoder, alla frequenza del file);
 3. corregge il guadagno con il metodo delle secanti, fino a 4 misure o a ±0,05 LU dal target; massimo +12 dB (segnalato come limite);
 4. applica il guadagno insieme a quello delle altre cue, in un solo passo di annulla. Se durante la ricerca la cue cambia (file, inizio, fine, compressore) resta fuori ed è elencata.
 
-Il volume della cue non entra nella ricerca (come per il livellamento normale). La misura salvata in `analysis` resta quella del file grezzo. **Rianalizza con compressore** nell'inspector rifà questo livellamento sulle cue selezionate con compressore acceso.
+Il volume della cue non entra nella ricerca (come per il livellamento normale). La misura salvata in `analysis` resta quella del file grezzo; il loudness misurato attraverso l'elaborazione, con il guadagno trovato, si salva in `processed_loudness` insieme a una chiave dell'elaborazione (EQ, compressore, inizio e fine). **Rianalizza con elaborazione** nell'inspector (sezioni EQ e Compressore) rifà questo livellamento sulle cue selezionate con EQ o compressore attivi.
+
+- Colonna **LUFS** della lista per le cue con elaborazione attiva: `processed_loudness + volume` se la chiave corrisponde, altrimenti "—" (elaborazione cambiata dopo il livellamento, o cue mai livellata con l'elaborazione). Nell'inspector il guadagno di livellamento è segnato "EQ o compressore cambiati: rianalizza con elaborazione".
+- Le cue con compressore livellate prima di M11b non hanno `processed_loudness`: mostrano "—" finché non si rianalizzano.
+
+## EQ grafico
+
+EQ a **10 bande d'ottava** per cue (M11b), prima del compressore.
+
+| Campo (`cue.eq`) | Valori | Default |
+| ---------------- | ------ | ------- |
+| `enabled`        | bool   | `true` quando lo si crea |
+| `gains_db`       | 10 valori, −12 … +12 dB, passo 0,5 (arrotondati al decimo) | tutti 0 |
+
+- Bande ISO: 31,5 · 63 · 125 · 250 · 500 Hz · 1 · 2 · 4 · 8 · 16 kHz. Filtri peaking (Audio EQ Cookbook) con Q = √2 (un'ottava), in forma diretta I: si possono cambiare a caldo senza instabilità. Le bande vicine si sommano: con tutte le bande a +6 dB la risposta supera i +6 dB (comportamento normale di un EQ grafico a Q costante). Bande sopra 0,45 × la frequenza di campionamento si saltano.
+- Un EQ spento o piatto non viene calcolato.
+- Inspector, sezione **EQ grafico** (prima del Compressore): **Attivo**, menu dei preset, grafico della risposta (20 Hz – 20 kHz, ±15 dB), 10 cursori verticali con il valore sopra e la frequenza sotto, **Rianalizza con elaborazione**, **Togli**. Muovere un cursore su una cue senza EQ lo crea acceso; con più cue selezionate un cursore cambia solo la sua banda su tutte (le altre restano diverse, "≠").
+- Preset fissi: Piatto, Taglia i bassi, Voce, Più brillante, Più caldo.
+- Accendere l'EQ su cue già livellate propone di rianalizzarle, come il compressore.
+
+## Copia e preset
+
+Per compressore ed EQ, nel menu **⋯** accanto al menu dei preset (M11b):
+
+- **Copia**: copia il compressore (o l'EQ) della prima cue selezionata che ne ha uno, negli appunti dell'app (non nello show).
+- **Incolla sulle cue selezionate**: lo sostituisce intero su tutte le cue selezionate (un passo di annulla).
+- **Salva come preset dello show…**: chiede un nome e salva nello show (`settings.compressor_presets` / `settings.eq_presets`); un nome già usato (senza distinguere maiuscole e minuscole) viene sostituito.
+- **Elimina il preset «…»**: quando il menu mostra un preset dello show.
+- I preset dello show compaiono nel menu dei preset dopo quelli fissi, con una ★; scegliendone uno si applica intero (compreso il makeup) e si accende. Salvare ed eliminare preset sono modifiche annullabili, bloccate in modalità scena.
 
 ## Limiter master
 

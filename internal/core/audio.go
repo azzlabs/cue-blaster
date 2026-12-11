@@ -22,6 +22,7 @@ type Mixer interface {
 	Resume(id engine.VoiceID)
 	SetGain(id engine.VoiceID, db float64)
 	SetCompressor(id engine.VoiceID, p *dsp.CompParams)
+	SetEQ(id engine.VoiceID, g *dsp.EQGains)
 	SetLoop(id engine.VoiceID, on bool)
 	StopAll(fade float64)
 	CutAll()

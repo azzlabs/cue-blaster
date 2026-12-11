@@ -83,6 +83,7 @@ type inspectorPanel struct {
 	listen    []*widget.Button
 	phones    *widget.Button // avvia in cuffia (con il preascolto acceso)
 	trig      *triggerSection
+	eq        *eqSection
 	locked    bool
 
 	waveSrc   string
@@ -241,6 +242,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 
 	// --- compressore e visivo (comuni)
 	p.comp = newCompSection(p)
+	p.eq = newEQSection(p)
 	p.visual = newVisualSection(p)
 
 	// --- taglio rapido (cue singola)
@@ -317,16 +319,18 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove, p.removeAud}
 	p.inputs = append(p.inputs, p.visual.inputs()...)
 	p.inputs = append(p.inputs, p.trig.inputs()...)
+	p.inputs = append(p.inputs, p.eq.inputs()...)
 	for _, e := range p.entries {
 		p.inputs = append(p.inputs, e)
 	}
 
-	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loud, p.comp.root}
+	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loud, p.eq.root, p.comp.root}
 	p.body = container.NewVBox(
 		p.single,
 		inspectorSection(i18n.T("inspector.playback"), p.volForm, common, checks),
 		p.visual.root,
 		loud,
+		p.eq.root,
 		p.comp.root,
 		p.trim,
 		p.trig.root,
@@ -521,6 +525,7 @@ func (p *inspectorPanel) refresh() {
 	p.loudInfo.SetText(p.m.loudnessText(cues))
 	p.levelInfo.SetText(p.m.levelText(cues))
 	p.comp.refresh(cues, ids)
+	p.eq.refresh(cues, ids)
 	p.visual.refresh(cues, ids)
 	p.trig.refresh(cues, ids)
 	hasAudio := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.HasAudioTrack() })
@@ -597,13 +602,19 @@ func (p *inspectorPanel) refreshTrim(q *show.Cue) {
 // updateLive sposta la posizione di riproduzione sulla forma d'onda (~30 Hz).
 func (p *inspectorPanel) updateLive() {
 	if len(p.ids) != 1 {
+		p.comp.graph.setDot(nil)
 		return
 	}
-	if a, ok := p.m.live[p.ids[0]]; ok {
+	a, ok := p.m.live[p.ids[0]]
+	if ok {
 		p.wave.setPlayhead(a.FilePos)
 	} else {
 		p.wave.setPlayhead(-1)
 	}
+	if !ok { // in cuffia
+		a, ok = p.m.livePrev[p.ids[0]]
+	}
+	p.comp.updateLive(a, ok)
 }
 
 func common[T comparable](cues []*show.Cue, get func(q *show.Cue) T) (T, bool) {

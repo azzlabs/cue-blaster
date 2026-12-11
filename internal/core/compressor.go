@@ -2,6 +2,9 @@ package core
 
 import (
 	"fmt"
+	"math"
+	"slices"
+	"strings"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/show"
@@ -126,3 +129,140 @@ func compParams(q *show.Cue) *dsp.CompParams {
 
 // compActive dice se la cue ha un compressore acceso.
 func compActive(q *show.Cue) bool { return q.Compressor != nil && q.Compressor.Enabled }
+
+// ---------------------------------------------------------------- EQ grafico
+
+// validateEQ controlla i campi dell'EQ.
+func validateEQ(f CueFields) error {
+	if f.EQBand != nil && (*f.EQBand < 0 || *f.EQBand >= show.EQBandCount) {
+		return fmt.Errorf("%w: banda dell'EQ", ErrInvalid)
+	}
+	if (f.EQBand == nil) != (f.EQBandDB == nil) {
+		return fmt.Errorf("%w: banda e guadagno dell'EQ vanno insieme", ErrInvalid)
+	}
+	inRange := func(v float64) bool { return v >= -dsp.EQMaxDB && v <= dsp.EQMaxDB }
+	if f.EQBandDB != nil && !inRange(*f.EQBandDB) {
+		return fmt.Errorf("%w: le bande dell'EQ vanno da %g a +%g dB", ErrInvalid, -dsp.EQMaxDB, dsp.EQMaxDB)
+	}
+	if f.EQ != nil {
+		for _, v := range f.EQ.GainsDB {
+			if !inRange(v) {
+				return fmt.Errorf("%w: le bande dell'EQ vanno da %g a +%g dB", ErrInvalid, -dsp.EQMaxDB, dsp.EQMaxDB)
+			}
+		}
+	}
+	return nil
+}
+
+func (f CueFields) eqEdited() bool {
+	return f.EQEnabled != nil || f.EQBand != nil || f.EQ != nil || f.ClearEQ
+}
+
+// applyEQ applica a q i campi dell'EQ e scrive l'inverso in inv.
+func applyEQ(q *show.Cue, f CueFields, inv *CueFields) {
+	if !f.eqEdited() {
+		return
+	}
+	if q.EQ != nil {
+		old := *q.EQ
+		inv.EQ = &old
+	} else {
+		inv.ClearEQ = true
+	}
+	switch {
+	case f.ClearEQ:
+		q.EQ = nil
+		return
+	case f.EQ != nil:
+		e := *f.EQ
+		q.EQ = &e
+	case q.EQ == nil:
+		q.EQ = &show.EQ{Enabled: true}
+	}
+	if f.EQBand != nil {
+		q.EQ.GainsDB[*f.EQBand] = math.Round(*f.EQBandDB*10) / 10
+	}
+	if f.EQEnabled != nil {
+		q.EQ.Enabled = *f.EQEnabled
+	}
+}
+
+// eqGains restituisce i guadagni dell'EQ attivo della cue (nil se spento o
+// piatto).
+func eqGains(q *show.Cue) *dsp.EQGains {
+	if !q.EQ.Active() {
+		return nil
+	}
+	g := dsp.EQGains(q.EQ.GainsDB)
+	return &g
+}
+
+// processingActive dice se la cue ha EQ o compressore attivi.
+func processingActive(q *show.Cue) bool { return compActive(q) || q.EQ.Active() }
+
+// EQPreset è un preset di EQ proposto nell'inspector.
+type EQPreset struct {
+	Key     string // chiave di traduzione: eq.preset.<Key>
+	GainsDB [show.EQBandCount]float64
+}
+
+// EQPresets sono i preset di EQ proposti nell'inspector.
+var EQPresets = []EQPreset{
+	{Key: "flat"},
+	{Key: "lowcut", GainsDB: [10]float64{-12, -9, -4}},
+	{Key: "voice", GainsDB: [10]float64{-12, -8, -3, 0, 0, 1, 3, 3, 1, 0}},
+	{Key: "bright", GainsDB: [10]float64{0, 0, 0, 0, 0, 0, 1, 2, 3, 4}},
+	{Key: "warm", GainsDB: [10]float64{0, 2, 2, 1, 0, 0, -1, -2, -2, -2}},
+}
+
+// ---------------------------------------------------------------- preset dello show
+
+func (c *Core) saveCompPresetLocked(x SaveCompressorPreset) error {
+	name := strings.TrimSpace(x.Name)
+	if name == "" {
+		return fmt.Errorf("%w: il preset deve avere un nome", ErrInvalid)
+	}
+	list := slices.Clone(c.show.Settings.CompPresets)
+	p := show.CompPreset{Name: name, Compressor: x.Compressor}
+	p.Compressor.Enabled = true
+	if i := slices.IndexFunc(list, func(p show.CompPreset) bool { return strings.EqualFold(p.Name, name) }); i >= 0 {
+		list[i] = p
+	} else {
+		list = append(list, p)
+	}
+	return c.doLocked(opSetPresets{comp: &list}, "")
+}
+
+func (c *Core) saveEQPresetLocked(x SaveEQPreset) error {
+	name := strings.TrimSpace(x.Name)
+	if name == "" {
+		return fmt.Errorf("%w: il preset deve avere un nome", ErrInvalid)
+	}
+	if err := validateEQ(CueFields{EQ: &x.EQ}); err != nil {
+		return err
+	}
+	list := slices.Clone(c.show.Settings.EQPresets)
+	p := show.EQPreset{Name: name, EQ: x.EQ}
+	p.EQ.Enabled = true
+	if i := slices.IndexFunc(list, func(p show.EQPreset) bool { return strings.EqualFold(p.Name, name) }); i >= 0 {
+		list[i] = p
+	} else {
+		list = append(list, p)
+	}
+	return c.doLocked(opSetPresets{eq: &list}, "")
+}
+
+func (c *Core) removePresetLocked(x RemovePreset) error {
+	if x.EQ {
+		list := slices.DeleteFunc(slices.Clone(c.show.Settings.EQPresets), func(p show.EQPreset) bool { return p.Name == x.Name })
+		if len(list) == len(c.show.Settings.EQPresets) {
+			return ErrNotFound
+		}
+		return c.doLocked(opSetPresets{eq: &list}, "")
+	}
+	list := slices.DeleteFunc(slices.Clone(c.show.Settings.CompPresets), func(p show.CompPreset) bool { return p.Name == x.Name })
+	if len(list) == len(c.show.Settings.CompPresets) {
+		return ErrNotFound
+	}
+	return c.doLocked(opSetPresets{comp: &list}, "")
+}

@@ -115,6 +115,15 @@ Dettagli in [10](10-controllo-esterno.md).
 - Scheda **Controllo esterno** con monitor dei messaggi; indicatore nella barra di stato.
 - CI e pacchetti: dipendenza da ALSA su Linux, verifica della compilazione cgo di rtmidi sui tre sistemi.
 
+### M11b — EQ grafico e preset
+
+Chiesto prima della prova manuale della v1.
+
+- EQ grafico a 10 bande d'ottava per cue, prima del compressore, a caldo (vedi [06](06-dinamica-livellamento.md#eq-grafico)).
+- Grafico del compressore (curva statica e punto dal vivo).
+- Copia/incolla di compressore ed EQ tra cue e preset salvati nello show.
+- Livellamento attraverso EQ e compressore ("Rianalizza con elaborazione"), con il loudness elaborato salvato nella cue e usato dalla colonna LUFS.
+
 ## v2 — Controllo in rete
 
 Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
@@ -160,7 +169,7 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 - Routing multicanale (uscite oltre la coppia stereo).
 - Cue gruppo (contenitore di cue, apribile in lista).
 - Hotkey da tastiera per cue (soundboard); feedback OSC e LED dei controller MIDI; velocity → volume.
-- Pan per cue, EQ semplice, crossfade di loop.
+- Pan per cue, crossfade di loop.
 - Target di livellamento per collezione, "Raccogli show".
 - AAC/M4A: con libVLC presente si possono estrarre come l'audio dei video, senza ffmpeg.
 - Video: dissolvenza incrociata tra visivi, livelli sovrapposti, audio esterno su un video, miniature live nel pannello "Uscite video".

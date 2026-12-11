@@ -81,6 +81,7 @@ type VoiceParams struct {
 	Loop         bool
 	Marks        []float64       // secondi dall'inizio della clip: generano EventMark (solo al primo passaggio)
 	Compressor   *dsp.CompParams // nil = nessun compressore
+	EQ           *dsp.EQGains    // nil = nessun EQ (prima del compressore)
 }
 
 // voice è lo stato di una voce. I campi non atomici appartengono al thread
@@ -118,6 +119,7 @@ type voice struct {
 	nextMark int
 
 	comp *dsp.Compressor // sempre presente; da spento è neutro e viene saltato
+	eq   *dsp.EQ         // sempre presente; piatto viene saltato
 
 	done   bool
 	reason EndReason
@@ -266,6 +268,10 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 	if comp.Idle() {
 		comp = nil
 	}
+	eq := v.eq
+	if eq.Idle() {
+		eq = nil
+	}
 	for i := range n {
 		g := v.gain.Next() * v.curve.Shape(v.env) * v.declick.Next()
 
@@ -282,6 +288,9 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 		}
 
 		l, r := src[2*i]*float32(g), src[2*i+1]*float32(g)
+		if eq != nil {
+			l, r = eq.Process(l, r)
+		}
 		if comp != nil {
 			l, r = comp.Process(l, r)
 		}

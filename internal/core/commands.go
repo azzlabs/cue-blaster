@@ -150,6 +150,16 @@ type CueFields struct {
 	CompMakeupDB    *float64         `json:"comp_makeup_db,omitempty"`
 	Compressor      *show.Compressor `json:"compressor,omitempty"`
 	ClearCompressor bool             `json:"clear_compressor,omitempty"`
+	// EQ grafico: EQBand + EQBandDB cambiano una banda (creando l'EQ piatto e
+	// acceso se la cue non ce l'ha), EQ lo sostituisce intero, ClearEQ lo toglie.
+	EQEnabled *bool    `json:"eq_enabled,omitempty"`
+	EQBand    *int     `json:"eq_band,omitempty"`
+	EQBandDB  *float64 `json:"eq_band_db,omitempty"`
+	EQ        *show.EQ `json:"eq,omitempty"`
+	ClearEQ   bool     `json:"clear_eq,omitempty"`
+	// Loudness misurato attraverso l'elaborazione (dal livellamento).
+	ProcessedLoudness      *show.ProcessedLoudness `json:"processed_loudness,omitempty"`
+	ClearProcessedLoudness bool                    `json:"clear_processed_loudness,omitempty"`
 	// Visivo (vedi specs/08-video.md). VisualFile su una cue senza visivo lo
 	// aggiunge (cue immagine + audio); ClearVisual lo toglie. AudioFile ""
 	// toglie l'audio a una cue che ha un visivo.
@@ -193,6 +203,28 @@ type SetCuePointHere struct {
 type AuditionCue struct {
 	ID  string `json:"id"`
 	End bool   `json:"end"`
+}
+
+// --- preset dello show
+
+// SaveCompressorPreset salva nello show un compressore con un nome (se il
+// nome esiste già lo sostituisce).
+type SaveCompressorPreset struct {
+	Name       string          `json:"name"`
+	Compressor show.Compressor `json:"compressor"`
+}
+
+// SaveEQPreset salva nello show un EQ con un nome (se il nome esiste già lo
+// sostituisce).
+type SaveEQPreset struct {
+	Name string  `json:"name"`
+	EQ   show.EQ `json:"eq"`
+}
+
+// RemovePreset toglie dallo show un preset di compressore (EQ false) o di EQ.
+type RemovePreset struct {
+	Name string `json:"name"`
+	EQ   bool   `json:"eq"`
 }
 
 // --- loudness
@@ -428,6 +460,9 @@ func (SetPreviewVolume) commandName() string        { return "set_preview_volume
 func (SetPreview) commandName() string              { return "set_preview" }
 func (SetPreviewRoom) commandName() string          { return "set_preview_room" }
 func (TogglePreviewCue) commandName() string        { return "toggle_preview_cue" }
+func (SaveCompressorPreset) commandName() string    { return "save_compressor_preset" }
+func (SaveEQPreset) commandName() string            { return "save_eq_preset" }
+func (RemovePreset) commandName() string            { return "remove_preset" }
 func (StartCue) commandName() string                { return "start_cue" }
 func (TriggerCues) commandName() string             { return "trigger_cues" }
 func (SetOutputDevice) commandName() string         { return "set_output_device" }

@@ -32,6 +32,8 @@ L'applicazione apre **uno show alla volta** (come VLC apre una playlist). Le col
 | `loudness_target_lufs` | float   | `-16`      | Riferimento del livellamento automatico; i nuovi show prendono il default dalle impostazioni dell'app |
 | `default_fade_in`      | float s | `0`        | Valori proposti alle nuove cue                                              |
 | `default_fade_out`     | float s | `2.0`      |                                                                             |
+| `compressor_presets`   | [{name, compressor}] | assente | Preset di compressore dello show (M11b), vedi [06](06-dinamica-livellamento.md#copia-e-preset) |
+| `eq_presets`           | [{name, eq}] | assente   | Preset di EQ dello show (M11b)                                              |
 
 ### Output
 
@@ -100,6 +102,8 @@ Il playhead **non** si salva nel file: alla riapertura è sulla prima cue.
 | `trigger`         | Trigger \| assente | assente    | Nota, CC o Program Change MIDI che avvia la cue (M11); via OSC le cue si raggiungono per numero. Vedi [10](10-controllo-esterno.md#trigger-delle-cue) |
 | `trigger_mode`    | enum             | `restart`    | Cosa fa il trigger se la cue è già attiva: `restart`, `toggle`, `hold`. Assente = `restart`       |
 | `compressor`      | Compressor \| null | `null`     | Vedi [06](06-dinamica-livellamento.md)                                                          |
+| `eq`              | EQ \| assente   | assente      | EQ grafico a 10 bande (M11b): `{"enabled": true, "gains_db": [10 valori]}`. Vedi [06](06-dinamica-livellamento.md#eq-grafico) |
+| `processed_loudness` | {key, lufs} \| assente | assente | Loudness misurato attraverso EQ e compressore al livellamento; vale finché `key` corrisponde all'elaborazione attuale |
 | `analysis`        | Analysis \| null | `null`       | Cache dei risultati di analisi della traccia audio                                              |
 
 Guadagno effettivo della cue = `volume_db + (level_gain_db ?? 0)`.

@@ -140,6 +140,9 @@ func validateFields(f CueFields) error {
 	if f.Follow != nil && *f.Follow != show.FollowNone && *f.Follow != show.FollowAfter && *f.Follow != show.FollowWith {
 		return bad("concatenazione")
 	}
+	if err := validateEQ(f); err != nil {
+		return err
+	}
 	if f.MIDITrigger != nil && !f.MIDITrigger.Valid() {
 		return bad("trigger MIDI")
 	}
@@ -272,6 +275,20 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	}
 
 	applyCompressor(q, f, &inv)
+	applyEQ(q, f, &inv)
+	if f.ProcessedLoudness != nil || f.ClearProcessedLoudness {
+		if q.ProcessedLoudness != nil {
+			old := *q.ProcessedLoudness
+			inv.ProcessedLoudness = &old
+		} else {
+			inv.ClearProcessedLoudness = true
+		}
+		q.ProcessedLoudness = nil
+		if f.ProcessedLoudness != nil {
+			pl := *f.ProcessedLoudness
+			q.ProcessedLoudness = &pl
+		}
+	}
 
 	c.play.cueEditedLocked(q, f)
 	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() {
@@ -304,6 +321,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"vaudio", f.UseVideoAudio != nil},
 		{"xothers", f.StopOthers != nil}, {"xonother", f.StopOnOtherStart != nil},
 		{"trig", f.MIDITrigger != nil || f.ClearTrigger}, {"tmode", f.TriggerMode != nil},
+		{"eq", f.EQEnabled != nil || f.EQ != nil || f.ClearEQ}, {fmt.Sprintf("eqb%d", derefInt(f.EQBand)), f.EQBand != nil},
 	} {
 		if x.set {
 			b.WriteString(x.name)
@@ -576,4 +594,33 @@ func (o opSetSettings) apply(c *Core) (op, error) {
 		c.applyMasterLocked()
 	}
 	return inv, nil
+}
+
+// opSetPresets sostituisce i preset dello show (compressore o EQ).
+type opSetPresets struct {
+	comp *[]show.CompPreset
+	eq   *[]show.EQPreset
+}
+
+func (o opSetPresets) apply(c *Core) (op, error) {
+	s := &c.show.Settings
+	var inv opSetPresets
+	if o.comp != nil {
+		old := slices.Clone(s.CompPresets)
+		inv.comp = &old
+		s.CompPresets = slices.Clone(*o.comp)
+	}
+	if o.eq != nil {
+		old := slices.Clone(s.EQPresets)
+		inv.eq = &old
+		s.EQPresets = slices.Clone(*o.eq)
+	}
+	return inv, nil
+}
+
+func derefInt(p *int) int {
+	if p == nil {
+		return -1
+	}
+	return *p
 }

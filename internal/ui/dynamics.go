@@ -2,7 +2,9 @@ package ui
 
 import (
 	"image/color"
+	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -14,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/show"
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
@@ -155,7 +158,10 @@ type compSection struct {
 	fields   []compField
 	relevel  *widget.Button
 	remove   *widget.Button
-	presetLb []string
+	presetLb []string // preset fissi
+	options  []string // preset fissi + preset dello show
+	more     *widget.Button
+	graph    *curvePlot
 	root     fyne.CanvasObject
 }
 
@@ -186,14 +192,19 @@ func newCompSection(p *inspectorPanel) *compSection {
 		if p.syncing {
 			return
 		}
-		i := slices.Index(s.presetLb, label)
-		if i < 0 {
+		hadActive := slices.ContainsFunc(p.cues, func(q *show.Cue) bool { return q.Compressor != nil && q.Compressor.Enabled })
+		var f core.CueFields
+		if i := slices.Index(s.presetLb, label); i >= 0 {
+			f = core.CompressorPresets[i].Fields()
+			on := true
+			f.CompEnabled = &on // scegliere un preset accende il compressore
+		} else if sp := s.showPreset(label); sp != nil {
+			c := sp.Compressor
+			c.Enabled = true
+			f.Compressor = &c
+		} else {
 			return
 		}
-		hadActive := slices.ContainsFunc(p.cues, func(q *show.Cue) bool { return q.Compressor != nil && q.Compressor.Enabled })
-		f := core.CompressorPresets[i].Fields()
-		on := true
-		f.CompEnabled = &on // scegliere un preset accende il compressore
 		if p.update(p.ids, f) && !hadActive {
 			s.offerRelevel()
 		}
@@ -237,20 +248,98 @@ func newCompSection(p *inspectorPanel) *compSection {
 	s.remove = widget.NewButtonWithIcon(i18n.T("compressor.remove"), theme.ContentClearIcon(), func() {
 		p.update(p.ids, core.CueFields{ClearCompressor: true})
 	})
-	s.params = container.NewVBox(form, container.NewGridWithColumns(2, s.relevel, s.remove),
+	s.graph = newCompPlot()
+	s.params = container.NewVBox(form, s.graph, container.NewGridWithColumns(2, s.relevel, s.remove),
 		hint(i18n.T("compressor.hint")))
+	s.more = moreButton(m, s.menu)
 	s.root = inspectorSection(i18n.T("inspector.compressor"),
-		container.NewBorder(nil, nil, s.enabled, nil, s.preset),
+		container.NewBorder(nil, nil, s.enabled, s.more, s.preset),
 		s.params,
 	)
 	return s
+}
+
+// showPreset restituisce il preset dello show con l'etichetta label.
+func (s *compSection) showPreset(label string) *show.CompPreset {
+	name, ok := strings.CutPrefix(label, showPresetPrefix)
+	if !ok {
+		return nil
+	}
+	for _, sp := range s.p.m.snap.Show.Settings.CompPresets {
+		if sp.Name == name {
+			return &sp
+		}
+	}
+	return nil
+}
+
+// first è il compressore della prima cue selezionata che ne ha uno.
+func (s *compSection) first() *show.Compressor {
+	for _, q := range s.p.cues {
+		if q.Compressor != nil {
+			return q.Compressor
+		}
+	}
+	return nil
+}
+
+// menu è il menu "⋯": copia, incolla, salva come preset, elimina preset.
+func (s *compSection) menu() []*fyne.MenuItem {
+	m, p := s.p.m, s.p
+	cur := s.first()
+	locked := m.snap.SceneMode
+	items := []*fyne.MenuItem{
+		menuItem(i18n.T("preset.copy"), cur == nil, func() {
+			c := *cur
+			m.compClip = &c
+			m.showInfo(i18n.T("preset.copied_comp"))
+		}),
+		menuItem(i18n.T("preset.paste", len(p.ids)), m.compClip == nil || locked, func() {
+			c := *m.compClip
+			if p.update(p.ids, core.CueFields{Compressor: &c}) && c.Enabled {
+				s.offerRelevel()
+			}
+		}),
+		fyne.NewMenuItemSeparator(),
+		menuItem(i18n.T("preset.save_as"), cur == nil || locked, func() {
+			c := *cur
+			m.askPresetName(i18n.T("preset.save_comp_title"), func(name string) {
+				m.exec(core.SaveCompressorPreset{Name: name, Compressor: c})
+			})
+		}),
+	}
+	if sp := s.showPreset(s.preset.Selected); sp != nil {
+		name := sp.Name
+		items = append(items, menuItem(i18n.T("preset.remove", name), locked, func() {
+			m.exec(core.RemovePreset{Name: name})
+		}))
+	}
+	return items
+}
+
+// updateLive muove il punto dal vivo sul grafico: livello in ingresso
+// (stimato da uscita, makeup e riduzione) e livello in uscita.
+func (s *compSection) updateLive(a core.ActiveCue, ok bool) {
+	c := s.first()
+	if !ok || c == nil || !c.Enabled || len(s.p.ids) != 1 || a.Peak <= 0 {
+		s.graph.setDot(nil)
+		return
+	}
+	out := 20 * math.Log10(a.Peak)
+	in := out - c.MakeupDB + a.Reduction
+	if in < -60 {
+		s.graph.setDot(nil)
+		return
+	}
+	d := [2]float64{in, out}
+	s.graph.setDot(&d)
 }
 
 // activeIDs sono le cue selezionate con il compressore acceso.
 func (s *compSection) activeIDs() []string {
 	var ids []string
 	for _, q := range s.p.cues {
-		if q.Compressor != nil && q.Compressor.Enabled {
+		if q.ProcessingKey() != "" { // compressore o EQ attivi
 			ids = append(ids, q.ID)
 		}
 	}
@@ -279,6 +368,11 @@ func (s *compSection) offerRelevel() {
 
 func (s *compSection) refresh(cues []*show.Cue, ids []string) {
 	mixed := i18n.T("inspector.mixed")
+	s.options = slices.Clone(s.presetLb)
+	for _, sp := range s.p.m.snap.Show.Settings.CompPresets {
+		s.options = append(s.options, showPresetPrefix+sp.Name)
+	}
+	s.preset.SetOptions(s.options)
 	bindCheck(s.enabled, cues, func(q *show.Cue) bool { return q.Compressor != nil && q.Compressor.Enabled })
 
 	var withComp []*show.Cue
@@ -306,6 +400,11 @@ func (s *compSection) refresh(cues []*show.Cue, ids []string) {
 			sel = i
 		}
 	}
+	for i, sp := range s.p.m.snap.Show.Settings.CompPresets {
+		if !slices.ContainsFunc(withComp, func(q *show.Cue) bool { return !sameComp(*q.Compressor, sp.Compressor) }) {
+			sel = len(s.presetLb) + i
+		}
+	}
 	if sel >= 0 {
 		s.preset.SetSelectedIndex(sel)
 	} else {
@@ -316,4 +415,16 @@ func (s *compSection) refresh(cues []*show.Cue, ids []string) {
 	} else {
 		s.relevel.Hide()
 	}
+	s.graph.setComp(compParamsOf(*withComp[0].Compressor))
+}
+
+// sameComp confronta due compressori ignorando acceso/spento.
+func sameComp(a, b show.Compressor) bool {
+	a.Enabled, b.Enabled = false, false
+	return a == b
+}
+
+func compParamsOf(c show.Compressor) dsp.CompParams {
+	return dsp.CompParams{ThresholdDB: c.ThresholdDB, Ratio: c.Ratio, AttackMS: c.AttackMS,
+		ReleaseMS: c.ReleaseMS, KneeDB: c.KneeDB, MakeupDB: c.MakeupDB}
 }

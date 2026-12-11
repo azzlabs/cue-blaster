@@ -34,6 +34,22 @@ type Settings struct {
 	LoudnessTargetLUFS float64       `json:"loudness_target_lufs"`
 	DefaultFadeIn      float64       `json:"default_fade_in"`
 	DefaultFadeOut     float64       `json:"default_fade_out"`
+	// Preset di compressore ed EQ salvati nello show (vedi
+	// specs/06-dinamica-livellamento.md#copia-e-preset).
+	CompPresets []CompPreset `json:"compressor_presets,omitempty"`
+	EQPresets   []EQPreset   `json:"eq_presets,omitempty"`
+}
+
+// CompPreset è un compressore con un nome, salvato nello show.
+type CompPreset struct {
+	Name       string     `json:"name"`
+	Compressor Compressor `json:"compressor"`
+}
+
+// EQPreset è un EQ con un nome, salvato nello show.
+type EQPreset struct {
+	Name string `json:"name"`
+	EQ   EQ     `json:"eq"`
 }
 
 // Outputs sono le uscite audio dello show.
@@ -118,7 +134,12 @@ type Cue struct {
 	Trigger     *Trigger    `json:"trigger,omitempty"`
 	TriggerMode string      `json:"trigger_mode,omitempty"`
 	Compressor  *Compressor `json:"compressor"`
-	Analysis    *Analysis   `json:"analysis"`
+	// EQ grafico (prima del compressore); assente = nessuno.
+	EQ *EQ `json:"eq,omitempty"`
+	// ProcessedLoudness: loudness misurato attraverso EQ e compressore quando
+	// la cue è stata livellata con l'elaborazione accesa.
+	ProcessedLoudness *ProcessedLoudness `json:"processed_loudness,omitempty"`
+	Analysis          *Analysis          `json:"analysis"`
 }
 
 // Trigger è il comando esterno legato a una cue (vedi
@@ -193,6 +214,43 @@ type Compressor struct {
 	ReleaseMS   float64 `json:"release_ms"`
 	KneeDB      float64 `json:"knee_db"`
 	MakeupDB    float64 `json:"makeup_db"`
+}
+
+// EQBandCount è il numero di bande dell'EQ grafico.
+const EQBandCount = 10
+
+// EQ è l'EQ grafico a 10 bande d'ottava di una cue (31,5 Hz … 16 kHz).
+type EQ struct {
+	Enabled bool                 `json:"enabled"`
+	GainsDB [EQBandCount]float64 `json:"gains_db"`
+}
+
+// Active dice se l'EQ è acceso e non piatto.
+func (e *EQ) Active() bool { return e != nil && e.Enabled && e.GainsDB != [EQBandCount]float64{} }
+
+// ProcessedLoudness è il risultato del livellamento attraverso
+// l'elaborazione della cue: vale finché la chiave non cambia.
+type ProcessedLoudness struct {
+	Key  string  `json:"key"`  // vedi Cue.ProcessingKey
+	LUFS float64 `json:"lufs"` // con il guadagno di livellamento, senza il volume
+}
+
+// ProcessingKey descrive l'elaborazione attiva della cue (EQ e compressore)
+// e il tratto di file: "" senza elaborazione.
+func (q *Cue) ProcessingKey() string {
+	comp := q.Compressor != nil && q.Compressor.Enabled
+	if !comp && !q.EQ.Active() {
+		return ""
+	}
+	key := fmt.Sprintf("%g-%g", q.Start, q.EndSeconds())
+	if comp {
+		c := *q.Compressor
+		key += fmt.Sprintf("|c%g,%g,%g,%g,%g,%g", c.ThresholdDB, c.Ratio, c.AttackMS, c.ReleaseMS, c.KneeDB, c.MakeupDB)
+	}
+	if q.EQ.Active() {
+		key += fmt.Sprintf("|e%v", q.EQ.GainsDB)
+	}
+	return key
 }
 
 // Analysis è la cache dei dati del file audio.

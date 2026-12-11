@@ -87,7 +87,17 @@ func main() {
 		w.Window().Resize(fyne.NewSize(ww, wh))
 	}
 	if sel := os.Getenv("CUEBLASTER_SELECT"); sel != "" {
-		go func() { time.Sleep(1500 * time.Millisecond); w.DevSelectFirst(sel == "bottom") }()
+		go func() {
+			time.Sleep(1500 * time.Millisecond)
+			switch sel {
+			case "bottom":
+				w.DevSelectFirstAt("comp")
+			case "eq":
+				w.DevSelectFirstAt("eq")
+			default:
+				w.DevSelectFirstAt("")
+			}
+		}()
 	}
 	if os.Getenv("CUEBLASTER_LEVEL") != "" {
 		go devLevel(c)

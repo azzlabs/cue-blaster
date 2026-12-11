@@ -67,6 +67,8 @@ type MainWindow struct {
 	selCueID  string                    // cue principale della selezione (ancora per Shift+click)
 	sel       map[string]bool           // cue selezionate (contiene selCueID)
 	clipboard []show.Cue                // cue copiate
+	compClip  *show.Compressor          // compressore copiato
+	eqClip    *show.EQ                  // EQ copiato
 
 	menu      *fyne.MainMenu
 	sidebar   *collectionsPanel
@@ -706,15 +708,25 @@ func (m *MainWindow) DeviceLost(name string) {
 // DevSelectFirst seleziona la prima cue della collezione attiva (solo
 // sviluppo: screenshot dell'inspector).
 func (m *MainWindow) DevSelectFirst(scrollBottom bool) {
+	m.DevSelectFirstAt(map[bool]string{true: "comp"}[scrollBottom])
+}
+
+// DevSelectFirstAt seleziona la prima cue e scorre l'inspector fino alla
+// sezione indicata ("comp", "eq"; "" = in cima). Solo sviluppo.
+func (m *MainWindow) DevSelectFirstAt(section string) {
 	fyne.Do(func() {
 		if c := m.collection(); c != nil && len(c.Cues) > 0 {
 			m.selectCue(c.Cues[0].ID)
 		}
 	})
-	if scrollBottom {
+	if section != "" {
 		time.Sleep(500 * time.Millisecond)
-		fyne.Do(func() { // fino alla sezione del compressore
-			m.inspector.scroll.ScrollToOffset(fyne.NewPos(0, m.inspector.comp.root.Position().Y))
+		fyne.Do(func() {
+			target := m.inspector.comp.root
+			if section == "eq" {
+				target = m.inspector.eq.root
+			}
+			m.inspector.scroll.ScrollToOffset(fyne.NewPos(0, target.Position().Y))
 		})
 	}
 }

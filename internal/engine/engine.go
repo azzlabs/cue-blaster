@@ -67,6 +67,7 @@ const (
 	cmdStopAll
 	cmdCutAll
 	cmdComp
+	cmdEQ
 )
 
 type command struct {
@@ -78,6 +79,7 @@ type command struct {
 	flag   bool
 	s      *stream
 	comp   dsp.CompParams
+	eq     dsp.EQGains
 }
 
 // Engine è il mixer multi-voce. Implementa Renderer: va collegato al bus di
@@ -183,6 +185,11 @@ func (e *Engine) Start(c *Clip, p VoiceParams) (VoiceID, error) {
 		cp = *p.Compressor
 	}
 	v.comp = dsp.NewCompressor(cp, e.rate)
+	var eq dsp.EQGains
+	if p.EQ != nil {
+		eq = *p.EQ
+	}
+	v.eq = dsp.NewEQ(eq, e.rate)
 
 	fadeIn, fadeOut := e.secondsToFrames(p.FadeIn), e.secondsToFrames(p.FadeOut)
 	if p.FadeOutAtEnd && !p.Loop && fadeOut > 0 {
@@ -251,6 +258,15 @@ func (e *Engine) SetCompressor(id VoiceID, p *dsp.CompParams) {
 		cp = *p
 	}
 	e.cmds <- command{kind: cmdComp, id: id, comp: cp}
+}
+
+// SetEQ cambia i guadagni dell'EQ di una voce (nil = spento).
+func (e *Engine) SetEQ(id VoiceID, g *dsp.EQGains) {
+	var eq dsp.EQGains
+	if g != nil {
+		eq = *g
+	}
+	e.cmds <- command{kind: cmdEQ, id: id, eq: eq}
 }
 
 // SetLoop attiva o disattiva il loop di una voce.
@@ -409,6 +425,8 @@ func (e *Engine) apply(c command) {
 		v.gain.Set(c.value, v.rampFrames(gainRampSeconds))
 	case cmdComp:
 		v.comp.SetParams(c.comp)
+	case cmdEQ:
+		v.eq.SetGains(c.eq)
 	case cmdLoop:
 		v.loop = c.flag
 		v.loopPub.Store(c.flag)

@@ -543,7 +543,11 @@ func (m *MainWindow) selectChain(id string) {
 func withAlpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
 
 // effectiveLUFS è il loudness che si sentirà: quello misurato più volume e
-// livellamento ("…" in analisi, "—" se non misurato, vuoto senza audio).
+// livellamento ("…" in analisi, "—" se non misurato, vuoto senza audio). Con
+// EQ o compressore attivi vale la misura fatta attraverso l'elaborazione al
+// livellamento, più il volume; se l'elaborazione è cambiata da allora (o la
+// cue non è stata livellata con l'elaborazione) è "—" fino al prossimo
+// livellamento.
 func effectiveLUFS(q *show.Cue, analyzing bool) string {
 	switch {
 	case !q.HasAudioTrack():
@@ -554,6 +558,13 @@ func effectiveLUFS(q *show.Cue, analyzing bool) string {
 		return "—"
 	case q.VolumeDB <= show.MinVolumeDB:
 		return "−∞"
+	}
+	if key := q.ProcessingKey(); key != "" {
+		pl := q.ProcessedLoudness
+		if pl == nil || pl.Key != key {
+			return "—"
+		}
+		return formatSigned(pl.LUFS+q.VolumeDB, 1, false)
 	}
 	return formatSigned(*q.Analysis.IntegratedLUFS+q.GainDB(), 1, false)
 }

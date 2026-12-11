@@ -218,6 +218,9 @@ func (p *previewPlayer) cueEditedLocked(q *show.Cue, f CueFields) {
 	if f.compressorEdited() {
 		p.mixer.SetCompressor(vid, compParams(q))
 	}
+	if f.eqEdited() {
+		p.mixer.SetEQ(vid, eqGains(q))
+	}
 }
 
 // seek sposta una voce in cuffia (senza il lock del nucleo, come player.seek).

@@ -324,6 +324,12 @@ func (c *Core) Execute(cmd Command) error {
 			return c.prev.pauseLocked(x.ID)
 		}
 		return c.play.pauseCueLocked(x.ID)
+	case SaveCompressorPreset:
+		return c.saveCompPresetLocked(x)
+	case SaveEQPreset:
+		return c.saveEQPresetLocked(x)
+	case RemovePreset:
+		return c.removePresetLocked(x)
 	case StartCue:
 		return c.play.restartLocked(x.ID)
 	case TriggerCues:
@@ -386,7 +392,7 @@ func isEdit(cmd Command) bool {
 	switch cmd.(type) {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection, SetCollectionBackground,
 		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
-		LevelCues, UpdateShowSettings, RelinkMissing, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput:
+		LevelCues, UpdateShowSettings, RelinkMissing, SaveCompressorPreset, SaveEQPreset, RemovePreset, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput:
 		return true
 	}
 	return false

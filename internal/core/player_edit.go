@@ -53,6 +53,9 @@ func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
 	if f.compressorEdited() {
 		p.mixer.SetCompressor(vid, compParams(q))
 	}
+	if f.eqEdited() {
+		p.mixer.SetEQ(vid, eqGains(q))
+	}
 	if f.End != nil && q.End != nil && !p.stopping[q.ID] {
 		if v, ok := p.voiceStatus(q.ID); ok && p.offset[vid]+v.Position >= *q.End {
 			p.stopCueLocked(q.ID)
