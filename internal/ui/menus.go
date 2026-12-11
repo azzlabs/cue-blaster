@@ -176,7 +176,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.level = m.keys.item("level")
 	refs.autoAnalyze = item(i18n.T("menu.tools.auto_analyze"), m.toggleAutoAnalyze)
 	tools := fyne.NewMenu(i18n.T("menu.tools"), analyze, refs.level, fyne.NewMenuItemSeparator(), refs.autoAnalyze)
-	help := fyne.NewMenu(i18n.T("menu.help"), item(i18n.T("menu.help.about"), func() {
+	help := fyne.NewMenu(i18n.T("menu.help"), m.keys.item("help"), fyne.NewMenuItemSeparator(), item(i18n.T("menu.help.about"), func() {
 		dialog.ShowInformation(i18n.T("app.title"), i18n.T("app.about", m.version), m.win)
 	}))
 

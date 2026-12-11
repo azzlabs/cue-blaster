@@ -195,6 +195,7 @@ func (m *MainWindow) initKeys() {
 	add(view, "bring_here", func() { m.outputs.bringAllHere() }, false, kb(fyne.KeyH, cmd|alt))
 	add(view, "identify", func() { m.outputs.identify() }, false)
 	add(view, "toggle_theme", m.toggleTheme, false)
+	add(view, "help", m.openHelp, false, kb(fyne.KeyF1, 0))
 	k.load()
 	m.keys = k
 }

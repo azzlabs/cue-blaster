@@ -69,6 +69,7 @@ type MainWindow struct {
 	clipboard []show.Cue                // cue copiate
 	sections  []*collapsible            // sezioni dell'inspector
 	panels    *panels
+	helpWin   *helpWindow
 	compClip  *show.Compressor // compressore copiato
 	eqClip    *show.EQ         // EQ copiato
 

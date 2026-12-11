@@ -97,6 +97,15 @@ GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop
 
 Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.
 
+## Guida
+
+**Aiuto → Guida di Cue Blaster** (`F1`, rimappabile) apre una finestra con le guide di `docs/`, incorporate nel binario (pacchetto `docs`, `go:embed`): l'app non dipende dalla cartella sul disco. La guida alla compilazione (`compilazione.md`) è per chi sviluppa e non compare; le righe che la citano si tolgono.
+
+- A sinistra l'indice: le guide nell'ordine del README (che fa da introduzione), ognuna con i suoi paragrafi (titoli `##`). Un click mostra la guida e scorre al paragrafo.
+- Sopra l'indice la **ricerca**: lascia solo guide e paragrafi che contengono il testo, con il numero di paragrafi trovati.
+- A destra il testo formattato (titoli, elenchi, tabelle, codice). I link alle altre guide restano nella finestra, anche verso un paragrafo (`uso-in-scena.md#preascolto-in-cuffia`; un'ancora di un titolo `###` porta al paragrafo che lo contiene); i link esterni si aprono nel browser; quelli a file che l'app non contiene (specifiche) diventano testo.
+- Una sola finestra: riaprirla la porta davanti.
+
 ## Impostazioni
 
 **Show → Impostazioni…** (`Cmd/Ctrl+,`) apre una finestra separata con le impostazioni dell'app (salvate con `fyne.Preferences`, valgono per tutti gli show). Ogni modifica si applica e si salva subito; i campi numerici con `Invio` o uscendo dal campo. Le schede, a sinistra:
@@ -151,6 +160,7 @@ Azioni e default:
 | `Cmd/Ctrl+S`, `O`, `N` | Salva, apri, nuovo show                    |
 | `Cmd/Ctrl+Shift+,` | Impostazioni dello show                        |
 | `Cmd/Ctrl+,`       | Impostazioni (fissa)                           |
+| `F1`               | Guida                                          |
 | `Cmd/Ctrl+Shift+L` | Livella…                                       |
 | `Cmd/Ctrl+Z` / `Shift+Z` | Annulla / ripeti modifiche al modello   |
 | `Cmd/Ctrl+X` / `C` / `V` / `A` | Taglia / copia / incolla / seleziona tutte le cue |
