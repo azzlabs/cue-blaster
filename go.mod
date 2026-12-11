@@ -9,6 +9,7 @@ require (
 	github.com/gen2brain/malgo v0.11.28
 	github.com/gopxl/beep/v2 v2.1.1
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef
+	gitlab.com/gomidi/midi/v2 v2.3.24
 )
 
 require (

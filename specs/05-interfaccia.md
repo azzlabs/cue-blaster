@@ -81,7 +81,7 @@ Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, fi
 
 Sezione **Riproduzione**: la concatenazione è un menu (Nessuna / Dopo la fine / Insieme) con accanto il campo che le serve: **anticipo** per "Dopo la fine", **ritardo** per "Insieme". Con il preascolto attivo, il pulsante 🎧 **Avvia / ferma in cuffia** sta sotto "Ascolta inizio/fine" (che allora suonano in cuffia).
 
-Sezione **Controllo esterno** (M11): il trigger MIDI/OSC della cue (es. "Nota C3 · can. 1"), **Impara**, togli, e il comportamento se la cue è già attiva (riavvia / ferma / tieni premuto). Vedi [10](10-controllo-esterno.md).
+Sezione **Controllo esterno** (M11, dopo il taglio rapido): il trigger MIDI della cue (es. "Nota 60 (C3) · can. 1"), **Impara**, **Togli**, e **Se già attiva** (Riavvia / Ferma / Tieni premuto). Vedi [10](10-controllo-esterno.md).
 
 ### Barra di trasporto
 
@@ -102,7 +102,7 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
   - *Nuove cue* (solo nell'app, non nello show): volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo, esclusività (ferma le altre: no; si ferma quando ne parte un'altra: sì).
   - *Nuove immagini, video e finestre*: durata delle immagini (vuoto = finché non viene fermata), uso dell'audio dei video, adattamento delle cue (default "come la finestra"), adattamento delle nuove finestre di uscita. Le immagini senza audio non prendono il loop.
 - **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio. Gruppo **Preascolto** (M10): attivo, dispositivo della cuffia (errore se è quello della sala), sala in cuffia, limiter della cuffia (salvato nello show, come il volume della cuffia), stato del dispositivo. Il menu **Audio** ha "Preascolto in cuffia…" (apre questa scheda), "Sala in cuffia" e il volume della cuffia ±1 dB; la barra di stato mostra il dispositivo della cuffia.
-- **Controllo esterno** (M11): ingressi MIDI, OSC e comandi globali con MIDI Learn, vedi [10](10-controllo-esterno.md#impostazioni).
+- **Controllo esterno** (M11, ultima scheda): ingressi MIDI, comandi globali con Impara, OSC e monitor, vedi [10](10-controllo-esterno.md#impostazioni).
 - **Aspetto**: tema scuro / chiaro / come il sistema (il menu Vista → Tema chiaro alterna scuro e chiaro); dimensione dell'interfaccia 90–150% (scala tutte le misure del tema e le colonne della lista).
 - **In scena**: "Stop tutto" premuto due volte entro N s (default 1) diventa stop secco (disattivabile; non vale per il pulsante ■ della barra); lampeggio del tempo rimanente nel pannello "In riproduzione" negli ultimi N s (default 10, 0 = mai: il tempo diventa rosso e lampeggia, non in pausa); avvio in modalità scena (dopo l'apertura dello show).
 - **Scorciatoie**: vedi sotto.

@@ -47,7 +47,7 @@ Gli indirizzi `/cue/…` senza collezione cercano nella collezione attiva. Un in
 
 Ogni cue può avere un **trigger** MIDI (`trigger` nel file, vedi [02](02-modello-dati.md#cue)): `{"midi": {"type": "note" | "cc" | "program", "channel": 0–16, "number": 0–127}}`, con `channel` 0 = qualsiasi.
 
-- Si imposta nell'inspector, sezione **Controllo esterno**: **Impara** (il prossimo messaggio MIDI ricevuto diventa il trigger; `Esc` o un secondo click annulla), togli, e il menu del comportamento. Con più cue selezionate si imposta il comportamento, non il trigger.
+- Si imposta nell'inspector, sezione **Controllo esterno**: **Impara** (il prossimo messaggio MIDI ricevuto diventa il trigger: una pressione, o un CC qualsiasi; un secondo click o il cambio di selezione annulla), togli, e il menu **Se già attiva** con il comportamento. Con più cue selezionate si imposta il comportamento, non il trigger.
 - I trigger valgono su **tutte le collezioni**, non solo su quella attiva (modalità "soundboard").
 - Lo stesso messaggio può essere il trigger di più cue: partono tutte, come un lancio unico (vedi [04](04-cue-riproduzione.md#esclusività)). Impara avvisa se il messaggio è già usato da un'altra cue o da un comando globale; i **comandi globali hanno la precedenza**.
 - Un avvio da trigger è un **avvio diretto**: non muove il playhead, applica esclusività e concatenazione.
@@ -77,7 +77,8 @@ Mappati nelle impostazioni dell'app (dipendono dal controller, non dallo show), 
 | Sala in cuffia (alterna) | pulsante |
 | Master sala, Master cuffia | **fader**: un CC 0–127 mappato sulla scala del fader dell'interfaccia (0 = −∞, 127 = +6 dB) |
 
-- Un comando a pulsante agisce alla pressione.
+- Un comando a pulsante agisce alla pressione. Gli id sono quelli delle scorciatoie da tastiera, quindi il comportamento è lo stesso (es. il doppio "stop tutto").
+- Impara su un comando globale toglie il messaggio a un altro comando globale che lo usava. Un fader accetta solo un CC.
 - Per i fader non c'è "pickup": il primo movimento del controller porta subito il volume al suo valore.
 - Il doppio "stop tutto" entro la finestra delle impostazioni diventa stop secco anche da MIDI e OSC, come da tastiera.
 
@@ -85,11 +86,18 @@ Mappati nelle impostazioni dell'app (dipendono dal controller, non dallo show), 
 
 Scheda **Controllo esterno** nella finestra delle impostazioni dell'app:
 
-- **MIDI**: attivo (default sì); elenco degli ingressi trovati con una spunta ciascuno; tabella dei comandi globali con Impara / togli / ripristina.
+- **MIDI**: attivo (default sì); elenco degli ingressi trovati con una spunta ciascuno; tabella dei comandi globali con Impara / togli.
 - **OSC**: attivo (default no), porta, solo da questo computer, l'indirizzo a cui mandare i messaggi (`IP:porta` di questo computer) e l'avviso sulla mancanza di autenticazione. Se la porta è occupata: errore accanto al campo, il resto dell'app funziona.
 - **Monitor**: gli ultimi 20 messaggi ricevuti (MIDI e OSC), con l'azione eseguita oppure "nessuna corrispondenza". Serve per capire cosa manda un controller.
 
-Nella barra di stato, quando MIDI o OSC sono attivi, un indicatore `MIDI` / `OSC` si accende brevemente a ogni messaggio ricevuto.
+Nella barra di stato, quando MIDI o OSC sono attivi, un indicatore `MIDI` / `OSC` si accende brevemente a ogni messaggio ricevuto; `OSC` è rosso se il server non è partito (porta occupata).
+
+## Implementazione
+
+- `internal/control`: `ParseMIDI`, `ParseOSC`, `Router` (comandi globali, trigger, indirizzi OSC, Impara, monitor), `MIDIInputs` (binding rtmidi incluso in gomidi, `drivers/rtmididrv/imported/rtmidi`: il driver gomidi non serve) e `OSCServer`.
+- La collezione attiva vive nell'interfaccia: il router la chiede all'app (`Host`), che esegue anche i comandi globali sul thread della UI.
+- Nucleo: `TriggerCues{IDs, Release}` (un lancio per pressione) e `StartCue` (OSC `/cue/{n}/start`).
+- I messaggi MIDI arrivano dal thread del driver: si copiano in una coda (512) letta da una goroutine; se la coda è piena il messaggio si perde, il driver non aspetta mai.
 
 ## Test
 

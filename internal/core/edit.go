@@ -140,6 +140,12 @@ func validateFields(f CueFields) error {
 	if f.Follow != nil && *f.Follow != show.FollowNone && *f.Follow != show.FollowAfter && *f.Follow != show.FollowWith {
 		return bad("concatenazione")
 	}
+	if f.MIDITrigger != nil && !f.MIDITrigger.Valid() {
+		return bad("trigger MIDI")
+	}
+	if f.TriggerMode != nil && !slices.Contains(show.TriggerModes, *f.TriggerMode) {
+		return bad("comportamento del trigger")
+	}
 	if f.Color != nil && !slices.Contains(show.CueColors, *f.Color) {
 		return bad("colore")
 	}
@@ -230,6 +236,27 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	inv.FollowDelay = swapField(&q.FollowDelay, f.FollowDelay)
 	inv.StopOthers = swapField(&q.StopOthers, f.StopOthers)
 	inv.StopOnOtherStart = swapField(&q.StopOnOtherStart, f.StopOnOtherStart)
+	if f.TriggerMode != nil {
+		old := q.Mode()
+		inv.TriggerMode = &old
+		q.TriggerMode = *f.TriggerMode
+		if q.TriggerMode == show.TriggerRestart {
+			q.TriggerMode = "" // il default non si scrive nel file
+		}
+	}
+	if f.MIDITrigger != nil || f.ClearTrigger {
+		if old := q.MIDITrigger(); old != nil {
+			t := *old
+			inv.MIDITrigger = &t
+		} else {
+			inv.ClearTrigger = true
+		}
+		q.Trigger = nil
+		if f.MIDITrigger != nil {
+			t := *f.MIDITrigger
+			q.Trigger = &show.Trigger{MIDI: &t}
+		}
+	}
 	if f.LevelGainDB != nil || f.ClearLevelGain {
 		if q.LevelGainDB != nil {
 			old := *q.LevelGainDB
@@ -276,6 +303,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
 		{"vaudio", f.UseVideoAudio != nil},
 		{"xothers", f.StopOthers != nil}, {"xonother", f.StopOnOtherStart != nil},
+		{"trig", f.MIDITrigger != nil || f.ClearTrigger}, {"tmode", f.TriggerMode != nil},
 	} {
 		if x.set {
 			b.WriteString(x.name)

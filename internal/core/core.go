@@ -324,6 +324,10 @@ func (c *Core) Execute(cmd Command) error {
 			return c.prev.pauseLocked(x.ID)
 		}
 		return c.play.pauseCueLocked(x.ID)
+	case StartCue:
+		return c.play.restartLocked(x.ID)
+	case TriggerCues:
+		return c.play.triggerLocked(x.IDs, x.Release)
 	case TogglePreviewCue:
 		return c.prev.toggleLocked(x.ID)
 	case PauseAll:

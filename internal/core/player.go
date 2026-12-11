@@ -72,9 +72,10 @@ type player struct {
 	// Lanci (vedi specs/04-cue-riproduzione.md#esclusività): un avvio da GO,
 	// avvio diretto o controllo esterno più le cue che fa partire per
 	// concatenazione. Le cue dello stesso lancio non si fermano tra loro.
-	launch    uint64            // lancio in corso (0 = nessuno)
-	launchSeq uint64            // ultimo lancio assegnato
-	launches  map[string]uint64 // cue attive → loro lancio
+	launch    uint64                    // lancio in corso (0 = nessuno)
+	launchSeq uint64                    // ultimo lancio assegnato
+	launches  map[string]uint64         // cue attive → loro lancio
+	holds     map[string]engine.VoiceID // trigger "tieni premuto": voce partita alla pressione
 
 	clips    map[string]*clipEntry
 	cueVoice map[string]engine.VoiceID
@@ -108,6 +109,7 @@ func newPlayer(c *Core) *player {
 		stopping:  map[string]bool{},
 		follows:   map[engine.VoiceID]bool{},
 		launches:  map[string]uint64{},
+		holds:     map[string]engine.VoiceID{},
 		visualSeq: map[string]uint64{},
 		videos:    map[string]*videoAudio{},
 		xsem:      make(chan struct{}, extractWorkers),

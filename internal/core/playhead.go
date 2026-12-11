@@ -173,3 +173,50 @@ func (p *player) followNextLocked(cueID string) (warn string) {
 	}
 	return ""
 }
+
+// triggerLocked è la pressione (o il rilascio) del trigger delle cue ids,
+// ognuna con il suo comportamento (vedi
+// specs/10-controllo-esterno.md#trigger-delle-cue). Le cue che partono alla
+// stessa pressione sono un solo lancio.
+func (p *player) triggerLocked(ids []string, release bool) error {
+	if !release && p.launch == 0 {
+		p.launchSeq++
+		p.launch = p.launchSeq
+		defer func() { p.launch = 0 }()
+	}
+	var errs []error
+	for _, id := range ids {
+		q, _, _ := p.c.show.FindCue(id)
+		if q == nil {
+			continue
+		}
+		var err error
+		switch q.Mode() {
+		case show.TriggerToggle:
+			if !release {
+				err = p.toggleLocked(id)
+			}
+		case show.TriggerHold:
+			if release {
+				// Si ferma solo la voce partita da questa pressione: se nel
+				// frattempo la cue è stata riavviata da altro, niente.
+				if vid, ok := p.holds[id]; ok && p.cueVoice[id] == vid && !p.stopping[id] {
+					p.stopCueLocked(id)
+				}
+				delete(p.holds, id)
+				continue
+			}
+			if err = p.restartLocked(id); err == nil {
+				p.holds[id] = p.cueVoice[id]
+			}
+		default:
+			if !release {
+				err = p.restartLocked(id)
+			}
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", q.Name, err))
+		}
+	}
+	return errors.Join(errs...)
+}

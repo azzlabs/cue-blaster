@@ -87,6 +87,8 @@ type MainWindow struct {
 	keys           *keyMap
 	settingsWin    fyne.Window
 	settingsUI     *settingsWindow
+	ext            *external // MIDI e OSC
+	statusRight    *fyne.Container
 	blinkSeconds   float64 // lampeggio del tempo rimanente (0 = no)
 	refreshPending atomic.Bool
 	stop           chan struct{}
@@ -111,6 +113,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo
 	m.win.SetContent(m.buildContent())
 	m.outputs = newOutputs(m)
 	m.initKeys()
+	m.startExternal()
 	m.loadUIPrefs()
 	m.win.SetMainMenu(m.buildMenu())
 	m.win.Resize(fyne.NewSize(1280, 800))
@@ -133,6 +136,7 @@ func (m *MainWindow) Window() fyne.Window { return m.win }
 func (m *MainWindow) quit() {
 	close(m.stop)
 	m.outputs.close()
+	m.ext.close()
 	m.win.SetCloseIntercept(nil)
 	m.win.Close()
 }
@@ -161,7 +165,9 @@ func (m *MainWindow) buildContent() fyne.CanvasObject {
 
 	m.status = widget.NewLabel("")
 	m.status.Truncation = fyne.TextTruncateEllipsis
-	bottom := container.NewVBox(widget.NewSeparator(), m.transport.object(), widget.NewSeparator(), m.status)
+	m.statusRight = container.NewHBox()
+	bottom := container.NewVBox(widget.NewSeparator(), m.transport.object(), widget.NewSeparator(),
+		container.NewBorder(nil, nil, nil, m.statusRight, m.status))
 	return container.NewBorder(nil, bottom, nil, nil, main)
 }
 
@@ -370,6 +376,7 @@ func (m *MainWindow) runLive() {
 				m.active.update(live, now)
 				m.cues.updateLive()
 				m.inspector.updateLive()
+				m.ext.updateActivity(now)
 				m.outPanel.updateOnAir()
 				if slowTick {
 					m.refreshStatus()

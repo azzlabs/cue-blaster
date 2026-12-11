@@ -111,10 +111,67 @@ type Cue struct {
 	FollowDelay float64 `json:"follow_delay,omitempty"`
 	// Esclusività: StopOthers ferma tutte le altre cue quando questa parte;
 	// StopOnOtherStart ferma questa quando ne parte un'altra.
-	StopOthers       bool        `json:"stop_others"`
-	StopOnOtherStart bool        `json:"stop_on_other_start"`
-	Compressor       *Compressor `json:"compressor"`
-	Analysis         *Analysis   `json:"analysis"`
+	StopOthers       bool `json:"stop_others"`
+	StopOnOtherStart bool `json:"stop_on_other_start"`
+	// Trigger: messaggio MIDI che avvia la cue (M11); TriggerMode: cosa fa
+	// se la cue è già attiva ("" = TriggerRestart).
+	Trigger     *Trigger    `json:"trigger,omitempty"`
+	TriggerMode string      `json:"trigger_mode,omitempty"`
+	Compressor  *Compressor `json:"compressor"`
+	Analysis    *Analysis   `json:"analysis"`
+}
+
+// Trigger è il comando esterno legato a una cue (vedi
+// specs/10-controllo-esterno.md#trigger-delle-cue).
+type Trigger struct {
+	MIDI *MIDITrigger `json:"midi,omitempty"`
+}
+
+// MIDITrigger è un messaggio MIDI: tipo, canale (1–16, 0 = qualsiasi) e
+// numero (nota, controller o programma).
+type MIDITrigger struct {
+	Type    string `json:"type"` // MIDINote, MIDICC, MIDIProgram
+	Channel int    `json:"channel"`
+	Number  int    `json:"number"`
+}
+
+// Tipi di messaggio MIDI dei trigger.
+const (
+	MIDINote    = "note"
+	MIDICC      = "cc"
+	MIDIProgram = "program"
+)
+
+// Comportamenti del trigger se la cue è già attiva.
+const (
+	TriggerRestart = "restart"
+	TriggerToggle  = "toggle"
+	TriggerHold    = "hold"
+)
+
+// TriggerModes sono i comportamenti ammessi, nell'ordine dell'interfaccia.
+var TriggerModes = []string{TriggerRestart, TriggerToggle, TriggerHold}
+
+// Valid dice se il trigger MIDI è ben formato.
+func (t MIDITrigger) Valid() bool {
+	return (t.Type == MIDINote || t.Type == MIDICC || t.Type == MIDIProgram) &&
+		t.Channel >= 0 && t.Channel <= 16 && t.Number >= 0 && t.Number <= 127
+}
+
+// Mode restituisce il comportamento del trigger (default TriggerRestart).
+func (q *Cue) Mode() string {
+	if q.TriggerMode == "" {
+		return TriggerRestart
+	}
+	return q.TriggerMode
+}
+
+// MIDITrigger restituisce il trigger MIDI della cue (nil se non ce l'ha).
+func (q *Cue) MIDITrigger() *MIDITrigger {
+	if q.Trigger == nil {
+		return nil
+	}
+	return q.Trigger.MIDI
 }
 
 // Visual è il media visivo di una cue (M8).

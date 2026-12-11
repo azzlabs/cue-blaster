@@ -115,6 +115,18 @@ type keyAction struct {
 
 func (a *keyAction) label() string { return i18n.T("action." + a.id) }
 
+// labelOr restituisce l'etichetta dell'azione, o id se l'azione non esiste
+// (es. i fader MIDI, che non sono scorciatoie).
+func (a *keyAction) labelOr(id string) string {
+	if a == nil {
+		return actionLabel(id)
+	}
+	return a.label()
+}
+
+// actionLabel è l'etichetta di un'azione per id.
+func actionLabel(id string) string { return i18n.T("action." + id) }
+
 // keyMap è l'elenco delle azioni con le combinazioni correnti.
 type keyMap struct {
 	m       *MainWindow

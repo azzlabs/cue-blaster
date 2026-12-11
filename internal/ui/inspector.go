@@ -82,6 +82,7 @@ type inspectorPanel struct {
 	replace   *widget.Button
 	listen    []*widget.Button
 	phones    *widget.Button // avvia in cuffia (con il preascolto acceso)
+	trig      *triggerSection
 	locked    bool
 
 	waveSrc   string
@@ -303,6 +304,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	})
 	p.notes.SetMinRowsVisible(3)
 	p.notesBx = inspectorSection(i18n.T("inspector.notes"), p.notes)
+	p.trig = newTriggerSection(m)
 
 	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.delay, p.start, p.end, p.notes}
 	for _, e := range p.entries {
@@ -314,6 +316,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, p.stopOther, p.stopOnOth, replace, level, clearLevel,
 		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove, p.removeAud}
 	p.inputs = append(p.inputs, p.visual.inputs()...)
+	p.inputs = append(p.inputs, p.trig.inputs()...)
 	for _, e := range p.entries {
 		p.inputs = append(p.inputs, e)
 	}
@@ -326,6 +329,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		loud,
 		p.comp.root,
 		p.trim,
+		p.trig.root,
 		inspectorSection(i18n.T("inspector.color"), swatchRow),
 		p.notesBx,
 	)
@@ -518,6 +522,7 @@ func (p *inspectorPanel) refresh() {
 	p.levelInfo.SetText(p.m.levelText(cues))
 	p.comp.refresh(cues, ids)
 	p.visual.refresh(cues, ids)
+	p.trig.refresh(cues, ids)
 	hasAudio := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.HasAudioTrack() })
 	for _, o := range p.audioOnly {
 		if hasAudio {

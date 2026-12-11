@@ -130,6 +130,10 @@ type CueFields struct {
 	// Esclusività (vedi show.Cue).
 	StopOthers       *bool `json:"stop_others,omitempty"`
 	StopOnOtherStart *bool `json:"stop_on_other_start,omitempty"`
+	// Trigger MIDI (M11): MIDITrigger lo imposta, ClearTrigger lo toglie.
+	MIDITrigger  *show.MIDITrigger `json:"midi_trigger,omitempty"`
+	ClearTrigger bool              `json:"clear_trigger,omitempty"`
+	TriggerMode  *string           `json:"trigger_mode,omitempty"`
 	// LevelGainDB imposta il guadagno di livellamento; ClearLevelGain lo
 	// toglie (la cue torna "non livellata").
 	LevelGainDB    *float64 `json:"level_gain_db,omitempty"`
@@ -330,6 +334,20 @@ type SeekCue struct {
 	Preview  bool    `json:"preview,omitempty"` // la voce in cuffia
 }
 
+// StartCue avvia una cue senza toccare il playhead; se è già attiva la
+// riavvia come il GO (OSC /cue/{n}/start).
+type StartCue struct {
+	ID string `json:"id"`
+}
+
+// TriggerCues è la pressione (o, con Release, il rilascio) del trigger delle
+// cue IDs, ognuna con il suo trigger_mode. Le cue che partono insieme sono
+// un solo lancio (vedi specs/10-controllo-esterno.md#trigger-delle-cue).
+type TriggerCues struct {
+	IDs     []string `json:"ids"`
+	Release bool     `json:"release,omitempty"`
+}
+
 // TogglePreviewCue avvia la cue in cuffia (preascolto) o, se ci sta già
 // suonando, la ferma (vedi specs/04-cue-riproduzione.md#avvio-in-cuffia).
 type TogglePreviewCue struct {
@@ -410,6 +428,8 @@ func (SetPreviewVolume) commandName() string        { return "set_preview_volume
 func (SetPreview) commandName() string              { return "set_preview" }
 func (SetPreviewRoom) commandName() string          { return "set_preview_room" }
 func (TogglePreviewCue) commandName() string        { return "toggle_preview_cue" }
+func (StartCue) commandName() string                { return "start_cue" }
+func (TriggerCues) commandName() string             { return "trigger_cues" }
 func (SetOutputDevice) commandName() string         { return "set_output_device" }
 func (SetBufferFrames) commandName() string         { return "set_buffer_frames" }
 func (SetTestTone) commandName() string             { return "set_test_tone" }

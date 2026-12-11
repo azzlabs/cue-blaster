@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -27,6 +28,7 @@ type settingsWindow struct {
 	p       fyne.Preferences
 	refresh []func() // da richiamare quando lo stato cambia da fuori (menu)
 	keyRows []func()
+	poll    []func() // da richiamare periodicamente (ingressi MIDI, monitor)
 	tabs    *container.AppTabs
 }
 
@@ -56,12 +58,32 @@ func (m *MainWindow) openSettings() {
 		container.NewTabItemWithIcon(i18n.T("prefs.appearance"), theme.ColorPaletteIcon(), s.page(s.appearance())),
 		container.NewTabItemWithIcon(i18n.T("prefs.scene"), theme.MediaPlayIcon(), s.page(s.scene())),
 		container.NewTabItemWithIcon(i18n.T("prefs.keys"), theme.ComputerIcon(), s.page(s.shortcuts())),
+		container.NewTabItemWithIcon(i18n.T("prefs.external"), theme.MediaMusicIcon(), s.page(s.external())),
 	)
 	tabs.SetTabLocation(container.TabLocationLeading)
 	s.tabs = tabs
 	s.win.SetContent(tabs)
 	s.win.Resize(fyne.NewSize(820, 600))
+	stopPoll := make(chan struct{})
+	go func() {
+		t := time.NewTicker(500 * time.Millisecond)
+		defer t.Stop()
+		for {
+			select {
+			case <-stopPoll:
+				return
+			case <-t.C:
+				fyne.Do(func() {
+					for _, f := range s.poll {
+						f()
+					}
+				})
+			}
+		}
+	}()
 	s.win.SetCloseIntercept(func() {
+		close(stopPoll)
+		m.ext.router.Learn(nil)
 		m.keys.setLearning(false)
 		m.settingsWin, m.settingsUI = nil, nil
 		s.win.Close()
