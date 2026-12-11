@@ -4,8 +4,8 @@ Website = "https://github.com/azzlabs/cue-blaster"
 Icon = "Icon.png"
 Name = "Cue Blaster"
 ID = "com.azzlabs.cueblaster"
-Version = "0.7.0"
-Build = 5
+Version = "1.0.0"
+Build = 10
 
 [LinuxAndBSD]
 GenericName = "Cue launcher"
