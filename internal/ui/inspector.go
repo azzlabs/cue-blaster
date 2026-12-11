@@ -62,7 +62,10 @@ type inspectorPanel struct {
 	curve     *widget.Select
 	atEnd     *widget.Check
 	loop      *widget.Check
-	follow    *widget.Check
+	follow    *widget.Select
+	overForm  *widget.Form
+	delayForm *widget.Form
+	delay     *fieldEntry
 	stopOther *widget.Check // ferma le altre quando parte
 	stopOnOth *widget.Check // si ferma quando ne parte un'altra
 	overlap   *fieldEntry
@@ -174,16 +177,17 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 			m.win.Canvas().Unfocus()
 		}
 	})
-	p.follow = widget.NewCheck(i18n.T("inspector.follow"), func(on bool) {
-		if !p.syncing {
-			v := show.FollowNone
-			if on {
-				v = show.FollowAfter
-			}
-			p.update(p.ids, core.CueFields{Follow: &v})
-			m.win.Canvas().Unfocus()
+	followLabels := []string{i18n.T("inspector.chain.none"), i18n.T("inspector.chain.after"), i18n.T("inspector.chain.with")}
+	p.follow = widget.NewSelect(followLabels, func(s string) {
+		if p.syncing {
+			return
 		}
+		if i := slices.Index(followLabels, s); i >= 0 {
+			p.update(p.ids, core.CueFields{Follow: &followModes[i]})
+		}
+		m.win.Canvas().Unfocus()
 	})
+	p.follow.PlaceHolder = i18n.T("inspector.mixed")
 	p.stopOther = widget.NewCheck(i18n.T("inspector.stop_others"), func(on bool) {
 		if !p.syncing {
 			p.update(p.ids, core.CueFields{StopOthers: &on})
@@ -197,6 +201,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		}
 	})
 	p.overlap = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FollowOverlap: &v} })
+	p.delay = p.secondsEntry(func(v float64) core.CueFields { return core.CueFields{FollowDelay: &v} })
+	p.overForm = widget.NewForm(widget.NewFormItem(i18n.T("inspector.overlap"), p.overlap))
+	p.delayForm = widget.NewForm(widget.NewFormItem(i18n.T("inspector.delay"), p.delay))
 	p.volForm = widget.NewForm(widget.NewFormItem(i18n.T("inspector.volume"),
 		container.NewBorder(nil, nil, nil, fixedWidth(72, p.volEntry), p.volSlider)))
 	common := widget.NewForm(
@@ -204,8 +211,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.fade_out"), p.fadeOut),
 		widget.NewFormItem(i18n.T("inspector.curve"), p.curve),
 	)
-	checks := container.NewVBox(p.atEnd, p.loop, p.follow,
-		widget.NewForm(widget.NewFormItem(i18n.T("inspector.overlap"), p.overlap)),
+	checks := container.NewVBox(p.atEnd, p.loop,
+		widget.NewForm(widget.NewFormItem(i18n.T("inspector.chain"), p.follow)),
+		p.overForm, p.delayForm,
 		p.stopOther, p.stopOnOth)
 
 	// --- loudness (comune)
@@ -288,7 +296,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.notes.SetMinRowsVisible(3)
 	p.notesBx = inspectorSection(i18n.T("inspector.notes"), p.notes)
 
-	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.start, p.end, p.notes}
+	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.delay, p.start, p.end, p.notes}
 	for _, e := range p.entries {
 		e.onEscape = esc
 	}
@@ -481,8 +489,21 @@ func (p *inspectorPanel) refresh() {
 	}
 	bindCheck(p.atEnd, cues, func(q *show.Cue) bool { return q.FadeOutAtEnd })
 	bindCheck(p.loop, cues, func(q *show.Cue) bool { return q.Loop })
-	bindCheck(p.follow, cues, func(q *show.Cue) bool { return q.Follow == show.FollowAfter })
+	p.overForm.Hide()
+	p.delayForm.Hide()
+	if f, same := common(cues, func(q *show.Cue) string { return q.Follow }); same && slices.Contains(followModes, f) {
+		p.follow.SetSelectedIndex(slices.Index(followModes, f))
+		switch f {
+		case show.FollowAfter:
+			p.overForm.Show()
+		case show.FollowWith:
+			p.delayForm.Show()
+		}
+	} else {
+		p.follow.ClearSelected()
+	}
 	bindNumber(p.overlap, func(q *show.Cue) float64 { return q.FollowOverlap })
+	bindNumber(p.delay, func(q *show.Cue) float64 { return q.FollowDelay })
 	bindCheck(p.stopOther, cues, func(q *show.Cue) bool { return q.StopOthers })
 	bindCheck(p.stopOnOth, cues, func(q *show.Cue) bool { return q.StopOnOtherStart })
 	p.loudInfo.SetText(p.m.loudnessText(cues))
@@ -576,6 +597,9 @@ func common[T comparable](cues []*show.Cue, get func(q *show.Cue) T) (T, bool) {
 	}
 	return v, true
 }
+
+// followModes sono i valori del menu della concatenazione, nell'ordine.
+var followModes = []string{show.FollowNone, show.FollowAfter, show.FollowWith}
 
 func bindCheck(c *widget.Check, cues []*show.Cue, get func(q *show.Cue) bool) {
 	v, same := common(cues, get)

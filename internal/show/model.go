@@ -107,6 +107,8 @@ type Cue struct {
 	Loop          bool     `json:"loop"`
 	Follow        string   `json:"follow"`
 	FollowOverlap float64  `json:"follow_overlap"`
+	// FollowDelay: con Follow = with, ritardo con cui parte la successiva.
+	FollowDelay float64 `json:"follow_delay,omitempty"`
 	// Esclusività: StopOthers ferma tutte le altre cue quando questa parte;
 	// StopOnOtherStart ferma questa quando ne parte un'altra.
 	StopOthers       bool        `json:"stop_others"`
@@ -153,7 +155,11 @@ type Analysis struct {
 const (
 	FollowNone  = "none"
 	FollowAfter = "after"
+	FollowWith  = "with" // la successiva parte insieme (dopo FollowDelay)
 )
+
+// Follows dice se la cue fa partire la successiva (after o with).
+func (q *Cue) Follows() bool { return q.Follow == FollowAfter || q.Follow == FollowWith }
 
 // NewID genera un UUID v4.
 func NewID() string {

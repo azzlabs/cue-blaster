@@ -16,7 +16,7 @@ Da non confondere con **Show → Impostazioni dello show…** (`Cmd/Ctrl+Shift+,
 I valori con cui nascono le cose nuove. Non cambiano mai show e cue esistenti.
 
 - **Nuovi show**: target loudness, fade di panico, fade-in e fade-out proposti, limiter. Vengono copiati nello show quando lo crei; poi si cambiano nelle Impostazioni dello show.
-- **Nuove cue**: volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo, esclusività (vedi [Preparare uno show](preparare-uno-show.md#esclusività)). Ad esempio, se lavori sempre con cue concatenate, spunta "Avvia la successiva a fine cue".
+- **Nuove cue**: volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo, esclusività (vedi [Preparare uno show](preparare-uno-show.md#esclusività)). Ad esempio, se lavori sempre con cue concatenate, spunta "Avvia la successiva a fine cue" (le cue nuove nascono con la concatenazione "Dopo la fine").
 - **Nuove immagini, video e finestre**: durata delle immagini (vuoto = finché non le fermi), uso dell'audio dei video, adattamento delle cue e delle nuove finestre di uscita.
 
 **Ripristina i default di fabbrica** riporta questa pagina ai valori iniziali.

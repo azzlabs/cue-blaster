@@ -68,7 +68,12 @@ type player struct {
 	mixer     Mixer
 	gen       int
 	stopWatch chan struct{}
-	handover  string // cue che sta facendo partire la successiva (concatenazione)
+	// Lanci (vedi specs/04-cue-riproduzione.md#esclusività): un avvio da GO,
+	// avvio diretto o controllo esterno più le cue che fa partire per
+	// concatenazione. Le cue dello stesso lancio non si fermano tra loro.
+	launch    uint64            // lancio in corso (0 = nessuno)
+	launchSeq uint64            // ultimo lancio assegnato
+	launches  map[string]uint64 // cue attive → loro lancio
 
 	clips    map[string]*clipEntry
 	cueVoice map[string]engine.VoiceID
@@ -101,6 +106,7 @@ func newPlayer(c *Core) *player {
 		offset:    map[engine.VoiceID]float64{},
 		stopping:  map[string]bool{},
 		follows:   map[engine.VoiceID]bool{},
+		launches:  map[string]uint64{},
 		visualSeq: map[string]uint64{},
 		videos:    map[string]*videoAudio{},
 		xsem:      make(chan struct{}, extractWorkers),
@@ -401,16 +407,32 @@ func (p *player) startLocked(cueID string) error {
 		params.Loop = false // il silenzio di un'immagine dura quanto l'immagine
 	}
 	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
+	if p.launch == 0 {
+		p.launchSeq++
+		p.launch = p.launchSeq
+		defer func() { p.launch = 0 }()
+	}
 	others := p.exclusiveVictimsLocked(q)
 	vid, err := p.playLocked(q, e.clip, q.Start, params)
 	if err != nil {
 		return err
 	}
+	p.launches[q.ID] = p.launch
 	for _, id := range others {
 		p.stopCueLocked(id)
 	}
-	if q.Follow == show.FollowAfter {
+	withNow := q.Follow == show.FollowWith && q.FollowDelay <= 0
+	if q.Follows() && !withNow {
 		p.follows[vid] = true
+	}
+	if withNow {
+		// Parte insieme: nello stesso lancio, prima che il motore processi
+		// il prossimo blocco.
+		defer func() {
+			if warn := p.followNextLocked(q.ID); warn != "" {
+				p.c.emit(Event{Kind: EvWarning, Message: warn})
+			}
+		}()
 	}
 	if q.Visual != nil {
 		p.startVisualLocked(q)
@@ -427,12 +449,12 @@ func (p *player) startLocked(cueID string) error {
 // exclusiveVictimsLocked restituisce le cue attive da fermare quando parte q
 // (vedi specs/04-cue-riproduzione.md#esclusività): tutte se q ferma le altre,
 // altrimenti quelle che si fermano quando ne parte un'altra. Si fermano con
-// il loro fade-out (e la loro concatenazione è annullata). La cue che fa
-// partire la successiva per concatenazione è esclusa.
+// il loro fade-out (e la loro concatenazione è annullata). Le cue dello
+// stesso lancio (concatenazione) sono escluse.
 func (p *player) exclusiveVictimsLocked(q *show.Cue) []string {
 	var out []string
 	for id := range p.cueVoice {
-		if id == q.ID || id == p.handover || p.stopping[id] {
+		if id == q.ID || p.stopping[id] || (p.launch != 0 && p.launches[id] == p.launch) {
 			continue
 		}
 		if q.StopOthers {
@@ -555,6 +577,7 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 					delete(p.offset, ev.Voice)
 					if p.cueVoice[cueID] == ev.Voice {
 						delete(p.cueVoice, cueID)
+						delete(p.launches, cueID)
 						delete(p.stopping, cueID)
 						delete(p.visualSeq, cueID)
 					}

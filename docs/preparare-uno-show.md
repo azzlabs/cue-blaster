@@ -43,7 +43,12 @@ Per far partire una traccia dal punto giusto o fermarla prima della fine:
 
 ### Concatenazione
 
-**Avvia la successiva a fine cue** fa partire da sola la cue seguente quando questa finisce. **Anticipo** la fa partire qualche secondo prima, sovrapponendo le due tracce (con i fade diventa una dissolvenza incrociata). Una freccia nella lista segnala le cue concatenate.
+Il menu **Concatenazione** dell'inspector decide cosa fa partire la cue seguente:
+
+- **Dopo la fine**: la seguente parte quando questa finisce. **Anticipo** la fa partire qualche secondo prima, sovrapponendo le due tracce (con i fade diventa una dissolvenza incrociata). In lista: ↓ (con l'anticipo, es. `↓−2`).
+- **Insieme**: la seguente parte insieme a questa, subito o dopo il **Ritardo** indicato. Serve per lanciare più tracce con un solo GO, ad esempio musica e ambiente, oppure una musica e un'immagine. In lista: ⇉ (con il ritardo, es. `⇉+1.5`).
+
+Le cue legate formano una **catena**, segnata da una barra verticale a sinistra dei numeri. Puoi mescolare i due legami: "1 insieme a 2, 2 dopo la fine 3" fa partire 1 e 2 con un GO e la 3 quando finisce la 2. Per spostare o copiare tutta la catena, selezionala con un doppio click sulla barra oppure con **Seleziona catena** (menu contestuale o Modifica).
 
 ### Esclusività
 
@@ -52,7 +57,7 @@ Due caselle decidono se una cue può suonare insieme alle altre:
 - **Si ferma quando parte un'altra cue** (accesa per le cue nuove): appena parte un'altra cue, questa sfuma con il suo fade-out. È il comportamento più comodo per una sequenza di brani lanciati con GO.
 - **Ferma le altre cue quando parte** (spenta di default): utile per un cambio scena netto, ad esempio la musica di apertura del secondo atto che deve zittire tutto il resto.
 
-Toglie la prima a effetti, tappeti e jingle che devono suonare sopra la musica. La concatenazione con anticipo non è toccata: la cue che passa il testimone finisce da sola. I default per le cue nuove si cambiano in [Impostazioni → Default](impostazioni.md#default).
+Toglie la prima a effetti, tappeti e jingle che devono suonare sopra la musica. Le cue partite insieme dallo stesso GO (o click) per concatenazione non si fermano tra loro: la cue che passa il testimone finisce da sola e le cue lanciate con **Insieme** suonano tutte. I default per le cue nuove si cambiano in [Impostazioni → Default](impostazioni.md#default).
 
 La colonna **LUFS** della lista mostra quanto forte si sentirà ogni cue (misura del loudness più volume e livellamento): cue con valori simili hanno un volume percepito simile.
 

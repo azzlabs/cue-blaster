@@ -93,11 +93,12 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.moveUp = m.keys.item("move_up")
 	refs.moveDown = m.keys.item("move_down")
 	rename := m.keys.item("rename")
+	selChain := m.keys.item("select_chain")
 	newCol := item(i18n.T("menu.edit.new_collection"), m.sidebar.add)
 	refs.renameCol = item(i18n.T("menu.edit.rename_collection"), m.sidebar.rename)
 	edit := fyne.NewMenu(i18n.T("menu.edit"),
 		refs.undo, refs.redo, fyne.NewMenuItemSeparator(),
-		refs.cut, refs.copy, refs.paste, selectAll, fyne.NewMenuItemSeparator(),
+		refs.cut, refs.copy, refs.paste, selectAll, selChain, fyne.NewMenuItemSeparator(),
 		addFiles, addFolder, rename, refs.remove, refs.moveUp, refs.moveDown, fyne.NewMenuItemSeparator(),
 		newCol, refs.renameCol)
 
@@ -116,7 +117,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	}
 	trim := item(i18n.T("menu.trim"), nil)
 	trim.ChildMenu = fyne.NewMenu("", trimItems...)
-	refs.cueOnly = []*fyne.MenuItem{refs.toggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim, rename}
+	refs.cueOnly = []*fyne.MenuItem{refs.toggle, refs.pauseCue, refs.stopCue, refs.cutCue, trim, rename, selChain}
 	for _, it := range trimItems {
 		if !it.IsSeparator {
 			refs.cueOnly = append(refs.cueOnly, it)

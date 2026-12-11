@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"strconv"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -19,7 +20,7 @@ import (
 )
 
 // Larghezze delle colonne della lista (0 = colonna flessibile).
-var cueColumns = []float32{28, 48, 0, 64, 56, 60, 44, 44, 24}
+var cueColumns = []float32{28, 48, 0, 64, 56, 60, 44, 44, 60}
 
 // columnsLayout dispone gli oggetti in colonne a larghezza fissa; la colonna
 // con larghezza 0 prende lo spazio rimanente.
@@ -105,7 +106,7 @@ func newCueList(m *MainWindow) *cueList {
 			o.(*cueRow).bind(c.Cues[i])
 		},
 	)
-	l.list.HideSeparators = false
+	l.list.HideSeparators = true // li disegnano le righe, sotto la barra delle catene
 
 	headCells := []fyne.CanvasObject{
 		colHeader(""), colHeader(i18n.T("cues.col.number")), colHeader(i18n.T("cues.col.name")),
@@ -173,6 +174,9 @@ type cueRow struct {
 	fadeIn   *widget.Label
 	fadeOut  *widget.Label
 	follow   *widget.Label
+	chain    *canvas.Rectangle // barra della catena nel margine sinistro
+	chainPos chainPos
+	sep      *canvas.Rectangle // separatore sotto la riga
 	content  fyne.CanvasObject
 	wasLive  bool
 	color    string
@@ -186,6 +190,8 @@ func newCueRow(l *cueList) *cueRow {
 	r.border.StrokeWidth = 2
 	r.border.Hide()
 	r.progress = canvas.NewRectangle(withAlpha(ColorPlaying, 0x40))
+	r.chain = canvas.NewRectangle(ColorPlayhead)
+	r.chain.Hide()
 	lbl := func() *widget.Label {
 		w := widget.NewLabel("")
 		w.Truncation = fyne.TextTruncateEllipsis
@@ -204,7 +210,10 @@ func newCueRow(l *cueList) *cueRow {
 }
 
 func (r *cueRow) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(container.NewStack(r.bg, r.content, r.border))
+	sep := canvas.NewRectangle(theme.Color(theme.ColorNameSeparator))
+	r.sep = sep
+	return widget.NewSimpleRenderer(container.NewStack(r.bg, container.New(separatorLayout{}, sep),
+		container.New(chainLayout{&r.chainPos}, r.chain), r.content, r.border))
 }
 
 func (r *cueRow) bind(q *show.Cue) {
@@ -238,11 +247,8 @@ func (r *cueRow) bind(q *show.Cue) {
 	r.lufs.SetText(effectiveLUFS(q, r.l.m.snap.Analyzing[q.ID]))
 	r.fadeIn.SetText(formatSeconds(q.FadeIn))
 	r.fadeOut.SetText(formatSeconds(q.FadeOut))
-	if q.Follow == show.FollowAfter {
-		r.follow.SetText("↓")
-	} else {
-		r.follow.SetText("")
-	}
+	r.follow.SetText(followText(q))
+	r.bindChain(q)
 	r.applyStyle()
 	r.updateLive()
 }
@@ -269,6 +275,10 @@ func (r *cueRow) applyStyle() {
 		r.bg.FillColor = color.Transparent
 	}
 	r.bg.Refresh()
+	if r.sep != nil { // il tema può essere cambiato
+		r.sep.FillColor = theme.Color(theme.ColorNameSeparator)
+		r.sep.Refresh()
+	}
 
 	switch {
 	case live || m.snap.Active[r.cueID]:
@@ -342,7 +352,11 @@ func (r *cueRow) MouseUp(*desktop.MouseEvent) {}
 
 func (r *cueRow) Tapped(*fyne.PointEvent) {}
 
-func (r *cueRow) DoubleTapped(*fyne.PointEvent) {
+func (r *cueRow) DoubleTapped(e *fyne.PointEvent) {
+	if e.Position.X < cueColumns[0]*uiScaleFactor && r.chainPos != chainNone {
+		r.l.m.selectChain(r.cueID) // doppio click sulla barra della catena
+		return
+	}
 	r.l.m.selectCue(r.cueID)
 	r.l.m.exec(core.ToggleCue{ID: r.cueID})
 }
@@ -358,6 +372,8 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	paste.Disabled = len(m.clipboard) == 0
 	rename := m.keys.contextItem("rename", func() { m.renameCue(id) })
 	rename.Disabled = m.snap.SceneMode
+	selChain := m.keys.contextItem("select_chain", func() { m.selectChain(id) })
+	selChain.Disabled = r.chainPos == chainNone
 	menu := fyne.NewMenu("",
 		rename,
 		fyne.NewMenuItemSeparator(),
@@ -367,6 +383,7 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 		m.keys.contextItem("stop_cue", func() { m.exec(core.StopCue{ID: id}) }),
 		m.keys.contextItem("cut_cue", func() { m.exec(core.CutCue{ID: id}) }),
 		fyne.NewMenuItemSeparator(),
+		selChain,
 		item(i18n.T("menu.edit.cut"), m.cutSelected),
 		item(i18n.T("menu.edit.copy"), m.copySelected),
 		paste,
@@ -377,6 +394,134 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 		m.keys.contextItem("remove", m.removeSelected),
 	)
 	widget.ShowPopUpMenuAtPosition(menu, m.win.Canvas(), e.AbsolutePosition)
+}
+
+// ---------------------------------------------------------------- catene
+
+// chainPos è la posizione di una cue nella sua catena (vedi
+// specs/04-cue-riproduzione.md#catene).
+type chainPos int
+
+const (
+	chainNone chainPos = iota
+	chainFirst
+	chainMiddle
+	chainLast
+)
+
+// chainBounds restituisce gli indici della prima e dell'ultima cue della
+// catena che contiene la cue i (first == last: nessuna catena).
+func chainBounds(cues []*show.Cue, i int) (first, last int) {
+	first, last = i, i
+	for first > 0 && cues[first-1].Follows() {
+		first--
+	}
+	for last+1 < len(cues) && cues[last].Follows() {
+		last++
+	}
+	return first, last
+}
+
+func (r *cueRow) bindChain(q *show.Cue) {
+	r.chainPos = chainNone
+	_, col, i := r.l.m.snap.Show.FindCue(q.ID)
+	if col != nil {
+		first, last := chainBounds(col.Cues, i)
+		switch {
+		case first == last:
+		case i == first:
+			r.chainPos = chainFirst
+		case i == last:
+			r.chainPos = chainLast
+		default:
+			r.chainPos = chainMiddle
+		}
+		if r.chainPos != chainNone {
+			c := ColorPlayhead
+			if name := col.Cues[first].Color; name != "" {
+				c = cueColors[name]
+			}
+			r.chain.FillColor = c
+		}
+	}
+	if r.chainPos == chainNone {
+		r.chain.Hide()
+	} else {
+		r.chain.Show()
+	}
+	r.chain.Refresh()
+}
+
+// chainLayout disegna la barra della catena a sinistra della riga: dalla metà
+// in giù sulla prima cue, piena in mezzo, fino a metà sull'ultima.
+type chainLayout struct{ pos *chainPos }
+
+func (l chainLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	w := 4 * uiScaleFactor
+	x := 3 * uiScaleFactor
+	// La barra esce dalla riga di quanto basta a coprire lo spazio tra le
+	// righe della lista, così la catena resta continua.
+	gap := theme.Padding()
+	top, bottom := -gap, size.Height+gap
+	switch *l.pos {
+	case chainFirst:
+		top = size.Height / 2
+	case chainLast:
+		bottom = size.Height / 2
+	}
+	for _, o := range objs {
+		o.Move(fyne.NewPos(x, top))
+		o.Resize(fyne.NewSize(w, bottom-top))
+	}
+}
+
+func (chainLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.Size{} }
+
+// separatorLayout mette il separatore nello spazio sotto la riga, come quelli
+// della lista (nascosti perché verrebbero disegnati sopra la barra).
+type separatorLayout struct{}
+
+func (separatorLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	t := theme.SeparatorThicknessSize()
+	for _, o := range objs {
+		o.Move(fyne.NewPos(0, size.Height+(theme.Padding()-t)/2))
+		o.Resize(fyne.NewSize(size.Width, t))
+	}
+}
+
+func (separatorLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.Size{} }
+
+// followText è l'indicatore della concatenazione in lista: ↓ dopo la fine
+// (con l'anticipo), ⇉ insieme (con il ritardo).
+func followText(q *show.Cue) string {
+	switch q.Follow {
+	case show.FollowAfter:
+		if q.FollowOverlap > 0 {
+			return "↓−" + strconv.FormatFloat(q.FollowOverlap, 'f', -1, 64)
+		}
+		return "↓"
+	case show.FollowWith:
+		if q.FollowDelay > 0 {
+			return "⇉+" + strconv.FormatFloat(q.FollowDelay, 'f', -1, 64)
+		}
+		return "⇉"
+	}
+	return ""
+}
+
+// selectChain seleziona tutta la catena della cue id.
+func (m *MainWindow) selectChain(id string) {
+	_, col, i := m.snap.Show.FindCue(id)
+	if col == nil {
+		return
+	}
+	first, last := chainBounds(col.Cues, i)
+	clear(m.sel)
+	for _, q := range col.Cues[first : last+1] {
+		m.sel[q.ID] = true
+	}
+	m.selCueID = id
+	m.selectionChanged()
 }
 
 // ---------------------------------------------------------------- formattazione

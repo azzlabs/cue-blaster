@@ -220,3 +220,108 @@ func TestAutosaveAndRecovery(t *testing.T) {
 		t.Fatal("recupero rifiutato: il file sparisce")
 	}
 }
+
+// withChain: ids[0] parte insieme a ids[1] dopo delay secondi.
+func withChain(t *testing.T, c *Core, delay float64) []string {
+	ids := addTones(t, c, 3)
+	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{FadeOut: ptr(0.0)}})
+	with := show.FollowWith
+	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Follow: &with, FollowDelay: &delay}})
+	return ids
+}
+
+func TestFollowWithStartsTogether(t *testing.T) {
+	c, eng := newTestCore(t)
+	ids := withChain(t, c, 0)
+	if !cue(c, ids[0]).StopOnOtherStart || !cue(c, ids[1]).StopOnOtherStart {
+		t.Fatal("le cue nuove si fermano quando ne parte un'altra")
+	}
+	_ = c.Execute(Go{CollectionID: firstCollection(c).ID})
+	s := c.Snapshot()
+	if !s.Active[ids[0]] || !s.Active[ids[1]] || s.Active[ids[2]] {
+		t.Fatalf("GO su una cue with: parte anche la successiva (attive %v)", s.Active)
+	}
+	if playheadOf(c) != ids[2] {
+		t.Fatal("il playhead va dopo la catena")
+	}
+	render(eng, 0.2)
+	s = c.Snapshot()
+	if !s.Active[ids[0]] || !s.Active[ids[1]] {
+		t.Fatal("le cue dello stesso lancio non si fermano tra loro")
+	}
+
+	// Un lancio separato ferma le cue che lo prevedono.
+	_ = c.Execute(ToggleCue{ID: ids[2]})
+	render(eng, 0.1)
+	eventually(t, "lancio separato", func() bool {
+		s := c.Snapshot()
+		return !s.Active[ids[0]] && !s.Active[ids[1]] && s.Active[ids[2]]
+	})
+}
+
+func TestFollowWithDelay(t *testing.T) {
+	c, eng := newTestCore(t)
+	ids := withChain(t, c, 0.3)
+	_ = c.Execute(ToggleCue{ID: ids[0]})
+	render(eng, 0.15)
+	if c.Snapshot().Active[ids[1]] {
+		t.Fatal("prima del ritardo la successiva non parte")
+	}
+	render(eng, 0.25)
+	eventually(t, "dopo il ritardo", func() bool { return c.Snapshot().Active[ids[1]] })
+	if !c.Snapshot().Active[ids[0]] {
+		t.Fatal("la cue with continua")
+	}
+	if playheadOf(c) != ids[0] {
+		t.Fatal("con avvio diretto il playhead resta dov'era")
+	}
+	_ = c.Execute(StopAll{})
+	render(eng, 1.5)
+	eventually(t, "tutto fermo", func() bool { return len(c.Snapshot().Active) == 0 })
+
+	// Uno stop prima del ritardo annulla la successiva.
+	_ = c.Execute(ToggleCue{ID: ids[0]})
+	render(eng, 0.1)
+	_ = c.Execute(StopCue{ID: ids[0]})
+	render(eng, 0.6)
+	eventually(t, "stop", func() bool { return !c.Snapshot().Active[ids[0]] })
+	if c.Snapshot().Active[ids[1]] {
+		t.Fatal("lo stop prima del ritardo annulla la successiva")
+	}
+
+	// La pausa sospende il ritardo.
+	_ = c.Execute(ToggleCue{ID: ids[0]})
+	render(eng, 0.1)
+	_ = c.Execute(PauseCue{ID: ids[0]})
+	render(eng, 0.5)
+	if c.Snapshot().Active[ids[1]] {
+		t.Fatal("in pausa il ritardo non scorre")
+	}
+	_ = c.Execute(PauseCue{ID: ids[0]})
+	render(eng, 0.3)
+	eventually(t, "ripresa", func() bool { return c.Snapshot().Active[ids[1]] })
+}
+
+func TestFollowWithDelayLongerThanCue(t *testing.T) {
+	c, eng := newTestCore(t)
+	ids := withChain(t, c, 30)
+	_ = c.Execute(ToggleCue{ID: ids[0]})
+	render(eng, 1.2)
+	eventually(t, "parte alla fine", func() bool { return c.Snapshot().Active[ids[1]] })
+}
+
+func TestMixedChain(t *testing.T) {
+	c, eng := newTestCore(t)
+	ids := withChain(t, c, 0)
+	after := show.FollowAfter
+	_ = c.Execute(UpdateCues{IDs: ids[1:2], Fields: CueFields{Follow: &after}})
+	_ = c.Execute(Go{CollectionID: firstCollection(c).ID})
+	if playheadOf(c) != ids[2] {
+		t.Fatal("dopo il GO il playhead è sulla cue after")
+	}
+	render(eng, 1.2)
+	eventually(t, "la terza parte dopo la seconda", func() bool { return c.Snapshot().Active[ids[2]] })
+	if playheadOf(c) != "" {
+		t.Fatal("il playhead segue tutta la catena")
+	}
+}

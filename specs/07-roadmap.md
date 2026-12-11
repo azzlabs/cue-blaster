@@ -85,38 +85,68 @@ Ultimo incremento della v1. Dettagli in [08](08-video.md). Consegnato in tre pas
 - Sincronizzazione del video sul clock audio, fade al nero, cambio via nero tra cue sulla stessa finestra.
 - Pacchetti aggiornati con libVLC e i plugin necessari.
 
+## Fase 2, primo blocco — catene, preascolto, controllo esterno
+
+Tre milestone prese dalla Fase 2, prima della v2. Ognuna con il suo commit.
+
+### M9 — Concatenazione `with` e catene
+
+- `follow: with` con `follow_delay`; avvio insieme nello stesso blocco audio, ritardo contato sulla voce (vedi [04](04-cue-riproduzione.md#concatenazione)).
+- "Lancio" per l'esclusività: le cue partite dallo stesso avvio non si fermano tra loro (generalizza l'eccezione della concatenazione `after`).
+- Catene in lista: barra verticale, indicatori ↓ / ⇉, **Seleziona catena** (menu e doppio click sulla barra).
+- Inspector: menu della concatenazione con anticipo o ritardo.
+- Test: `with` con e senza ritardo, pausa durante il ritardo, stop prima del ritardo, catene miste `with`/`after`, playhead dopo un GO su una catena, esclusività dentro e fuori dal lancio.
+
+### M10 — Preascolto in cuffia
+
+- Seconda uscita con il suo motore, volume master e limiter; dispositivo e attivazione nelle impostazioni dell'app, volume e limiter nello show (vedi [03](03-motore-audio.md#uscite)).
+- "Ascolta inizio/fine" in cuffia; **Avvia in cuffia** (`Alt+Invio`, menu, inspector) con voci 🎧 nel pannello "In riproduzione" (vedi [04](04-cue-riproduzione.md#avvio-in-cuffia)).
+- **Sala in cuffia**: presa sul bus principale, ring buffer e ricampionamento adattivo contro la deriva tra i due clock.
+- Barra di trasporto: master cuffia con meter e interruttore Sala; scorciatoie `Cmd/Ctrl+Shift+↑/↓`.
+- Test: render offline dei due motori, voci in cuffia escluse da playhead, concatenazione ed esclusività; stop tutto su entrambi; ricampionatore adattivo con clock simulati (deriva ±0,1 %, underrun/overrun) senza discontinuità.
+
+### M11 — MIDI e OSC
+
+Dettagli in [10](10-controllo-esterno.md).
+
+- `internal/control`: ingressi MIDI (gomidi + rtmidi, rilettura dei dispositivi), server OSC UDP con decodifica propria, instradamento verso il nucleo.
+- Trigger MIDI per cue con `trigger_mode` (riavvia / ferma / tieni premuto) e Impara nell'inspector.
+- Comandi globali MIDI (pulsanti e fader) con Impara nelle impostazioni; indirizzi OSC fissi.
+- Scheda **Controllo esterno** con monitor dei messaggi; indicatore nella barra di stato.
+- CI e pacchetti: dipendenza da ALSA su Linux, verifica della compilazione cgo di rtmidi sui tre sistemi.
+
 ## v2 — Controllo in rete
 
 Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 
-### M9 — Protocollo e master
+### M12 — Protocollo e master
 
 - Server di rete nel master: TLS con certificato autogenerato, annuncio mDNS, abbinamento con PIN e token, revoca.
 - WebSocket di controllo: hello/welcome, snapshot, comandi, modifiche con versione, eventi, errori; stato live a 30 Hz.
 - Client di rete (libreria) e **nucleo remoto** con la stessa interfaccia di quello locale.
 - Test con due istanze nello stesso processo: sequenze di comandi e modifiche contemporanee, disconnessione e risincronizzazione.
 
-### M10 — Interfaccia slave
+### M13 — Interfaccia slave
 
 - Modalità slave della UI: connessione, elenco dei master trovati, barra di stato con latenza, banner di disconnessione e riconnessione automatica.
 - Tutti i comandi e le modifiche dallo slave; annulla/ripeti per istanza; campi modificati dall'altra istanza evidenziati.
 - Caricamento dei file sul master: upload a blocchi riprendibile, hash, avanzamento in lista, riuso dei file identici.
 - Miniature (primo fotogramma o immagine) e forme d'onda scaricate dal master; pannello "Uscite video" remoto.
 
-### M11 — Preview audio sullo slave
+### M14 — Preview audio sullo slave
 
 - Dispositivo audio locale dello slave e volume di ascolto.
 - Decoder da sorgente HTTP a intervalli con cache locale; "Ascolta", "Ascolta inizio/fine" e `I`/`O` sullo slave.
 - Preview dei file locali prima del caricamento.
 
-### M12 — Streaming audio
+### M15 — Streaming audio
 
 - Prese sul bus nel master; bus di preascolto virtuale.
 - Trasmissione UDP cifrata in PCM; jitter buffer adattivo, compensazione della deriva di clock, mascheramento delle perdite.
 - Scelta della sorgente (sala/cuffia), volume e indicatore di latenza sullo slave.
 - Opus come opzione per il Wi-Fi, con libopus caricata a runtime (fallback automatico a PCM).
 
-### M13 — Interfaccia web
+### M16 — Interfaccia web
 
 - Pagina statica in HTML, CSS e jQuery incorporata nel binario; PIN web e sessione.
 - HTTPS di default con URL e QR code nella finestra Rete; HTTP attivabile su porta separata.
@@ -126,11 +156,10 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 
 ## Fase 2 (dopo la v1, non pianificata)
 
-- **Preascolto in cuffia** con il suo volume master (primo uso della struttura multi-uscita).
 - **Dispositivo di uscita per singola cue** (più dispositivi aperti insieme; ogni dispositivo con il proprio mixer, volume master e limiter).
 - Routing multicanale (uscite oltre la coppia stereo).
-- Concatenazione `with` (più cue con un solo GO), gruppi di cue.
-- Hotkey per cue (soundboard), controllo MIDI e OSC.
+- Cue gruppo (contenitore di cue, apribile in lista).
+- Hotkey da tastiera per cue (soundboard); feedback OSC e LED dei controller MIDI; velocity → volume.
 - Pan per cue, EQ semplice, crossfade di loop.
 - Target di livellamento per collezione, "Raccogli show".
 - AAC/M4A: con libVLC presente si possono estrarre come l'audio dei video, senza ffmpeg.

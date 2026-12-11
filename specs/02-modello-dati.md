@@ -26,7 +26,7 @@ L'applicazione apre **uno show alla volta** (come VLC apre una playlist). Le col
 | Campo                  | Tipo    | Default    | Descrizione                                                                 |
 | ---------------------- | ------- | ---------- | --------------------------------------------------------------------------- |
 | `outputs.main`         | Output  |            | Uscita principale (sala)                                                    |
-| `outputs.preview`      | Output  | disattivata | Uscita di preascolto (cuffie). ⏭ Fase 2 per l'audio; il campo esiste da v1 |
+| `outputs.preview`      | Output  | disattivata | Uscita di preascolto (cuffie), M10: nello show solo volume master e limiter |
 | `video_outputs`        | []VideoOutput | `[]` | Finestre di uscita video (vedi sotto)                                      |
 | `panic_fade`           | float s | `1.0`      | Durata della dissolvenza del panico                                         |
 | `loudness_target_lufs` | float   | `-16`      | Riferimento del livellamento automatico; i nuovi show prendono il default dalle impostazioni dell'app |
@@ -42,7 +42,7 @@ L'applicazione apre **uno show alla volta** (come VLC apre una playlist). Le col
 | `volume_db` | float  | `0`            | `0`               | **Volume master** dell'uscita, da −∞ a +6 dB                    |
 | `limiter`   | bool   | `true`         | `true`            | Limiter di sicurezza (vedi [06](06-dinamica-livellamento.md#limiter-master)) |
 
-I dispositivi sono salvati nello show perché dipendono dall'impianto; se all'apertura non esistono si usa il predefinito e si mostra un avviso. Il preascolto non può usare lo stesso dispositivo **e** gli stessi canali dell'uscita principale (avviso in configurazione).
+I dispositivi (e l'attivazione del preascolto) sono impostazioni dell'**app**, non dello show: dipendono dal computer su cui si suona (`enabled` e `device` restano nel file solo per compatibilità e non si usano). Nello show stanno volume master e limiter di ogni uscita. Se il dispositivo salvato non esiste si usa il predefinito (sala) o si spegne il preascolto, con un avviso. Il preascolto non può usare lo stesso dispositivo della sala.
 
 ### VideoOutput
 
@@ -92,10 +92,13 @@ Il playhead **non** si salva nel file: alla riapertura è sulla prima cue.
 | `fade_out_at_end` | bool             | `false`      | Se attivo, la dissolvenza di uscita parte in automatico `fade_out` secondi prima della fine     |
 | `fade_curve`      | enum             | `equal_power` | `linear`, `equal_power`, `exponential` (vedi [03](03-motore-audio.md#curve-di-dissolvenza))   |
 | `loop`            | bool             | `false`      | Ripete tra inizio e fine finché non viene fermata (proposta: utile per ambienti/tappeti)        |
-| `follow`          | enum             | `none`       | `none`, `after` (parte la successiva a fine cue). Vedi [04](04-cue-riproduzione.md#concatenazione) |
+| `follow`          | enum             | `none`       | `none`, `after` (parte la successiva a fine cue), `with` (parte insieme a questa, M9). Vedi [04](04-cue-riproduzione.md#concatenazione) |
 | `follow_overlap`  | float s          | `0`          | Con `follow = after`: anticipo con cui parte la successiva (sovrapposizione / crossfade)        |
+| `follow_delay`    | float s          | `0`          | Con `follow = with`: ritardo con cui parte la successiva. Assente = 0                           |
 | `stop_others`     | bool             | `false`      | Quando parte, ferma tutte le altre cue attive (vedi [04](04-cue-riproduzione.md#esclusività))   |
 | `stop_on_other_start` | bool         | `true` per le cue nuove | Si ferma quando parte un'altra cue. Assente nei file vecchi = `false` (gli show esistenti non cambiano) |
+| `trigger`         | Trigger \| assente | assente    | Nota, CC o Program Change MIDI che avvia la cue (M11); via OSC le cue si raggiungono per numero. Vedi [10](10-controllo-esterno.md#trigger-delle-cue) |
+| `trigger_mode`    | enum             | `restart`    | Cosa fa il trigger se la cue è già attiva: `restart`, `toggle`, `hold`. Assente = `restart`       |
 | `compressor`      | Compressor \| null | `null`     | Vedi [06](06-dinamica-livellamento.md)                                                          |
 | `analysis`        | Analysis \| null | `null`       | Cache dei risultati di analisi della traccia audio                                              |
 
@@ -183,6 +186,8 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 Salvate con `fyne.Preferences` (non nello show):
 
 - dispositivo audio, dimensione del buffer (frame) e frequenza di campionamento preferita;
+- preascolto (M10): attivo, dispositivo, sala in cuffia;
+- controllo esterno (M11): ingressi MIDI, OSC (attivo, porta, solo da questo computer), comandi globali mappati su MIDI;
 - file recenti (max 10), ultima cartella, riapertura dell'ultimo show all'avvio;
 - default dei nuovi show (copiati nello show alla creazione): target loudness (−16 LUFS), fade di panico (1 s), fade-in (0) e fade-out (2 s) proposti, limiter (sì);
 - default delle nuove cue, solo nell'app: volume, curva, fade-out a fine cue, loop, concatenazione, anticipo, durata delle immagini, audio dei video, adattamento; adattamento delle nuove finestre di uscita;

@@ -118,14 +118,21 @@ func (p *player) restartLocked(cueID string) error {
 	return p.startLocked(cueID)
 }
 
-// followMarks restituisce il marcatore che fa partire la successiva prima
-// della fine (sovrapposizione), se serve.
+// followMarks restituisce il marcatore che fa partire la successiva: prima
+// della fine per after con sovrapposizione, dopo il ritardo per with. Se la
+// cue finisce prima, la successiva parte alla fine.
 func followMarks(q *show.Cue, clip *engine.Clip, rate int) []float64 {
-	if q.Follow != show.FollowAfter || q.FollowOverlap <= 0 || rate <= 0 {
+	if rate <= 0 {
 		return nil
 	}
-	length := float64(clip.Length()) / float64(rate)
-	return []float64{max(length-q.FollowOverlap, 0)}
+	switch {
+	case q.Follow == show.FollowAfter && q.FollowOverlap > 0:
+		length := float64(clip.Length()) / float64(rate)
+		return []float64{max(length-q.FollowOverlap, 0)}
+	case q.Follow == show.FollowWith && q.FollowDelay > 0:
+		return []float64{q.FollowDelay}
+	}
+	return nil
 }
 
 // followLocked avvia la cue dopo quella della voce vid, se la voce era
@@ -136,12 +143,24 @@ func (p *player) followLocked(vid engine.VoiceID) (warn string) {
 		return ""
 	}
 	cueID := p.voiceCue[vid]
-	q, col, i := p.c.show.FindCue(cueID)
-	if q == nil || q.Follow != show.FollowAfter || q.Loop {
+	q, _, _ := p.c.show.FindCue(cueID)
+	if q == nil || !q.Follows() || (q.Follow == show.FollowAfter && q.Loop) {
 		return "" // a caldo può essere cambiata, o essere in loop: si riprova alla fine
 	}
 	delete(p.follows, vid)
-	if i+1 >= len(col.Cues) {
+	// La successiva fa parte dello stesso lancio della cue che la fa
+	// partire: l'esclusività non le mette una contro l'altra.
+	if l, ok := p.launches[cueID]; ok && p.launch == 0 {
+		p.launch = l
+		defer func() { p.launch = 0 }()
+	}
+	return p.followNextLocked(cueID)
+}
+
+// followNextLocked avvia (o riavvia) la cue dopo cueID nella sua collezione.
+func (p *player) followNextLocked(cueID string) (warn string) {
+	_, col, i := p.c.show.FindCue(cueID)
+	if col == nil || i+1 >= len(col.Cues) {
 		return ""
 	}
 	next := col.Cues[i+1]
@@ -149,10 +168,6 @@ func (p *player) followLocked(vid engine.VoiceID) (warn string) {
 	if ph := p.c.playheads[col.ID]; ph.cueID == next.ID {
 		p.c.advancePlayheadLocked(col, next.ID)
 	}
-	// La cue che passa il testimone finisce da sola (con la sovrapposizione
-	// impostata): l'esclusività non la ferma.
-	p.handover = cueID
-	defer func() { p.handover = "" }()
 	if err := p.restartLocked(next.ID); err != nil {
 		return fmt.Sprintf("%s: %v", next.Name, err)
 	}

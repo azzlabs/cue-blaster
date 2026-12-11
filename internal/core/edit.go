@@ -126,7 +126,7 @@ func swapField[T any](dst *T, v *T) *T {
 func validateFields(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
 	nonNeg := func(v *float64) bool { return v == nil || (*v >= 0 && !math.IsNaN(*v) && !math.IsInf(*v, 0)) }
-	if !nonNeg(f.FadeIn) || !nonNeg(f.FadeOut) || !nonNeg(f.Start) || !nonNeg(f.End) || !nonNeg(f.FollowOverlap) {
+	if !nonNeg(f.FadeIn) || !nonNeg(f.FadeOut) || !nonNeg(f.Start) || !nonNeg(f.End) || !nonNeg(f.FollowOverlap) || !nonNeg(f.FollowDelay) {
 		return bad("i tempi non possono essere negativi")
 	}
 	if f.VolumeDB != nil && (math.IsNaN(*f.VolumeDB) || *f.VolumeDB > maxVolumeDB) {
@@ -137,7 +137,7 @@ func validateFields(f CueFields) error {
 			return bad("curva")
 		}
 	}
-	if f.Follow != nil && *f.Follow != show.FollowNone && *f.Follow != show.FollowAfter {
+	if f.Follow != nil && *f.Follow != show.FollowNone && *f.Follow != show.FollowAfter && *f.Follow != show.FollowWith {
 		return bad("concatenazione")
 	}
 	if f.Color != nil && !slices.Contains(show.CueColors, *f.Color) {
@@ -227,6 +227,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	}
 	inv.Follow = swapField(&q.Follow, f.Follow)
 	inv.FollowOverlap = swapField(&q.FollowOverlap, f.FollowOverlap)
+	inv.FollowDelay = swapField(&q.FollowDelay, f.FollowDelay)
 	inv.StopOthers = swapField(&q.StopOthers, f.StopOthers)
 	inv.StopOnOtherStart = swapField(&q.StopOnOtherStart, f.StopOnOtherStart)
 	if f.LevelGainDB != nil || f.ClearLevelGain {
@@ -266,7 +267,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"color", f.Color != nil}, {"file", f.AudioFile != nil}, {"vol", f.VolumeDB != nil},
 		{"fin", f.FadeIn != nil}, {"fout", f.FadeOut != nil}, {"curve", f.FadeCurve != nil},
 		{"atend", f.FadeOutAtEnd != nil}, {"loop", f.Loop != nil}, {"start", f.Start != nil},
-		{"end", f.End != nil}, {"follow", f.Follow != nil}, {"overlap", f.FollowOverlap != nil},
+		{"end", f.End != nil}, {"follow", f.Follow != nil}, {"overlap", f.FollowOverlap != nil}, {"delay", f.FollowDelay != nil},
 		{"level", f.LevelGainDB != nil || f.ClearLevelGain},
 		{"comp", f.CompEnabled != nil || f.Compressor != nil || f.ClearCompressor},
 		{"cthr", f.CompThresholdDB != nil}, {"crat", f.CompRatio != nil}, {"catk", f.CompAttackMS != nil},

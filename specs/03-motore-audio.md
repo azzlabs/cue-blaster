@@ -15,11 +15,21 @@ Il motore (`internal/engine`) riceve comandi numerici e produce audio. Non conos
 Il motore è organizzato per **uscite**: ognuna ha il suo dispositivo, il suo bus, il suo **volume master** e il suo limiter.
 
 - **main** — uscita principale verso l'impianto. Sempre presente.
-- **preview** — preascolto in cuffia. ⏭ Fase 2: in v1 il codice prevede già la struttura multi-uscita (una lista di uscite con un solo elemento), così aggiungere la seconda non richiede di riscrivere il mixer.
+- **preview** — preascolto in cuffia (M10). Facoltativo: un secondo dispositivo, con il suo motore multi-voce, il suo volume master e il suo limiter. Deve essere un dispositivo **diverso** da quello principale (le uscite sono stereo: lo stesso dispositivo darebbe gli stessi canali); se coincide il preascolto non si attiva e compare un avviso.
+  - Ci suonano gli ascolti di prova ("Ascolta inizio/fine") e le cue avviate in cuffia (vedi [04](04-cue-riproduzione.md#avvio-in-cuffia)), più, se attivata, la **copia della sala** (sotto).
+  - Se il dispositivo del preascolto scompare, il preascolto si spegne con un avviso; l'uscita principale non ne risente. Le preparazioni (clip) sono per motore: una cue avviata in cuffia si prepara al momento (qualche decina di ms di attesa).
 
 Ogni voce è assegnata a un'uscita alla creazione. Con più dispositivi aperti, ognuno ha la sua callback e il suo mixer; le voci non si spostano tra dispositivi (clock diversi).
 
 Il volume master si cambia con una rampa di 50 ms; un volume master a −∞ silenzia l'uscita ma **non** ferma le voci.
+
+### Sala in cuffia
+
+Con **Sala in cuffia** attiva, il preascolto riceve anche il mix della sala, letto dalla [presa](#prese-sul-bus) dell'uscita principale (dopo volume master e limiter: si sente quello che sente l'impianto) e sommato alle voci del preascolto prima del suo volume master.
+
+- I due dispositivi hanno clock diversi: la copia passa da un ring buffer con un obiettivo di riempimento (≈ 40 ms) e un ricampionamento adattivo che corregge la deriva (rapporto entro ±0,5 %, regolato sul riempimento medio). Se il buffer si svuota o trabocca (dispositivo bloccato, cambio di buffer) si riparte dall'obiettivo con una breve dissolvenza, senza click.
+- La latenza della copia (≈ 40 ms più i buffer dei due dispositivi) è accettabile per un monitor; non serve all'allineamento con le voci del preascolto.
+- Spegnendo la copia non si ferma nulla: la presa smette di essere letta.
 
 ## Clock delle voci
 

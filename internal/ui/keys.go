@@ -165,6 +165,7 @@ func (m *MainWindow) initKeys() {
 	add(edit, "move_up", func() { m.moveSelected(-1) }, false, kb(fyne.KeyUp, alt))
 	add(edit, "move_down", func() { m.moveSelected(+1) }, false, kb(fyne.KeyDown, alt))
 	add(edit, "rename", func() { m.renameCue(m.selCueID) }, false, kb(fyne.KeyF2, 0))
+	add(edit, "select_chain", func() { m.selectChain(m.selCueID) }, false)
 	add(edit, "remove", m.removeSelected, false, kb(fyne.KeyDelete, 0), kb(fyne.KeyBackspace, 0))
 	add(edit, "start_here", func() { m.setPointHere(false) }, false, kb(fyne.KeyI, 0))
 	add(edit, "end_here", func() { m.setPointHere(true) }, false, kb(fyne.KeyO, 0))

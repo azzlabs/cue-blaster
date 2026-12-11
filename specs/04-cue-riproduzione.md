@@ -40,7 +40,9 @@ Le cue avviate continuano a suonare anche cambiando collezione attiva.
 - **Avvio diretto** (click, ▶, `Invio`) su una cue già attiva = **stop** con la sua dissolvenza (interruttore). Se la cue è già in fade-out, un secondo comando fa uno **stop secco**.
 - **GO** su una cue già attiva = la **riavvia** da capo: la voce vecchia esce con il suo fade-out e ne parte una nuova (unico caso in cui una cue ha due voci per un istante).
 
-⏭ Fase 2: comportamento configurabile per cue (`retrigger`: `toggle` | `restart` | `ignore` | `overlap`).
+- **Controllo esterno** (nota MIDI o messaggio OSC legati alla cue, M11): il comportamento si sceglie per cue con `trigger_mode`. Vedi [10](10-controllo-esterno.md#trigger-delle-cue).
+
+⏭ Fase 2: comportamento configurabile per cue anche per click e GO (`retrigger`: `toggle` | `restart` | `ignore` | `overlap`).
 
 ## Concatenazione
 
@@ -49,15 +51,25 @@ Proprietà `follow` della cue (default `none`):
 | Valore  | Comportamento                                                                                                                    |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `none`  | A fine cue non succede nulla.                                                                                                    |
-| `after` | Quando la cue arriva alla fine naturale (meno `follow_overlap` secondi), parte la cue successiva della collezione. Se il playhead era su quella cue, si sposta dopo di lei (così una catena avviata con GO porta avanti il playhead; un avvio diretto non lo tocca). |
+| `after` | Quando la cue arriva alla fine naturale (meno `follow_overlap` secondi), parte la cue successiva della collezione. |
+| `with`  | La cue successiva parte **insieme** a questa, dopo `follow_delay` secondi (default 0): più tracce con un solo GO. |
 
+- Per `after` e `with`: se il playhead era sulla cue che parte per concatenazione, si sposta dopo di lei. Così una catena avviata con GO porta avanti il playhead fino alla fine della catena; un avvio diretto non lo tocca.
 - Con `follow_overlap > 0` e `fade_out_at_end` attivo si ottiene un **crossfade**: la cue corrente sfuma mentre la successiva entra con il suo fade-in.
-- Uno **stop** o uno **stop secco** manuale annulla la concatenazione (la successiva non parte). Il panico la annulla sempre.
-- Una cue in `loop` non arriva mai alla fine naturale: la concatenazione scatta solo se il loop viene disattivato a caldo (in quel caso alla fine, senza anticipo).
-- La successiva parte con le stesse regole del GO: se è già attiva viene riavviata. "Ascolta inizio/fine" non avvia mai la successiva.
+- `with` vale per ogni avvio della cue (GO, avvio diretto, concatenazione, riavvio). Con ritardo 0 le cue partono nello stesso blocco audio; con un ritardo il tempo si conta sulla voce della cue (una pausa lo sospende). Se la cue finisce prima del ritardo, la successiva parte alla sua fine.
+- Le cue legate da `with` sono indipendenti una volta partite: ognuna ha la sua fine, il suo stop e la sua concatenazione (una catena può mescolare `with` e `after`).
+- Uno **stop** o uno **stop secco** manuale annulla la concatenazione della cue (la successiva non parte, anche se il ritardo di `with` non è ancora passato). Il panico la annulla sempre.
+- Una cue in `loop` non arriva mai alla fine naturale: la concatenazione `after` scatta solo se il loop viene disattivato a caldo (in quel caso alla fine, senza anticipo). `with` non dipende dalla fine e funziona anche con il loop.
+- La successiva parte con le stesse regole del GO: se è già attiva viene riavviata. "Ascolta inizio/fine" e l'avvio in cuffia non avviano mai la successiva.
 - Se la successiva non può partire (file mancante) la catena si ferma lì, con un avviso.
-- In lista, le cue concatenate sono unite da un indicatore (↓) per vedere i gruppi a colpo d'occhio.
-- ⏭ Fase 2: `with` — la successiva parte **insieme** a questa (con ritardo facoltativo), per lanciare più tracce con un solo GO.
+
+### Catene
+
+Una **catena** è una sequenza di cue consecutive della stessa collezione in cui ogni cue, tranne l'ultima, ha `follow` diverso da `none`. Nella lista:
+
+- le cue di una catena sono unite da una barra verticale nel colore della prima cue, a sinistra del numero, con l'indicatore del legame: ↓ per `after`, ⇉ per `with` (con il ritardo, se c'è);
+- doppio click sulla barra, oppure **Seleziona catena** nel menu contestuale, seleziona tutta la catena: da lì si sposta, si copia o si modifica come ogni selezione multipla;
+- spostare una cue fuori da una catena o al suo interno cambia la catena: le cue restano quelle, i legami seguono la posizione (il `follow` è una proprietà della cue, non della coppia).
 
 ## Esclusività
 
@@ -70,8 +82,19 @@ Due flag della cue, nell'inspector (sezione Riproduzione) e nei default delle nu
 
 - Valgono per ogni avvio (GO, `Invio`, doppio click, concatenazione, riavvio) e per tutte le cue, anche immagini e video senza audio; non per "Ascolta inizio/fine".
 - Le cue fermate così usano il **loro fade-out**, come uno stop: la loro concatenazione è annullata.
-- Eccezione: nella **concatenazione** la cue che fa partire la successiva non viene fermata, così l'anticipo (`follow_overlap`) e il crossfade restano quelli impostati.
+- Eccezione: le cue partite dallo **stesso lancio** non si fermano tra loro. Un lancio è un avvio da GO, da avvio diretto o da controllo esterno, più tutte le cue che fa partire per concatenazione (`after` e `with`, anche a catena). Così l'anticipo (`follow_overlap`), il crossfade e le cue lanciate insieme con `with` restano quelli impostati, mentre una cue lanciata dopo, a parte, ferma come sempre quelle che lo prevedono.
 - Gli show creati prima dell'introduzione dei flag li hanno spenti: il loro comportamento non cambia.
+
+## Avvio in cuffia
+
+Con il **preascolto** attivo (vedi [03](03-motore-audio.md#uscite)) una cue si può suonare in cuffia, senza mandarla in sala: **Avvia in cuffia** (`Alt+Invio`, menu contestuale, pulsante 🎧 nell'inspector). Di nuovo sulla stessa cue = stop con il suo fade-out.
+
+- Suona la cue intera con volume, livellamento, fade, punti di inizio/fine, loop e compressore, sul motore del preascolto.
+- Non è un avvio "di spettacolo": non muove il playhead, non fa partire concatenazioni, non applica l'esclusività in nessun senso e non mostra il visivo (di un video si sente solo l'audio).
+- Compare nel pannello "In riproduzione" con l'icona 🎧, dove si mette in pausa, si ferma e si sposta come le altre voci; nella lista la cue ha un'icona 🎧 al posto di ▶.
+- La stessa cue può suonare in sala e in cuffia nello stesso momento (sono due voci su due motori). `I`/`O` usano la voce in sala se c'è, altrimenti quella in cuffia.
+- Stop tutto, stop secco di tutto e pausa di tutto valgono anche per le voci in cuffia.
+- Senza preascolto attivo il comando è disattivato.
 
 ## Stop, stop secco e panico
 
@@ -109,6 +132,7 @@ Ogni cue può partire e finire in un punto qualsiasi del file (`start` / `end`),
 
 - `O` imposta la fine alla posizione corrente: la voce esce subito con il suo fade-out (vedi sotto). `I` e `O` sono modifiche annullabili; senza la cue in riproduzione danno un avviso.
 - "Ascolta inizio/fine" ferma subito la voce della cue, se c'è, e ne avvia una sui soli secondi da provare: l'inizio con il fade-in della cue e una dissolvenza di 0,3 s in chiusura, la fine con il fade a fine cue (se attivo). Durante l'ascolto `I`/`O` funzionano come sempre (la posizione è riferita al file).
+- Con il preascolto attivo, "Ascolta inizio/fine" suona **in cuffia** (la voce in sala della cue, se c'è, non viene toccata). Senza preascolto suona in sala, come in v1.
 - Il campo fine vuoto (o `0`) significa "fine del file"; trascinare il marcatore fino in fondo fa lo stesso.
 - La durata mostrata in lista è quella **tagliata** (`end − start`).
 - Fade-in parte da `start`; il fade-out a fine cue (`fade_out_at_end`) termina su `end`.

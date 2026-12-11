@@ -21,6 +21,8 @@
 | Loudness          | codice proprio (`internal/loudness`)                 | ITU-R BS.1770-4, verificato con i segnali di test EBU Tech 3341                               |
 | Video e immagini  | **libVLC 3.0.x**, caricata **a runtime** con `github.com/ebitengine/purego` | Binding minimali propri (`internal/video/vlc`). Se libVLC manca, le funzioni video sono disattivate. Dalla milestone M8 |
 | Finestre native   | codice proprio per OS (`internal/winctl`)            | Schermi, posizione, bordi, tutto schermo: Fyne non li espone                                  |
+| MIDI              | `gitlab.com/gomidi/midi/v2` + `rtmididrv` (cgo)      | Solo ingresso, dalla M11 (vedi [10](10-controllo-esterno.md))                                 |
+| OSC               | codice proprio (`internal/control/osc`)              | Server UDP, OSC 1.0, dalla M11                                                                |
 | File di show      | JSON (`encoding/json`)                               | Leggibile, versionato con campo `version`                                                     |
 | Impostazioni app  | `fyne.Preferences`                                   | Dispositivo audio, buffer, file recenti, tema                                                 |
 | Test              | `go test`, `testify` facoltativo                     | Il motore si testa con rendering offline (senza dispositivo)                                  |
@@ -47,6 +49,7 @@ cue-blaster/
 │   ├── winctl/               # codice nativo per OS: elenco schermi, geometria, bordi, tutto schermo
 │   ├── core/                 # nucleo a comandi: definizione di comandi, modifiche ed eventi (serializzabili),
 │   │                         #   esecuzione in ordine, versione dello show, annulla/ripeti
+│   ├── control/              # MIDI e OSC in ingresso (M11): dispositivi, decodifica, instradamento verso il nucleo
 │   ├── remote/               # (v2) server e client di rete: mDNS, abbinamento, WebSocket, file, streaming audio
 │   ├── web/                  # (v2) interfaccia web statica (HTML, CSS, jQuery) incorporata con go:embed
 │   ├── player/               # logica di show control: playhead, GO, concatenazione, panico
@@ -61,7 +64,7 @@ cue-blaster/
 └── go.mod
 ```
 
-Regole di dipendenza: `ui → core → player → engine → dsp`; `remote → core`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `core → waveform → decode`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
+Regole di dipendenza: `ui → core → player → engine → dsp`; `remote → core`; `control → core`; `player → show`; `player → video → winctl`; `engine → decode`; `loudness → decode, dsp`; `core → waveform → decode`; `media → video` (estrazione). Il motore audio non conosce il modello dello show, la UI né il video; riceve solo parametri numerici ed espone il clock delle voci.
 
 Il player parla con motore audio e video attraverso **interfacce**: così il player si testa con implementazioni finte, e l'app funziona anche senza libVLC (funzioni video disattivate).
 

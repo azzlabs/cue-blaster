@@ -21,7 +21,7 @@ Il **playhead** (riga con bordo blu) indica la prossima cue di ogni collezione. 
 
 - `Shift+↑/↓` sposta il playhead; `Shift+Invio` lo porta sulla cue selezionata; anche un click sul margine sinistro della riga.
 - GO su una cue già in riproduzione la fa ripartire (la vecchia sfuma).
-- Le cue concatenate partono da sole a fine cue: con GO lanci solo la prima della catena.
+- Le cue concatenate partono da sole (a fine cue, oppure insieme alla precedente): con GO lanci solo la prima della catena e il playhead salta le cue già partite.
 - Se una cue non può partire (file mancante) il playhead avanza comunque, con un avviso: lo spettacolo non si blocca.
 
 ## Avvio diretto

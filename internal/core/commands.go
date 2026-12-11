@@ -125,6 +125,7 @@ type CueFields struct {
 	End           *float64 `json:"end,omitempty"` // 0 = fine del file
 	Follow        *string  `json:"follow,omitempty"`
 	FollowOverlap *float64 `json:"follow_overlap,omitempty"`
+	FollowDelay   *float64 `json:"follow_delay,omitempty"`
 	// Esclusività (vedi show.Cue).
 	StopOthers       *bool `json:"stop_others,omitempty"`
 	StopOnOtherStart *bool `json:"stop_on_other_start,omitempty"`

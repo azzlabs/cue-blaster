@@ -41,11 +41,12 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 ### Lista delle cue
 
 - Colonne: stato/▶, numero, tipo (icona nota per le cue solo audio, immagine, video, immagine+audio) e nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume (quello manuale: il livellamento si vede nell'inspector), **LUFS effettivo** (misurato + volume + livellamento, cioè quanto si sentirà; "…" in analisi, "—" se non misurato o misura vecchia, "−∞" a volume −∞, vuoto senza audio), fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
+- Le cue di una **catena** (vedi [04](04-cue-riproduzione.md#catene)) sono unite da una barra verticale a sinistra, con l'indicatore del legame nella colonna della concatenazione: ↓ `after` (con l'anticipo), ⇉ `with` (con il ritardo). Doppio click sulla barra o **Seleziona catena** nel menu contestuale selezionano tutta la catena.
 - La riga del **playhead** è evidenziata con un indicatore ▸ e bordo marcato; la riga **selezionata** (per l'inspector) è distinta dal playhead.
 - Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
 - Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. I dialoghi di file si aprono al 90% della finestra (quelli di Fyne non si ridimensionano a mano). Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive. Per avere una cue immagine + audio si usa l'inspector: **Aggiungi immagine…** su una cue audio, **Aggiungi audio…** su una cue immagine (al posto del trascinamento sopra una riga, che Fyne non distingue dal rilascio sulla lista).
 - La selezione avviene alla pressione del tasto del mouse (non al rilascio, che Fyne ritarda per distinguere il doppio click), così inspector ed evidenziazione rispondono subito.
-- Menu contestuale (tasto destro): **Rinomina…** (popup con il nome già selezionato, `Invio` conferma), playhead, avvio/pausa/stop, taglia/copia/incolla, sposta, elimina.
+- Menu contestuale (tasto destro): **Rinomina…** (popup con il nome già selezionato, `Invio` conferma), playhead, avvio/pausa/stop, **Avvia in cuffia** (con il preascolto attivo), **Seleziona catena**, taglia/copia/incolla, sposta, elimina.
 - Riordino con `⌥↑`/`⌥↓` o dal menu contestuale (tasto destro), taglia/copia/incolla tra collezioni (M3), elimina con `Canc` (con conferma se attiva).
 - Selezione multipla: `Cmd/Ctrl+click` aggiunge o toglie una cue, `Shift+click` seleziona l'intervallo, `Cmd/Ctrl+A` tutta la collezione. Con più cue l'inspector mostra solo i campi comuni (volume, fade, curva, fade a fine cue, loop, colore; concatenazione da M4); un campo con valori diversi resta vuoto con la scritta "(diversi)" e scriverci lo applica a tutte.
 - Taglia/copia/incolla (`Cmd/Ctrl+X/C/V`, anche dal menu contestuale): si incolla dopo l'ultima cue selezionata, anche in un'altra collezione. Le copie hanno ID nuovi; il numero resta se è libero nella collezione di arrivo, altrimenti diventa il primo intero libero. Il colore della cue tinge la riga.
@@ -78,14 +79,16 @@ Menu legati al loudness (M5):
 
 Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
 
-⏭ Fase 2: ascolto in **preascolto** su un'uscita separata (cuffia) — richiede la scelta del dispositivo per voce.
+Sezione **Riproduzione**: la concatenazione è un menu (Nessuna / Dopo la fine / Insieme) con accanto il campo che le serve: **anticipo** per "Dopo la fine", **ritardo** per "Insieme". Con il preascolto attivo, il pulsante 🎧 **Avvia in cuffia** sta accanto a "Ascolta inizio/fine" (che allora suonano in cuffia).
+
+Sezione **Controllo esterno** (M11): il trigger MIDI/OSC della cue (es. "Nota C3 · can. 1"), **Impara**, togli, e il comportamento se la cue è già attiva (riavvia / ferma / tieni premuto). Vedi [10](10-controllo-esterno.md).
 
 ### Barra di trasporto
 
 GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop tutto con fade** (fade di panico dello show) e **✕ stop secco di tutto** (panico, senza fade). I tre pulsanti hanno fondo traslucido e bordo nel colore dell'azione (verde, giallo, rosso), leggibili sul tema scuro e chiaro. **Volumi master** sempre visibili:
 
 - **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter ("LIM" con la riduzione in arancio; avviso giallo "LIM: abbassa il master"; "LIM spento"). Doppio click = torna a 0 dB.
-- **Master preascolto**: fader più piccolo con meter, visibile quando il preascolto è attivo (⏭ Fase 2; in v1 lo spazio è previsto ma nascosto).
+- **Master cuffia** (preascolto, M10): fader più piccolo con meter e indicatore del limiter, visibile quando il preascolto è attivo; accanto, l'interruttore **Sala** (sala in cuffia) acceso o spento. Doppio click = torna a 0 dB.
 
 Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.
 
@@ -98,7 +101,8 @@ Il volume master si regola anche da tastiera e da **Audio → Volume master**. L
   - *Nuovi show*: target loudness, fade di panico, fade-in e fade-out proposti alle nuove cue, limiter della sala. Fanno da **modello**: vengono copiati nello show quando nasce (nuovo show o show senza nome all'avvio); da lì in poi valgono le Impostazioni dello show.
   - *Nuove cue* (solo nell'app, non nello show): volume, curva dei fade, fade-out a fine cue, loop, avvia la successiva, anticipo, esclusività (ferma le altre: no; si ferma quando ne parte un'altra: sì).
   - *Nuove immagini, video e finestre*: durata delle immagini (vuoto = finché non viene fermata), uso dell'audio dei video, adattamento delle cue (default "come la finestra"), adattamento delle nuove finestre di uscita. Le immagini senza audio non prendono il loop.
-- **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio.
+- **Audio**: dispositivo di uscita (con "Predefinito di sistema" e un pulsante per rileggere l'elenco), buffer (con la latenza indicativa), tono di prova, stato del dispositivo. Sono gli stessi comandi del menu Audio. Gruppo **Preascolto** (M10): attivo, dispositivo della cuffia (avviso se è quello della sala), sala in cuffia, limiter della cuffia, stato del dispositivo.
+- **Controllo esterno** (M11): ingressi MIDI, OSC e comandi globali con MIDI Learn, vedi [10](10-controllo-esterno.md#impostazioni).
 - **Aspetto**: tema scuro / chiaro / come il sistema (il menu Vista → Tema chiaro alterna scuro e chiaro); dimensione dell'interfaccia 90–150% (scala tutte le misure del tema e le colonne della lista).
 - **In scena**: "Stop tutto" premuto due volte entro N s (default 1) diventa stop secco (disattivabile; non vale per il pulsante ■ della barra); lampeggio del tempo rimanente nel pannello "In riproduzione" negli ultimi N s (default 10, 0 = mai: il tempo diventa rosso e lampeggia, non in pausa); avvio in modalità scena (dopo l'apertura dello show).
 - **Scorciatoie**: vedi sotto.
@@ -127,12 +131,14 @@ Azioni e default:
 | `↑` / `↓`          | Selezione precedente/successiva                |
 | `Shift+↑/↓`        | Sposta il playhead                             |
 | `Invio`            | Avvia/ferma la cue selezionata                 |
+| `Alt+Invio`        | Avvia/ferma in cuffia la cue selezionata (M10) |
 | `S` / `Shift+S`    | Stop / stop secco cue selezionata              |
 | `P` / `Shift+P`    | Pausa cue / pausa tutto                        |
 | `I` / `O`          | Inizio / fine della cue alla posizione corrente (taglio rapido) |
 | `Alt+I` / `Alt+O`  | Azzera inizio / fine                           |
 | `Cmd/Ctrl+↑/↓`     | Master sala +1 / −1 dB                         |
-| `Cmd/Ctrl+Shift+↑/↓` | Master preascolto +1 / −1 dB (⏭ Fase 2)     |
+| `Cmd/Ctrl+Shift+↑/↓` | Master cuffia +1 / −1 dB (M10)              |
+| —                  | Sala in cuffia, Seleziona catena               |
 | `Cmd/Ctrl+Shift+V` | Apre il pannello "Uscite video"                |
 | `Cmd/Ctrl+Alt+H`   | Porta tutte le finestre di uscita sullo schermo corrente (emergenza) |
 | `Cmd/Ctrl+1…9`     | Passa alla collezione N                        |
@@ -150,7 +156,7 @@ La barra spaziatrice deve funzionare come GO anche se il focus è sulla lista; n
 
 Ogni modifica al modello (proprietà delle cue, aggiunta, eliminazione, spostamento, incolla, collezioni, `I`/`O`) è un'operazione invertibile con ID stabili. Le regolazioni continue (cursore del volume, campi numerici) sugli stessi campi delle stesse cue, a meno di 2 s l'una dall'altra, si annullano in un passo solo. Riproduzione e volume master non entrano nella cronologia. Nuovo show e apertura svuotano la cronologia; il salvataggio no.
 
-⏭ Fase 2: tasti personalizzabili, hotkey per singola cue (modalità "soundboard"), controllo MIDI/OSC.
+Controllo MIDI/OSC: vedi [10](10-controllo-esterno.md) (M11). ⏭ Fase 2: hotkey da tastiera per singola cue (modalità "soundboard").
 
 ## Modalità scena
 

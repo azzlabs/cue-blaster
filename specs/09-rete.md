@@ -1,6 +1,6 @@
 # 09 — Controllo in rete (v2)
 
-Funzionalità della **v2** (milestone M9–M13, vedi [07](07-roadmap.md#v2--controllo-in-rete)). Alcune scelte della v1 servono già a prepararle: sono elencate in fondo, in [Preparazione nella v1](#preparazione-nella-v1).
+Funzionalità della **v2** (milestone M12–M16, vedi [07](07-roadmap.md#v2--controllo-in-rete)). Alcune scelte della v1 servono già a prepararle: sono elencate in fondo, in [Preparazione nella v1](#preparazione-nella-v1).
 
 ## Ruoli
 
