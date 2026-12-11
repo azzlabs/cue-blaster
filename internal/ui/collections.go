@@ -26,20 +26,15 @@ func newCollectionsPanel(m *MainWindow) *collectionsPanel {
 	p := &collectionsPanel{m: m}
 	p.list = widget.NewList(
 		func() int { return len(m.snap.Show.Collections) },
-		func() fyne.CanvasObject {
-			name := widget.NewLabel("")
-			name.Truncation = fyne.TextTruncateEllipsis
-			badge := widget.NewLabel("")
-			badge.Importance = widget.SuccessImportance
-			return container.NewBorder(nil, nil, nil, badge, name)
-		},
+		func() fyne.CanvasObject { return newCollectionRow(p) },
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			cols := m.snap.Show.Collections
 			if i >= len(cols) {
 				return
 			}
-			c := o.(*fyne.Container)
-			name, badge := c.Objects[0].(*widget.Label), c.Objects[1].(*widget.Label)
+			r := o.(*collectionRow)
+			r.colID = cols[i].ID
+			name, badge := r.name, r.badge
 			name.SetText(cols[i].Name)
 			n := 0
 			for _, q := range cols[i].Cues {
@@ -127,22 +122,56 @@ func (p *collectionsPanel) remove() {
 
 func (p *collectionsPanel) rename() {
 	col := p.m.collection()
-	if col == nil {
+	if col == nil || p.m.snap.SceneMode {
 		return
 	}
 	id := col.ID
-	entry := widget.NewEntry()
-	entry.SetText(col.Name)
-	form := dialog.NewForm(i18n.T("dialog.rename_collection"), i18n.T("dialog.ok"), i18n.T("dialog.cancel"),
-		[]*widget.FormItem{widget.NewFormItem(i18n.T("dialog.name"), entry)},
-		func(ok bool) {
-			if ok && entry.Text != "" {
-				p.m.exec(core.RenameCollection{ID: id, Name: entry.Text})
-			}
-		}, p.m.win)
-	form.Resize(fyne.NewSize(360, 160))
-	form.Show()
-	p.m.win.Canvas().Focus(entry)
+	p.m.renameDialog(i18n.T("dialog.rename_collection"), col.Name, func(name string) {
+		p.m.exec(core.RenameCollection{ID: id, Name: name})
+	})
+}
+
+// collectionRow è una riga della barra delle collezioni; il click destro apre
+// il menu della collezione (il click normale lo gestisce la lista).
+type collectionRow struct {
+	widget.BaseWidget
+	p           *collectionsPanel
+	colID       string
+	name, badge *widget.Label
+}
+
+func newCollectionRow(p *collectionsPanel) *collectionRow {
+	r := &collectionRow{p: p, name: widget.NewLabel(""), badge: widget.NewLabel("")}
+	r.name.Truncation = fyne.TextTruncateEllipsis
+	r.badge.Importance = widget.SuccessImportance
+	r.ExtendBaseWidget(r)
+	return r
+}
+
+func (r *collectionRow) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(container.NewBorder(nil, nil, nil, r.badge, r.name))
+}
+
+func (r *collectionRow) TappedSecondary(e *fyne.PointEvent) {
+	p, m := r.p, r.p.m
+	if r.colID == "" {
+		return
+	}
+	m.selectCollection(r.colID)
+	p.refresh()
+	m.win.Canvas().Unfocus()
+	locked := m.snap.SceneMode
+	rename := item(i18n.T("menu.rename"), p.rename)
+	up := item(i18n.T("collection.move_up"), func() { p.move(-1) })
+	down := item(i18n.T("collection.move_down"), func() { p.move(+1) })
+	remove := item(i18n.T("collection.remove"), p.remove)
+	add := item(i18n.T("menu.edit.new_collection"), p.add)
+	for _, it := range []*fyne.MenuItem{rename, up, down, remove, add} {
+		it.Disabled = locked
+	}
+	menu := fyne.NewMenu("", rename, fyne.NewMenuItemSeparator(), up, down, fyne.NewMenuItemSeparator(),
+		add, remove)
+	widget.ShowPopUpMenuAtPosition(menu, m.win.Canvas(), e.AbsolutePosition)
 }
 
 func (p *collectionsPanel) move(delta int) {

@@ -25,6 +25,7 @@ type Mixer interface {
 	SetLoop(id engine.VoiceID, on bool)
 	StopAll(fade float64)
 	CutAll()
+	Seek(id engine.VoiceID, seconds float64) error
 	Voices() []engine.VoiceStatus
 	Peek() []engine.VoiceStatus
 	Events() <-chan engine.Event

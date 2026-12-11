@@ -45,7 +45,7 @@ func (m *MainWindow) openShowDialog() {
 			m.openPath(r.URI().Path())
 		}, m.win)
 		d.SetFilter(storage.NewExtensionFileFilter([]string{show.Extension}))
-		m.setDialogLocation(d)
+		m.prepareFileDialog(d)
 		d.Show()
 	})
 }
@@ -139,7 +139,7 @@ func (m *MainWindow) saveAs(then func()) {
 		name = show.NameFromPath(m.snap.Path)
 	}
 	d.SetFileName(name + show.Extension)
-	m.setDialogLocation(d)
+	m.prepareFileDialog(d)
 	d.Show()
 }
 
@@ -175,7 +175,7 @@ func (m *MainWindow) addFilesDialog() {
 	}, m.win)
 	exts := append(decode.SupportedExtensions(), show.ImageExtensions()...)
 	d.SetFilter(storage.NewExtensionFileFilter(append(exts, show.VideoExtensions()...)))
-	m.setDialogLocation(d)
+	m.prepareFileDialog(d)
 	d.Show()
 }
 
@@ -187,13 +187,17 @@ func (m *MainWindow) addFolderDialog() {
 		m.rememberDir(u.Path())
 		m.addPaths([]string{u.Path()})
 	}, m.win)
-	m.setDialogLocation(d)
+	m.prepareFileDialog(d)
 	d.Show()
 }
 
 // ---------------------------------------------------------------- preferenze
 
-func (m *MainWindow) setDialogLocation(d *dialog.FileDialog) {
+// prepareFileDialog apre il dialogo grande (quasi tutta la finestra: quello
+// di Fyne non si ridimensiona a mano) nell'ultima cartella usata.
+func (m *MainWindow) prepareFileDialog(d *dialog.FileDialog) {
+	ws := m.win.Canvas().Size()
+	d.Resize(fyne.NewSize(max(ws.Width*0.9, 640), max(ws.Height*0.9, 480)))
 	dir := m.app.Preferences().String(prefLastDir)
 	if m.snap.Path != "" {
 		dir = filepath.Dir(m.snap.Path)
@@ -243,7 +247,7 @@ func (m *MainWindow) replaceFileDialog(ids []string) {
 		}
 	}, m.win)
 	d.SetFilter(storage.NewExtensionFileFilter(decode.SupportedExtensions()))
-	m.setDialogLocation(d)
+	m.prepareFileDialog(d)
 	d.Show()
 }
 
@@ -258,7 +262,7 @@ func (m *MainWindow) relinkDialog() {
 		m.rememberDir(u.Path())
 		m.exec(core.RelinkMissing{Folder: u.Path()})
 	}, m.win)
-	m.setDialogLocation(d)
+	m.prepareFileDialog(d)
 	d.Show()
 }
 
@@ -317,6 +321,6 @@ func (m *MainWindow) visualFileDialog(ids []string) {
 		m.exec(core.UpdateCues{IDs: ids, Fields: core.CueFields{VisualFile: &path}})
 	}, m.win)
 	d.SetFilter(storage.NewExtensionFileFilter(exts))
-	m.setDialogLocation(d)
+	m.prepareFileDialog(d)
 	d.Show()
 }

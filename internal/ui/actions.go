@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"strings"
+
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
@@ -151,4 +154,42 @@ func (m *MainWindow) audition(end bool) {
 	if m.selCueID != "" {
 		m.exec(core.AuditionCue{ID: m.selCueID, End: end})
 	}
+}
+
+// renameDialog chiede un nuovo nome in un popup (Invio conferma, Esc annulla).
+func (m *MainWindow) renameDialog(title, current string, apply func(name string)) {
+	entry := widget.NewEntry()
+	entry.SetText(current)
+	var d dialog.Dialog
+	submit := func() {
+		if name := strings.TrimSpace(entry.Text); name != "" && name != current {
+			apply(name)
+		}
+	}
+	entry.OnSubmitted = func(string) {
+		d.Hide()
+		submit()
+	}
+	d = dialog.NewForm(title, i18n.T("dialog.ok"), i18n.T("dialog.cancel"),
+		[]*widget.FormItem{widget.NewFormItem(i18n.T("dialog.name"), entry)},
+		func(ok bool) {
+			if ok {
+				submit()
+			}
+		}, m.win)
+	d.Resize(fyne.NewSize(400, 160))
+	d.Show()
+	m.win.Canvas().Focus(entry)
+	entry.TypedShortcut(&fyne.ShortcutSelectAll{}) // pronto da sostituire
+}
+
+// renameCue rinomina una cue con un popup.
+func (m *MainWindow) renameCue(id string) {
+	q, _, _ := m.snap.Show.FindCue(id)
+	if q == nil || m.snap.SceneMode {
+		return
+	}
+	m.renameDialog(i18n.T("dialog.rename_cue"), q.Name, func(name string) {
+		m.exec(core.UpdateCues{IDs: []string{id}, Fields: core.CueFields{Name: &name}})
+	})
 }

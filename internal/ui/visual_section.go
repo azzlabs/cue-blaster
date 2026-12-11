@@ -18,7 +18,7 @@ import (
 // specs/08-video.md).
 type visualSection struct {
 	p        *inspectorPanel
-	title    *widget.Label
+	title    *sectionHeader
 	vAudio   *widget.Check
 	add      *widget.Button
 	details  *fyne.Container
@@ -112,8 +112,8 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		s.vAudio,
 		s.durBox,
 	)
-	s.title = sectionTitle(i18n.T("inspector.visual")).(*widget.Label)
-	s.root = container.NewVBox(s.title, s.details, s.add)
+	s.title = newSectionHeader(i18n.T("inspector.visual"))
+	s.root = container.NewVBox(s.title.obj, s.details, s.add)
 	return s
 }
 

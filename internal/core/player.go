@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
@@ -462,6 +463,25 @@ func (p *player) cutCueLocked(cueID string) {
 		p.stopping[cueID] = true
 		p.c.emit(Event{Kind: EvPlayback})
 	}
+}
+
+// seek sposta una cue in riproduzione. Il motore aspetta che il nuovo punto
+// sia pronto (pochi ms), quindi lo si chiama senza il lock del nucleo; il
+// visivo si riallinea da solo all'audio.
+func (p *player) seek(cueID string, pos float64) error {
+	p.c.mu.Lock()
+	m := p.mixer
+	vid, ok := p.cueVoice[cueID]
+	stopping := p.stopping[cueID]
+	p.c.mu.Unlock()
+	if m == nil || !ok || stopping {
+		return nil
+	}
+	if err := m.Seek(vid, max(pos, 0)); err != nil && !errors.Is(err, engine.ErrNoVoice) {
+		return err
+	}
+	p.c.emit(Event{Kind: EvPlayback})
+	return nil
 }
 
 func (p *player) stopAllLocked(cut bool) {

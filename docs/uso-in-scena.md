@@ -38,11 +38,13 @@ Si possono lanciare cue fuori sequenza, anche più insieme: seleziona la cue e p
 | `Esc`                 | **Stop tutto**: tutte le cue sfumano col fade di panico          |
 | `Esc` due volte (entro 1 s) | **Stop secco di tutto**: silenzio immediato               |
 
+Gli stessi comandi sono nella barra in basso, accanto a GO: **■** ferma tutto con il fade di panico, **✕** ferma tutto subito (panico).
+
 `Esc` funziona sempre, anche mentre stai scrivendo in un campo. Uno stop annulla la concatenazione: la cue successiva non parte.
 
 ## Il pannello "In riproduzione"
 
-Mostra tutte le cue che suonano, di tutte le collezioni: tempo trascorso e mancante, stato (fade, loop, pausa), meter e pulsanti pausa/stop/stop secco. Con il compressore acceso c'è anche la riduzione ("rid.").
+Mostra tutte le cue che suonano, di tutte le collezioni: tempo trascorso e mancante, stato (fade, loop, pausa), meter e pulsanti pausa/stop/stop secco. Cliccando o trascinando sulla barra di avanzamento la cue salta in quel punto; passando col mouse vedi il minutaggio prima di cliccare. Con il compressore acceso c'è anche la riduzione ("rid.").
 
 ## Volume della sala e limiter
 

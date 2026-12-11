@@ -65,8 +65,9 @@ Proprietà `follow` della cue (default `none`):
 | -------------- | ------------------- | ------------------------------------------------------------------------------------- |
 | Stop cue       | `S` / pulsante ■    | Fade-out con `fade_out` della cue                                                     |
 | Stop secco cue | `Shift+S`           | Arresto immediato (rampa anti-click 5 ms)                                             |
-| Stop tutto     | `Esc` (panico)      | Tutte le voci, fade globale `panic_fade`                                              |
-| Stop secco tutto | `Esc` due volte entro 1 s | Arresto immediato di tutte le voci                                              |
+| Stop tutto     | `Esc`, pulsante ■ del trasporto | Tutte le voci, fade globale `panic_fade`                                              |
+| Stop secco tutto (panico) | `Esc` due volte entro 1 s, pulsante ✕ del trasporto | Arresto immediato di tutte le voci                                              |
+| Vai a…         | click o trascinamento sulla barra in "In riproduzione" | Sposta la cue nel punto scelto (micro-rampa); il visivo si riallinea |
 | Pausa / riprendi | `P`               | Sulla cue selezionata; `Shift+P` su tutte le voci: se sono già tutte in pausa le riprende, altrimenti mette in pausa tutto |
 
 Per le cue visive tutte queste azioni valgono anche per il visivo: lo stop porta la finestra al nero con il fade-out della cue, lo stop secco e il panico doppio la portano subito al nero (poi allo sfondo della finestra), la pausa ferma il fotogramma.

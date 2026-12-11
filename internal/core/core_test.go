@@ -292,3 +292,25 @@ func TestNewShowResets(t *testing.T) {
 		t.Fatalf("nuovo show: %+v", s)
 	}
 }
+
+func TestSeekCue(t *testing.T) {
+	c, eng := newTestCore(t)
+	_ = c.Execute(AddFiles{CollectionID: firstCollection(c).ID, Paths: []string{filepath.Join(td, "tone-48k-stereo.wav")}})
+	id := firstCollection(c).Cues[0].ID
+	if err := c.Execute(ToggleCue{ID: id}); err != nil {
+		t.Fatal(err)
+	}
+	render(eng, 0.05)
+	if err := c.Execute(SeekCue{ID: id, Position: 0.5}); err != nil {
+		t.Fatal(err)
+	}
+	render(eng, 0.05)
+	live := c.Live()
+	if len(live) != 1 || live[0].Position < 0.5 || live[0].Position > 0.6 {
+		t.Fatalf("posizione dopo il seek: %+v", live)
+	}
+	// Una cue ferma: nessun errore, nessun effetto.
+	if err := c.Execute(SeekCue{ID: "nessuna", Position: 1}); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -192,7 +192,7 @@ func (o *outputs) propertiesDialog(id string) {
 			setBG(r.URI().Path())
 		}, m.win)
 		fd.SetFilter(storage.NewExtensionFileFilter(show.ImageExtensions()))
-		m.setDialogLocation(fd)
+		m.prepareFileDialog(fd)
 		fd.Show()
 	})
 	clearBG := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() { setBG("") })

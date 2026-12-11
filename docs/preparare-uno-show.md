@@ -17,9 +17,10 @@ Le misure di loudness già fatte restano valide se il file ricollegato è lo ste
 
 ## Collezioni e cue
 
-- Barra laterale: `+` nuova collezione, `−` elimina, matita per rinominare, frecce per riordinare. `Cmd/Ctrl+1…9` passa alla collezione N.
+- Barra laterale: `+` nuova collezione, `−` elimina, matita per rinominare, frecce per riordinare (le stesse voci sono nel menu del tasto destro). `Cmd/Ctrl+1…9` passa alla collezione N.
 - Aggiungere cue: pulsanti **File…** e **Cartella…**, menu **Modifica**, oppure trascinando file e cartelle sulla lista. Le cue nuove vanno dopo quella selezionata. Una cartella aggiunge i suoi file audio in ordine alfabetico.
 - Selezione multipla con `Cmd/Ctrl+click` e `Shift+click`; le modifiche nell'inspector valgono per tutte le cue selezionate.
+- Rinominare una cue al volo: tasto destro → **Rinomina…**, scrivi e premi `Invio`.
 - Riordinare: `Alt+↑/↓`. Eliminare: `Canc`. Taglia/copia/incolla funzionano anche tra collezioni.
 - Ogni modifica si annulla con `Cmd/Ctrl+Z` e si ripete con `Cmd/Ctrl+Shift+Z`.
 

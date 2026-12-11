@@ -23,7 +23,7 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 │ Apertura (Atto 1)    ▓▓▓▓▓░░░░ 1:12 −2:28  [▮▮] [■] [✕]  ▮▮▮▯  │ Compressore …    │
 │ Pioggia (Effetti)    ▓▓▓▓▓▓▓▓░ loop        [▮▮] [■] [✕]  ▮▮▯▯  │ Loudness −14.2   │
 ├─────────────────────────────────────────────────────────────────┴──────────────────┤
-│ [  GO  ]  prossima: 2 · Ingresso coro   [■ STOP TUTTO]  Sala ──●── 0 dB ▮▮▮  Cuffia ─●─ │ trasporto
+│ [  GO  ][■][✕]  prossima: 2 · Ingresso coro         Sala ──●── 0 dB ▮▮▮  Cuffia ─●─ │ trasporto
 ├────────────────────────────────────────────────────────────────────────────────────┤
 │ Dispositivo: MacBook Speakers · 48 kHz · buffer 512 · voci 2 · ritardi driver 0    │ stato
 └────────────────────────────────────────────────────────────────────────────────────┘
@@ -32,6 +32,7 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 ### Collezioni (barra laterale)
 
 - Elenco delle collezioni dello show; un pallino con il numero di voci attive per collezione.
+- Menu contestuale (tasto destro): **Rinomina…** (popup con il nome già selezionato), sposta su/giù, nuova collezione, elimina.
 - Aggiungi, rinomina, duplica, elimina (con conferma se non vuota), riordina, colore. Riordino con i pulsanti ↑/↓ (Fyne non offre il trascinamento degli elementi di una lista; ⏭ trascinamento con un widget proprio).
 - La collezione selezionata è la **collezione attiva**: GO agisce su di lei.
 
@@ -42,7 +43,9 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 - Colonne: stato/▶, tipo (icona audio / immagine / video / immagine+audio), numero, nome (con barra di avanzamento integrata quando attiva), durata effettiva (tra inizio e fine), volume (quello manuale: il livellamento si vede nell'inspector), fade-in, fade-out, concatenazione. Per le cue visive, il nome della finestra di uscita sotto il nome.
 - La riga del **playhead** è evidenziata con un indicatore ▸ e bordo marcato; la riga **selezionata** (per l'inspector) è distinta dal playhead.
 - Le cue attive hanno sfondo colorato e avanzamento; quelle mancanti/in errore sono rosse.
-- Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive. Per avere una cue immagine + audio si usa l'inspector: **Aggiungi immagine…** su una cue audio, **Aggiungi audio…** su una cue immagine (al posto del trascinamento sopra una riga, che Fyne non distingue dal rilascio sulla lista).
+- Aggiunta di file: pulsanti «File…» e «Cartella…», menu, **drag & drop** di file o cartelle dal sistema (inseriti dopo la selezione). Le cartelle vengono lette in ordine alfabetico (un livello), filtrando i formati supportati; i file non supportati vengono segnalati. I dialoghi di file si aprono al 90% della finestra (quelli di Fyne non si ridimensionano a mano). Il dialog di Fyne apre un file alla volta: per aggiungerne molti si usano la cartella o il trascinamento. Immagini e video creano cue visive. Per avere una cue immagine + audio si usa l'inspector: **Aggiungi immagine…** su una cue audio, **Aggiungi audio…** su una cue immagine (al posto del trascinamento sopra una riga, che Fyne non distingue dal rilascio sulla lista).
+- La selezione avviene alla pressione del tasto del mouse (non al rilascio, che Fyne ritarda per distinguere il doppio click), così inspector ed evidenziazione rispondono subito.
+- Menu contestuale (tasto destro): **Rinomina…** (popup con il nome già selezionato, `Invio` conferma), playhead, avvio/pausa/stop, taglia/copia/incolla, sposta, elimina.
 - Riordino con `⌥↑`/`⌥↓` o dal menu contestuale (tasto destro), taglia/copia/incolla tra collezioni (M3), elimina con `Canc` (con conferma se attiva).
 - Selezione multipla: `Cmd/Ctrl+click` aggiunge o toglie una cue, `Shift+click` seleziona l'intervallo, `Cmd/Ctrl+A` tutta la collezione. Con più cue l'inspector mostra solo i campi comuni (volume, fade, curva, fade a fine cue, loop, colore; concatenazione da M4); un campo con valori diversi resta vuoto con la scritta "(diversi)" e scriverci lo applica a tutte.
 - Taglia/copia/incolla (`Cmd/Ctrl+X/C/V`, anche dal menu contestuale): si incolla dopo l'ultima cue selezionata, anche in un'altra collezione. Le copie hanno ID nuovi; il numero resta se è libero nella collezione di arrivo, altrimenti diventa il primo intero libero. Il colore della cue tinge la riga.
@@ -51,11 +54,11 @@ La barra laterale ha due schede: **Collezioni** e **Uscite video**. La seconda e
 
 ### Pannello "In riproduzione"
 
-Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzamento con tempo trascorso e rimanente, stato (fade-in/out, pausa, loop), pulsanti pausa/stop/stop secco, meter. Per le cue con compressore acceso, accanto al meter, la riduzione di guadagno ("rid.", barra arancio che cresce da destra, fondo scala 20 dB). Il tempo rimanente lampeggia negli ultimi 10 s.
+Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzamento con tempo trascorso e rimanente (**scrub**: un click o un trascinamento sulla barra sposta la cue in quel punto; passando col mouse una linea e un'etichetta `m:ss.d` indicano il punto; il visivo segue l'audio; non vale per le immagini senza durata), stato (fade-in/out, pausa, loop), pulsanti pausa/stop/stop secco, meter. Per le cue con compressore acceso, accanto al meter, la riduzione di guadagno ("rid.", barra arancio che cresce da destra, fondo scala 20 dB). Il tempo rimanente lampeggia negli ultimi 10 s.
 
 ### Inspector
 
-Modifica della cue selezionata: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsanti "Ascolta inizio" e "Ascolta fine" per provare i punti di taglio.
+Modifica della cue selezionata, in sezioni con titolo (Riproduzione, Immagine/Video, Loudness, Compressore, Taglio rapido, Colore, Note) e spaziatura più ampia del resto dell'interfaccia; un margine a destra tiene i controlli (e il marcatore di fine della forma d'onda) fuori dalla barra di scorrimento. Contenuto: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsanti "Ascolta inizio" e "Ascolta fine" per provare i punti di taglio.
 
 - I campi si applicano con `Invio` o uscendo dal campo; i tempi accettano `m:ss.mmm`, `h:mm:ss.mmm` o secondi, con virgola o punto. Un valore non valido torna a quello precedente con un avviso nella barra di stato.
 - Volume, loop e fine valgono subito anche sulla cue in riproduzione; il cursore del volume va da −∞ (in fondo, −60 dB) a +12 dB.
@@ -77,7 +80,7 @@ Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, fi
 
 ### Barra di trasporto
 
-GO grande, con il nome della prossima cue; STOP TUTTO; **volumi master** sempre visibili:
+GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop tutto con fade** (fade di panico dello show) e **✕ stop secco di tutto** (panico, senza fade). I tre pulsanti hanno fondo traslucido e bordo nel colore dell'azione (verde, giallo, rosso), leggibili sul tema scuro e chiaro. **Volumi master** sempre visibili:
 
 - **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter ("LIM" con la riduzione in arancio; avviso giallo "LIM: abbassa il master"; "LIM spento"). Doppio click = torna a 0 dB.
 - **Master preascolto**: fader più piccolo con meter, visibile quando il preascolto è attivo (⏭ Fase 2; in v1 lo spazio è previsto ma nascosto).

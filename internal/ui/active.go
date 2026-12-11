@@ -26,16 +26,15 @@ type activePanel struct {
 }
 
 type activeRow struct {
-	obj      fyne.CanvasObject
-	name     *widget.Label
-	state    *widget.Label
-	bar      *widget.ProgressBar
-	meter    *Meter
-	gr       *ReductionMeter
-	grBox    fyne.CanvasObject
-	pause    *widget.Button
-	paused   bool
-	pos, len float64
+	obj    fyne.CanvasObject
+	name   *widget.Label
+	state  *widget.Label
+	bar    *scrubBar
+	meter  *Meter
+	gr     *ReductionMeter
+	grBox  fyne.CanvasObject
+	pause  *widget.Button
+	paused bool
 }
 
 func newActivePanel(m *MainWindow) *activePanel {
@@ -58,13 +57,7 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 	r.name.Truncation = fyne.TextTruncateEllipsis
 	r.state = widget.NewLabel("")
 	r.state.Importance = widget.LowImportance
-	r.bar = widget.NewProgressBar()
-	r.bar.TextFormatter = func() string {
-		if r.len <= 0 {
-			return formatTime(r.pos) + "  /  ∞"
-		}
-		return formatTime(r.pos) + "  /  −" + formatTime(r.len-r.pos)
-	}
+	r.bar = newScrubBar(func(t float64) { p.m.exec(core.SeekCue{ID: id, Position: t}) })
 	r.meter = NewMeter()
 	r.gr = NewReductionMeter(compMeterMaxDB, 40)
 	grLabel := widget.NewLabel(i18n.T("active.reduction"))
@@ -108,7 +101,6 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 	}
 	for _, a := range live {
 		r := p.rows[a.CueID]
-		r.pos, r.len = a.Position, a.Length
 		r.name.SetText(a.Number + " · " + a.Name + "  (" + a.Collection + ")")
 		r.state.SetText(stateLabel(a.State, a.Loop))
 		if paused := a.State == engine.StatePaused; paused != r.paused {
@@ -119,9 +111,7 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 				r.pause.SetIcon(theme.MediaPauseIcon())
 			}
 		}
-		if a.Length > 0 {
-			r.bar.SetValue(a.Position / a.Length)
-		}
+		r.bar.set(a.Position, a.Length)
 		r.meter.Push(a.Peak, now)
 		if a.Compressor || a.Reduction > 0 {
 			r.grBox.Show()

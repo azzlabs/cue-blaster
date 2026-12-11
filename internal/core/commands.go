@@ -305,6 +305,13 @@ type StopAll struct{}
 // CutAll ferma subito tutte le cue.
 type CutAll struct{}
 
+// SeekCue sposta una cue in riproduzione a Position secondi dall'inizio
+// della voce (cioè dall'inizio del taglio).
+type SeekCue struct {
+	ID       string  `json:"id"`
+	Position float64 `json:"position"`
+}
+
 // --- audio
 
 // SetMasterVolume imposta il volume master della sala.
@@ -355,6 +362,7 @@ func (StopCue) commandName() string          { return "stop_cue" }
 func (CutCue) commandName() string           { return "cut_cue" }
 func (StopAll) commandName() string          { return "stop_all" }
 func (CutAll) commandName() string           { return "cut_all" }
+func (SeekCue) commandName() string          { return "seek_cue" }
 func (SetMasterVolume) commandName() string  { return "set_master_volume" }
 func (SetOutputDevice) commandName() string  { return "set_output_device" }
 func (SetBufferFrames) commandName() string  { return "set_buffer_frames" }

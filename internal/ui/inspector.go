@@ -206,8 +206,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	clearLevel := widget.NewButtonWithIcon(i18n.T("loudness.clear"), theme.ContentClearIcon(), func() {
 		p.update(p.ids, core.CueFields{ClearLevelGain: true})
 	})
-	loud := container.NewVBox(
-		sectionTitle(i18n.T("inspector.loudness")),
+	loud := inspectorSection(i18n.T("inspector.loudness"),
 		widget.NewForm(
 			widget.NewFormItem(i18n.T("inspector.loudness_measure"), p.loudInfo),
 			widget.NewFormItem(i18n.T("inspector.level_gain"), p.levelInfo),
@@ -250,8 +249,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.start"), p.start),
 		widget.NewFormItem(i18n.T("inspector.end"), p.end),
 	)
-	p.trim = container.NewVBox(
-		sectionTitle(i18n.T("inspector.trim")), p.wave, trimForm,
+	p.trim = inspectorSection(i18n.T("inspector.trim"), p.wave, trimForm,
 		container.NewGridWithColumns(2, listenStart, listenEnd),
 		hint(i18n.T("inspector.trim_hint")),
 	)
@@ -273,7 +271,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		return p.update(ids, core.CueFields{Notes: &s})
 	})
 	p.notes.SetMinRowsVisible(3)
-	p.notesBx = container.NewVBox(sectionTitle(i18n.T("inspector.notes")), p.notes)
+	p.notesBx = inspectorSection(i18n.T("inspector.notes"), p.notes)
 
 	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.start, p.end, p.notes}
 	for _, e := range p.entries {
@@ -289,25 +287,22 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		p.inputs = append(p.inputs, e)
 	}
 
-	loudSep, compSep := widget.NewSeparator(), widget.NewSeparator()
-	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loudSep, loud, compSep, p.comp.root}
+	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loud, p.comp.root}
 	p.body = container.NewVBox(
 		p.single,
-		widget.NewSeparator(),
-		p.volForm, common, checks,
-		widget.NewSeparator(),
+		inspectorSection(i18n.T("inspector.playback"), p.volForm, common, checks),
 		p.visual.root,
-		loudSep,
 		loud,
-		compSep,
 		p.comp.root,
 		p.trim,
-		widget.NewSeparator(),
-		sectionTitle(i18n.T("inspector.color")), swatchRow,
+		inspectorSection(i18n.T("inspector.color"), swatchRow),
 		p.notesBx,
 	)
 	p.placeholder = placeholder(i18n.T("inspector.empty"))
-	p.scroll = container.NewVScroll(container.NewPadded(p.body))
+	// Margine a destra: la barra di scorrimento non copre i controlli (e il
+	// marcatore di fine della forma d'onda resta afferrabile).
+	inset := insetLayout{left: 4, top: 4, right: theme.ScrollBarSize() + 8, bottom: 12}
+	p.scroll = container.NewVScroll(container.NewThemeOverride(container.New(inset, p.body), roomyTheme{}))
 	p.root = container.NewBorder(container.NewVBox(sectionTitle(i18n.T("inspector.title")), p.title), nil, nil, nil,
 		container.NewStack(p.placeholder, p.scroll))
 	return p

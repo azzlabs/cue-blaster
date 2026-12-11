@@ -1,16 +1,15 @@
 package ui
 
 import (
-	"image/color"
 	"math"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
@@ -18,7 +17,6 @@ import (
 // transportBar: GO (da M4), stop tutto, master della sala con meter.
 type transportBar struct {
 	m           *MainWindow
-	goBtn       *bigButtonWidget
 	next        *widget.Label
 	scene       *widget.Label
 	slider      *widget.Slider
@@ -32,20 +30,25 @@ type transportBar struct {
 
 func newTransportBar(m *MainWindow) *transportBar {
 	t := &transportBar{m: m}
-	t.goBtn = bigButton(i18n.T("transport.go"), color.White, fyne.NewSize(150, 56))
-	t.goBtn.button.Importance = widget.SuccessImportance
-	t.goBtn.button.OnTapped = func() {
+	goBtn := newTransportButton(i18n.T("transport.go"), "", ColorPlaying, fyne.NewSize(140, 56), func() {
 		m.goActive()
 		m.win.Canvas().Unfocus()
-	}
+	})
 	t.next = widget.NewLabel(i18n.T("transport.next_none"))
 	t.next.Truncation = fyne.TextTruncateEllipsis
 	t.scene = widget.NewLabelWithStyle(i18n.T("transport.scene"), fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 	t.scene.Importance = widget.WarningImportance
 	t.scene.Hide()
 
-	stopAll := widget.NewButtonWithIcon(i18n.T("transport.stop_all"), theme.MediaStopIcon(), m.panic)
-	stopAll.Importance = widget.DangerImportance
+	// Stop con il fade di panico dello show; X = stop secco di tutto (panico).
+	fadeAll := newTransportButton("", svgStop, ColorFading, fyne.NewSize(56, 56), func() {
+		m.exec(core.StopAll{})
+		m.win.Canvas().Unfocus()
+	})
+	cutAll := newTransportButton("", svgCut, ColorError, fyne.NewSize(56, 56), func() {
+		m.exec(core.CutAll{})
+		m.win.Canvas().Unfocus()
+	})
 
 	t.slider = widget.NewSlider(masterMinDB, masterMaxDB)
 	t.slider.Step = 0.5
@@ -73,7 +76,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 		container.NewVBox(layout.NewSpacer(), t.meter, layout.NewSpacer()),
 		t.limiter.root,
 	)
-	left := container.NewHBox(t.goBtn.obj, container.NewCenter(stopAll), container.NewCenter(t.scene))
+	left := container.NewHBox(goBtn, fadeAll, cutAll, container.NewCenter(t.scene))
 	t.root = container.NewBorder(nil, nil, left, master, t.next)
 	return t
 }

@@ -239,8 +239,7 @@ func newCompSection(p *inspectorPanel) *compSection {
 	})
 	s.params = container.NewVBox(form, container.NewGridWithColumns(2, s.relevel, s.remove),
 		hint(i18n.T("compressor.hint")))
-	s.root = container.NewVBox(
-		sectionTitle(i18n.T("inspector.compressor")),
+	s.root = inspectorSection(i18n.T("inspector.compressor"),
 		container.NewBorder(nil, nil, s.enabled, nil, s.preset),
 		s.params,
 	)

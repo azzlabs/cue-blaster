@@ -205,6 +205,8 @@ func (c *Core) Execute(cmd Command) error {
 			return ErrLocked
 		}
 		return c.openShow(x.Path, x.Recover)
+	case SeekCue:
+		return c.play.seek(x.ID, x.Position)
 	case RelinkMissing:
 		if c.isLocked() {
 			return ErrLocked

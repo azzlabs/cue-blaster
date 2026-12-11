@@ -175,7 +175,6 @@ type cueRow struct {
 	content  fyne.CanvasObject
 	wasLive  bool
 	color    string
-	mods     fyne.KeyModifier // modificatori dell'ultimo click
 }
 
 func newCueRow(l *cueList) *cueRow {
@@ -321,21 +320,24 @@ func (r *cueRow) updateLive() {
 	r.bar.Refresh() // rifà il layout della barra con la nuova frazione
 }
 
+// MouseDown seleziona subito: Tapped arriverebbe solo dopo l'attesa del
+// doppio click (~300 ms), perché la riga gestisce anche DoubleTapped.
 func (r *cueRow) MouseDown(e *desktop.MouseEvent) {
-	r.mods = e.Modifier
-	r.l.m.shift = e.Modifier&fyne.KeyModifierShift != 0 // riallinea lo Shift seguito a mano
-}
-func (r *cueRow) MouseUp(*desktop.MouseEvent) {}
-
-func (r *cueRow) Tapped(e *fyne.PointEvent) {
 	m := r.l.m
+	m.shift = e.Modifier&fyne.KeyModifierShift != 0 // riallinea lo Shift seguito a mano
+	if e.Button != desktop.MouseButtonPrimary || r.cueID == "" {
+		return
+	}
 	m.win.Canvas().Unfocus()          // i tasti tornano alla lista
 	if e.Position.X < cueColumns[0] { // click sul margine: playhead qui
 		m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: r.cueID})
 		return
 	}
-	m.clickCue(r.cueID, r.mods)
+	m.clickCue(r.cueID, e.Modifier)
 }
+func (r *cueRow) MouseUp(*desktop.MouseEvent) {}
+
+func (r *cueRow) Tapped(*fyne.PointEvent) {}
 
 func (r *cueRow) DoubleTapped(*fyne.PointEvent) {
 	r.l.m.selectCue(r.cueID)
@@ -351,7 +353,11 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	id := r.cueID
 	paste := item(i18n.T("menu.edit.paste"), m.paste)
 	paste.Disabled = len(m.clipboard) == 0
+	rename := item(i18n.T("menu.rename"), func() { m.renameCue(id) })
+	rename.Disabled = m.snap.SceneMode
 	menu := fyne.NewMenu("",
+		rename,
+		fyne.NewMenuItemSeparator(),
 		item(i18n.T("menu.playback.playhead_here"), func() { m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: id}) }),
 		item(i18n.T("menu.playback.toggle"), func() { m.exec(core.ToggleCue{ID: id}) }),
 		item(i18n.T("menu.playback.pause_cue"), func() { m.exec(core.PauseCue{ID: id}) }),
