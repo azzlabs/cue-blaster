@@ -15,7 +15,7 @@
 # (scripts/fetch-vlc.sh la scarica: è quello che fa il CI) o, su macOS, da
 # /Applications/VLC.app. Con NO_VLC=1 il pacchetto è senza video.
 #
-# Richiede il comando `fyne` (go install fyne.io/tools/cmd/fyne@latest); per
+# Richiede il comando `fyne` (go install fyne.io/tools/cmd/fyne@v1.7.5); per
 # l'AppImage scarica appimagetool se non è nel PATH.
 set -euo pipefail
 
@@ -36,7 +36,7 @@ build=${BUILD_NUMBER:-1}
 
 fyne_bin=$(command -v fyne || echo "$(go env GOPATH)/bin/fyne")
 if [[ ! -x "$fyne_bin" && ! -x "$fyne_bin.exe" ]]; then
-	echo "comando fyne non trovato: go install fyne.io/tools/cmd/fyne@latest" >&2
+	echo "comando fyne non trovato: go install fyne.io/tools/cmd/fyne@v1.7.5" >&2
 	exit 1
 fi
 

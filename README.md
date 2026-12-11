@@ -16,7 +16,9 @@ Le guide per l'uso sono in [docs/](docs/README.md), le specifiche in [specs/](sp
 
 ## Sviluppo
 
-Requisiti: Go ≥ 1.24, toolchain C (cgo, richiesta da Fyne e miniaudio).
+La guida completa, passo per passo per macOS, Windows e Linux, è in [docs/compilazione.md](docs/compilazione.md).
+
+Requisiti: Go (la versione indicata in `go.mod`, oggi 1.27.5), toolchain C (cgo, richiesta da Fyne e miniaudio).
 
 - macOS: Xcode Command Line Tools
 - Linux: `gcc`, `libgl1-mesa-dev`, `xorg-dev`, `libasound2-dev`
@@ -31,6 +33,6 @@ make package                      # pacchetto per il sistema corrente in dist/ (
 make icon                         # rigenera l'icona da assets/icon.svg
 ```
 
-Il comando `fyne` si installa con `go install fyne.io/tools/cmd/fyne@latest`. I pacchetti per tutti i sistemi si costruiscono su GitHub Actions: un tag `vX.Y.Z` crea la release con i pacchetti allegati.
+Il comando `fyne` si installa con `go install fyne.io/tools/cmd/fyne@v1.7.5` (la stessa versione usata dal CI). I pacchetti per tutti i sistemi si costruiscono su GitHub Actions: un tag `vX.Y.Z` crea la release con i pacchetti allegati.
 
 libVLC si carica a runtime (niente header né librerie per compilare): durante lo sviluppo viene cercata nell'installazione di VLC (`/Applications/VLC.app`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`) o nella cartella indicata da `CUEBLASTER_LIBVLC`. I pacchetti la includono con i soli plugin elencati in `scripts/vlc-plugins.txt`: `make package` la prende da `VLC_DIR` (scaricabile con `scripts/fetch-vlc.sh <cartella>`, versione e checksum fissati) o da `/Applications/VLC.app`.
