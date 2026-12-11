@@ -468,5 +468,6 @@
   "preset.save": "Salva",
   "loudness.gain_stale": "%s (EQ o compressore cambiati: rianalizza con elaborazione)",
   "action.toggle_sidebar": "Collezioni e uscite video",
-  "action.toggle_inspector": "Inspector"
+  "action.toggle_inspector": "Inspector",
+  "inspector.color_notes": "Colore e note"
 }

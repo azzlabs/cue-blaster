@@ -305,7 +305,9 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		return p.update(ids, core.CueFields{Notes: &s})
 	})
 	p.notes.SetMinRowsVisible(3)
-	p.notesBx = collapsibleSection(m, "notes", i18n.T("inspector.notes"), p.notes).obj
+	// Le note (solo con una cue) stanno nella stessa sezione del colore.
+	notesLabel := widget.NewLabelWithStyle(i18n.T("inspector.notes"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	p.notesBx = container.NewVBox(notesLabel, p.notes)
 	p.trig = newTriggerSection(m)
 
 	p.entries = []*fieldEntry{p.name, p.number, p.volEntry, p.fadeIn, p.fadeOut, p.overlap, p.delay, p.start, p.end, p.notes}
@@ -334,8 +336,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		p.comp.root,
 		p.trim,
 		p.trig.root,
-		collapsibleSection(m, "color", i18n.T("inspector.color"), swatchRow).obj,
-		p.notesBx,
+		collapsibleSection(m, "color_notes", i18n.T("inspector.color_notes"), swatchRow, p.notesBx).obj,
 	)
 	p.placeholder = placeholder(i18n.T("inspector.empty"))
 	// Margine a destra: la barra di scorrimento non copre i controlli (e il
