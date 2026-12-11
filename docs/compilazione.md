@@ -93,15 +93,16 @@ Senza `VLC_DIR` il pacchetto si crea lo stesso, ma senza video (con un avviso). 
 
 ## Linux
 
-Installa Go (dal gestore dei pacchetti, se è abbastanza recente, o da [go.dev/dl](https://go.dev/dl/)) e le librerie di sviluppo per OpenGL, X11 e ALSA:
+Installa Go (dal gestore dei pacchetti, se è abbastanza recente, o da [go.dev/dl](https://go.dev/dl/)) e le librerie di sviluppo per OpenGL, X11, Wayland e ALSA:
 
 ```sh
 # Debian, Ubuntu (è quello che usa il CI)
-sudo apt install gcc make libgl1-mesa-dev xorg-dev libasound2-dev
+sudo apt install gcc make libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols libasound2-dev
 
 # Fedora
 sudo dnf install gcc make mesa-libGL-devel libXcursor-devel libXrandr-devel \
-  libXinerama-devel libXi-devel libXxf86vm-devel alsa-lib-devel
+  libXinerama-devel libXi-devel libXxf86vm-devel wayland-devel libxkbcommon-devel \
+  wayland-protocols-devel alsa-lib-devel
 ```
 
 Per immagini e video serve la libVLC del sistema:
@@ -148,5 +149,6 @@ I pacchetti ufficiali si costruiscono su GitHub Actions ([`.github/workflows/rel
 | `comando fyne non trovato` | `go install fyne.io/tools/cmd/fyne@v1.7.5`. |
 | `VLC non trovata (VLC_DIR), pacchetto senza video` | Passa `VLC_DIR=$(scripts/fetch-vlc.sh <cartella>)`, oppure su macOS installa VLC in `/Applications`. Con `NO_VLC=1` lo script crea apposta il pacchetto senza video e non mostra l'avviso. |
 | `libVLC solo arm64` (o `x86_64`) su macOS | Il VLC installato non è universale: usa `fetch-vlc.sh` come sopra. |
+| Fuori da MSYS2 l'exe dice che `libstdc++-6.dll`, `libgcc_s_seh-1.dll` o `libwinpthread-1.dll` non è stato trovato (Windows) | Il runtime di MinGW non è stato collegato staticamente. [`cmd/cueblaster/link_windows.go`](../cmd/cueblaster/link_windows.go) lo fa con `-static`; `scripts/package.sh` controlla con `objdump` che l'exe importi solo DLL di sistema. Ricompila con il sorgente aggiornato. |
 | `7z: command not found` (Windows) | `pacman -S p7zip`, oppure installa 7-Zip e aggiungilo al `PATH`. |
 | Le cue video in sviluppo dicono che libVLC non c'è | VLC 3 non è installato nei percorsi standard: indica la cartella che contiene la libreria con `CUEBLASTER_LIBVLC=<cartella> make run`. |

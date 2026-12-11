@@ -48,8 +48,9 @@ MINGW* | MSYS* | CYGWIN*)
 	archive="$work/vlc-$VLC_VERSION-win64.7z"
 	[[ -f "$archive" ]] || curl -fsSL -o "$archive" "$base/win64/vlc-$VLC_VERSION-win64.7z"
 	check "$archive" "$SHA_WIN64"
-	# 7z è un programma Windows: la cartella va passata in forma Windows.
-	[[ -d "$work/vlc-$VLC_VERSION" ]] || 7z x -y "-o$(cygpath -w "$work")" "$(cygpath -w "$archive")" >/dev/null
+	# Percorso relativo: vale sia per il 7z Windows (7-Zip) sia per p7zip di
+	# MSYS2, che non capiscono gli stessi percorsi assoluti.
+	[[ -d "$work/vlc-$VLC_VERSION" ]] || (cd "$work" && 7z x -y "vlc-$VLC_VERSION-win64.7z" >/dev/null)
 	echo "$work/vlc-$VLC_VERSION"
 	;;
 *)

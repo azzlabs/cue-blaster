@@ -5,6 +5,8 @@
 /cueblaster.exe
 /spike-video
 /spike-video.exe
+# fyne package su Windows compila l'exe nella cartella dei sorgenti
+/cmd/cueblaster/*.exe
 
 # Show di prova e file di recupero
 *.cueshow.autosave

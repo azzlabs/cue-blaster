@@ -1,6 +1,7 @@
 package control
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -103,8 +104,15 @@ func (mi *MIDIInputs) loop() {
 	}
 }
 
+// ErrNoSequencer: su Linux manca il sequencer ALSA (/dev/snd/seq), di
+// solito perché il modulo snd-seq non è caricato.
+var ErrNoSequencer = errors.New("sequencer ALSA non disponibile (/dev/snd/seq)")
+
 // listPorts elenca gli ingressi con un client usa e getta.
 func listPorts() ([]string, error) {
+	if err := midiAvailable(); err != nil {
+		return nil, err
+	}
 	in, err := rtmidi.NewMIDIInDefault()
 	if err != nil {
 		return nil, err
@@ -128,6 +136,17 @@ func listPorts() ([]string, error) {
 // scan rilegge gli ingressi; se l'elenco è cambiato (o force) riapre quelli
 // da usare. Gli indici dei port cambiano con i dispositivi: si riapre tutto.
 func (mi *MIDIInputs) scan(force bool) {
+	mi.mu.Lock()
+	enabled := mi.enabled
+	if !enabled {
+		// MIDI spento: nessun client ALSA/CoreMIDI/WinMM, solo pulizia.
+		mi.closeAllLocked()
+		mi.names, mi.err = nil, nil
+	}
+	mi.mu.Unlock()
+	if !enabled {
+		return
+	}
 	names, err := listPorts()
 	mi.mu.Lock()
 	defer mi.mu.Unlock()

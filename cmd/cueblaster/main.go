@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -41,11 +42,20 @@ func main() {
 	if md := a.Metadata(); version == "dev" && md.Release && md.Version != "" {
 		version = md.Version // pacchetto di `fyne package --release --app-version …`
 	}
+	logPath := setupLog(a)
+	slog.Info("avvio", "versione", version, "os", runtime.GOOS, "arch", runtime.GOARCH, "log", logPath)
+	started := make(chan struct{})
+	a.Lifecycle().SetOnStarted(func() {
+		close(started)
+		slog.Info("avvio: finestra partita")
+	})
+	go watchStartup(started)
 	a.Settings().SetTheme(ui.NewTheme(a.Preferences()))
 	if t := os.Getenv("CUEBLASTER_THEME"); t != "" { // sviluppo: tema senza toccare le preferenze
 		a.Settings().SetTheme(ui.ThemeFor(t == "light"))
 	}
 
+	slog.Info("avvio: sistema audio")
 	audio, err := core.NewAudioOutput(a.Preferences())
 	if err != nil {
 		slog.Error("sistema audio non disponibile", "err", err)
@@ -64,15 +74,18 @@ func main() {
 		}
 	}
 
+	slog.Info("avvio: uscita audio")
 	if err := audio.Start(); err != nil {
 		slog.Error("uscita audio", "err", err)
 	}
+	slog.Info("avvio: preascolto")
 	preview := core.NewPreviewOutput(audio, a.Preferences())
 	defer preview.Close() // prima di audio.Close, che chiude il sistema audio
 	if err := preview.Start(); err != nil {
 		slog.Warn("preascolto non riattivato", "err", err)
 	}
 	c.SetPreview(preview)
+	slog.Info("avvio: finestra principale")
 	w := ui.NewMainWindow(a, c, audio, preview, version)
 	audio.OnDeviceLost = func(name string) { w.DeviceLost(name) }
 	preview.OnDeviceLost = func(name string) { w.PreviewDeviceLost(name) }
@@ -81,6 +94,7 @@ func main() {
 	if len(os.Args) > 1 {
 		startPath = os.Args[1]
 	}
+	slog.Info("avvio: show iniziale", "path", startPath)
 	w.StartUp(startPath)
 	var ww, wh float32
 	if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_WINSIZE"), "%fx%f", &ww, &wh); err == nil {
@@ -142,6 +156,7 @@ func main() {
 		}
 		go devScreenshot(win, path)
 	}
+	slog.Info("avvio: ciclo della finestra (GLFW/OpenGL)")
 	w.Window().ShowAndRun()
 }
 

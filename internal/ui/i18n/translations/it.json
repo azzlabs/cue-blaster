@@ -431,6 +431,7 @@
   "ext.midi_on": "Ricevi messaggi MIDI",
   "ext.midi_none": "Nessun ingresso MIDI trovato (i controller collegati dopo vengono aperti da soli).",
   "ext.midi_error": "Errore MIDI: %v",
+  "ext.midi_no_seq": "Il sequencer MIDI di ALSA non è disponibile (/dev/snd/seq). Caricalo con «sudo modprobe snd-seq»: Cue Blaster lo rileva da solo entro pochi secondi.",
   "ext.midi_hint": "Gli ingressi spuntati vengono ascoltati. L'elenco si aggiorna da solo ogni 3 secondi.",
   "ext.globals": "Comandi globali MIDI",
   "ext.globals_hint": "Impara: premi Impara e poi il tasto o il fader del controller; un secondo click annulla. I fader vogliono un CC (0 = −∞, 127 = +6 dB).",

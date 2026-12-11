@@ -2,6 +2,7 @@ package ui
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -42,7 +43,9 @@ func (s *settingsWindow) midiPorts(x *external) fyne.CanvasObject {
 	var last []control.PortInfo
 	rebuild := func() {
 		ports, err := x.midi.Ports()
-		if err != nil {
+		if errors.Is(err, control.ErrNoSequencer) {
+			status.SetText(i18n.T("ext.midi_no_seq"))
+		} else if err != nil {
 			status.SetText(i18n.T("ext.midi_error", err))
 		} else if len(ports) == 0 {
 			status.SetText(i18n.T("ext.midi_none"))
