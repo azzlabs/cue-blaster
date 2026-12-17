@@ -55,6 +55,9 @@ func (m *MainWindow) collectionBackgroundDialog(colID string) {
 	ids := []string{""}
 	labels := []string{i18n.T("colbg.first_output")}
 	for _, o := range outs {
+		if o.IsMirror() {
+			continue // uno specchio mostra già quello del suo originale
+		}
 		ids = append(ids, o.ID)
 		labels = append(labels, o.Name)
 	}

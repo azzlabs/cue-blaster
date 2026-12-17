@@ -312,7 +312,9 @@ func (c *Core) Execute(cmd Command) error {
 	case UpdateVideoOutput:
 		return c.updateOutputLocked(x)
 	case RemoveVideoOutput:
-		return c.doLocked(opDeleteOutput{id: x.ID}, "")
+		return c.removeOutputLocked(x.ID)
+	case DuplicateVideoOutput:
+		return c.duplicateOutputLocked(x.ID)
 	case SetVideoOutputWindow:
 		return c.setOutputWindowLocked(x)
 	case Undo:
@@ -392,7 +394,8 @@ func isEdit(cmd Command) bool {
 	switch cmd.(type) {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection, SetCollectionBackground,
 		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
-		LevelCues, UpdateShowSettings, RelinkMissing, SaveCompressorPreset, SaveEQPreset, RemovePreset, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput:
+		LevelCues, UpdateShowSettings, RelinkMissing, SaveCompressorPreset, SaveEQPreset, RemovePreset, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput,
+		DuplicateVideoOutput:
 		return true
 	}
 	return false

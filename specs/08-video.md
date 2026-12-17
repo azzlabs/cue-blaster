@@ -107,9 +107,9 @@ Le modifiche dall'inspector si vedono **subito** sul visivo in onda, senza disso
 
 Una finestra può essere **specchio** di un'altra (`mirror_of`): mostra sempre gli stessi visivi dell'originale (cue, sfondo della collezione, sfondo della finestra), con lo stesso adattamento e la stessa inquadratura. Ha invece propri nome, schermo, geometria, bordi, tutto schermo e "apri con lo show". Esempio: lo stesso video sul proiettore e su un monitor di palco.
 
-- Si crea con **Duplica come specchio** (pannello "Uscite video" e menu contestuale della finestra): nuova finestra "‹nome› (specchio)", aperta sullo schermo principale. In **Proprietà…** il campo "Specchio di" la rende di nuovo indipendente o la collega a un'altra uscita; adattamento, inquadratura e sfondo sono disattivati finché è uno specchio.
+- Si crea con **Duplica come specchio** (pannello "Uscite video" e menu contestuale della finestra): nuova finestra "‹nome› (specchio)", aperta sullo schermo principale. In **Proprietà…** il campo "Specchio di" la rende di nuovo indipendente (con adattamento, inquadratura e sfondo dell'originale, così non cambia aspetto) o la collega a un'altra uscita; adattamento, inquadratura e sfondo sono disattivati finché è uno specchio.
 - Le cue e gli sfondi delle collezioni non possono scegliere uno specchio come finestra (non compare nei menu); una cue che punta a un'uscita diventata specchio va sul suo originale.
-- Uno specchio non può avere specchi: si duplica sempre l'originale.
+- Uno specchio non può avere specchi: duplicando uno specchio se ne crea un altro dell'originale, e una finestra che ha specchi non può diventare a sua volta uno specchio.
 - Eliminando l'originale i suoi specchi diventano uscite indipendenti, con le impostazioni dell'originale in quel momento.
 - Chiudere l'originale o uno specchio ferma le cue in onda solo quando **nessuna** finestra del gruppo resta aperta.
 - Ogni finestra ha il suo player libVLC, sincronizzato per conto suo sul clock audio (stessa regola dell'originale, scarto entro ~40 ms tra le due): il video viene decodificato una volta per finestra.

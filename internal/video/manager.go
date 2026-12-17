@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"sync"
@@ -144,6 +145,8 @@ type Manager struct {
 	bgs   map[string]bool             // finestre con un'immagine di sfondo
 	drops map[string]core.VisualState // sfondo della collezione attiva, per finestra
 	onAir map[string]string           // finestra → cue
+	// mirrors: finestra specchio → originale (vedi SetMirrors).
+	mirrors map[string]string
 	// air è la copia di onAir letta dalla UI e latency il ritardo dell'uscita
 	// audio (bit di un float64, s): senza lock, perché Tick tiene mu durante
 	// chiamate a libVLC che possono durare decine di ms (e su macOS aspettare
@@ -259,6 +262,15 @@ func (m *Manager) SetRenderer(newRenderer func(native uintptr) (Renderer, error)
 		m.createLocked(id, o)
 		o.cue, o.phase, o.pre = "", phaseIdle, "" // si ricarica al prossimo tick
 	}
+}
+
+// SetMirrors imposta le finestre specchio (specchio → originale): uno
+// specchio mostra quello che va sull'originale, con il suo player
+// sincronizzato per conto suo (vedi specs/08-video.md#uscite-specchio-m11e).
+func (m *Manager) SetMirrors(mirrors map[string]string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.mirrors = maps.Clone(mirrors)
 }
 
 // SetLatency imposta il ritardo dell'uscita audio (s): il video mostra la
@@ -407,9 +419,13 @@ func (m *Manager) Tick(now time.Time) {
 		byOut[id] = append(byOut[id], b)
 	}
 	for id, o := range m.outs {
-		m.tickOutput(id, o, byOut[id], now)
+		src := id // i visivi sono indicati sugli originali
+		if orig := m.mirrors[id]; orig != "" {
+			src = orig
+		}
+		m.tickOutput(id, o, byOut[src], now)
 		if o.cue == "" && o.phase == phaseIdle {
-			m.preload(o, nextOf[id])
+			m.preload(o, nextOf[src])
 		}
 		m.showViewLocked(o)
 	}

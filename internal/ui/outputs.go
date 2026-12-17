@@ -107,10 +107,46 @@ func (o *outputs) sync(loaded bool) {
 			}
 		}
 		w.win.SetTitle(def.Name)
-		w.surface.setBackground(def.Background, def.Fit)
-		o.mgr.SetBackground(def.ID, def.Background != nil && *def.Background != "")
+		// Uno specchio ha lo sfondo del suo originale.
+		root := o.m.snap.Show.RootOutput(&defs[i])
+		w.surface.setBackground(root.Background, root.Fit)
+		o.mgr.SetBackground(def.ID, root.Background != nil && *root.Background != "")
 	}
+	o.mgr.SetMirrors(o.mirrors())
 	o.syncBackdrops()
+}
+
+// mirrors restituisce le finestre specchio dello show (specchio → originale).
+func (o *outputs) mirrors() map[string]string {
+	out := map[string]string{}
+	sh := o.m.snap.Show
+	for i := range sh.Settings.VideoOutputs {
+		d := &sh.Settings.VideoOutputs[i]
+		if root := sh.RootOutput(d); root.ID != d.ID {
+			out[d.ID] = root.ID
+		}
+	}
+	return out
+}
+
+// rootID restituisce l'originale della finestra id (id stessa se non è uno
+// specchio).
+func (o *outputs) rootID(id string) string {
+	if d := o.def(id); d != nil {
+		return o.m.snap.Show.RootOutput(d).ID
+	}
+	return id
+}
+
+// groupOpen dice se, oltre a except, è aperta un'altra finestra del gruppo
+// di root (l'originale e i suoi specchi).
+func (o *outputs) groupOpen(root, except string) bool {
+	for id, w := range o.wins {
+		if id != except && w.open && o.rootID(id) == root {
+			return true
+		}
+	}
+	return false
 }
 
 func (o *outputs) def(id string) *show.VideoOutput {
@@ -182,14 +218,18 @@ func (w *outputWindow) show() {
 }
 
 // hide nasconde la finestra; le cue in onda su di lei si fermano con il loro
-// fade-out.
+// fade-out, se non resta aperta un'altra finestra del gruppo (originale e
+// specchi).
 func (w *outputWindow) hide() {
 	if !w.open {
 		return
 	}
-	for _, v := range w.o.m.core.Visuals() {
-		if v.OutputID == w.id && !v.Stopping {
-			w.o.m.exec(core.StopCue{ID: v.CueID})
+	root := w.o.rootID(w.id)
+	if !w.o.groupOpen(root, w.id) {
+		for _, v := range w.o.m.core.Visuals() {
+			if v.OutputID == root && !v.Stopping {
+				w.o.m.exec(core.StopCue{ID: v.CueID})
+			}
 		}
 	}
 	w.o.mgr.Detach(w.id)
@@ -453,6 +493,11 @@ func (o *outputs) identify() {
 			continue
 		}
 		text := w.win.Title() + " — " + o.screenLabel(w.id)
+		if root := o.rootID(w.id); root != w.id {
+			if d := o.def(root); d != nil {
+				text += " — " + i18n.T("outputs.mirror_of", d.Name)
+			}
+		}
 		w.surface.identify(text)
 		o.mgr.Identify(w.id, text)
 	}
@@ -466,6 +511,23 @@ func (o *outputs) add() {
 		id := defs[len(defs)-1].ID
 		o.m.refresh(false)
 		if w := o.wins[id]; w != nil {
+			w.show()
+		}
+	}
+}
+
+// duplicate crea uno specchio della finestra id e lo apre.
+func (o *outputs) duplicate(id string) {
+	before := map[string]bool{}
+	for _, d := range o.m.snap.Show.Settings.VideoOutputs {
+		before[d.ID] = true
+	}
+	if !o.m.exec(core.DuplicateVideoOutput{ID: id}) {
+		return
+	}
+	o.m.refresh(false)
+	for _, d := range o.m.snap.Show.Settings.VideoOutputs {
+		if w := o.wins[d.ID]; w != nil && !before[d.ID] {
 			w.show()
 		}
 	}
@@ -632,6 +694,7 @@ func (o *outputs) menuFor(id string) *fyne.Menu {
 		fyne.NewMenuItem(openLabel, w.toggle),
 		fyne.NewMenuItem(i18n.T("outputs.bring_here"), w.bringHere),
 		fyne.NewMenuItem(i18n.T("outputs.identify"), o.identify),
+		fyne.NewMenuItem(i18n.T("outputs.duplicate_mirror"), func() { o.duplicate(id) }),
 		fyne.NewMenuItemSeparator(),
 		border, full, screens,
 		fyne.NewMenuItemSeparator(),

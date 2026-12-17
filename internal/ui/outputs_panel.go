@@ -146,7 +146,19 @@ func (p *outputsPanel) card(d show.VideoOutput) fyne.CanvasObject {
 	})
 	more.Importance = widget.LowImportance
 	head := container.NewBorder(nil, nil, dot, container.NewHBox(toggle, more), name)
-	return container.NewVBox(head, screen, air, widget.NewSeparator())
+	card := container.NewVBox(head)
+	if root := o.rootID(d.ID); root != d.ID {
+		if rd := o.def(root); rd != nil {
+			mirror := widget.NewLabel("↳ " + i18n.T("outputs.mirror_of", rd.Name))
+			mirror.SizeName = theme.SizeNameCaptionText
+			mirror.Truncation = fyne.TextTruncateEllipsis
+			card.Add(mirror)
+		}
+	}
+	card.Add(screen)
+	card.Add(air)
+	card.Add(widget.NewSeparator())
+	return card
 }
 
 // ---------------------------------------------------------------- proprietà
@@ -157,6 +169,8 @@ func (o *outputs) propertiesDialog(id string) {
 		return
 	}
 	m := o.m
+	sh := m.snap.Show
+	look := sh.RootOutput(d) // uno specchio ha l'aspetto del suo originale
 	name := widget.NewEntry()
 	name.SetText(d.Name)
 	fitLabels := make([]string, len(show.Fits))
@@ -164,14 +178,14 @@ func (o *outputs) propertiesDialog(id string) {
 		fitLabels[i] = i18n.T("fit." + f)
 	}
 	fit := widget.NewSelect(fitLabels, nil)
-	if i := slices.Index(show.Fits, d.Fit); i >= 0 {
+	if i := slices.Index(show.Fits, look.Fit); i >= 0 {
 		fit.SetSelectedIndex(i)
 	}
 	openOnLoad := widget.NewCheck(i18n.T("outputs.open_on_load"), nil)
 	openOnLoad.SetChecked(d.OpenOnLoad)
 	bg := ""
-	if d.Background != nil {
-		bg = *d.Background
+	if look.Background != nil {
+		bg = *look.Background
 	}
 	bgLabel := widget.NewLabel("")
 	bgLabel.Truncation = fyne.TextTruncateEllipsis
@@ -198,7 +212,7 @@ func (o *outputs) propertiesDialog(id string) {
 	})
 	clearBG := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() { setBG("") })
 	// Inquadratura predefinita delle cue (vedi specs/08-video.md#inquadratura-e-luminosità).
-	cur := d.FramingOrDefault()
+	cur := look.FramingOrDefault()
 	posX, posY, zoom := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
 	setFraming := func(f show.Framing) {
 		posX.SetText(formatPercent(f.X))
@@ -209,8 +223,42 @@ func (o *outputs) propertiesDialog(id string) {
 	center := widget.NewButtonWithIcon(i18n.T("outputs.framing_reset"), theme.ViewRestoreIcon(),
 		func() { setFraming(show.DefaultFraming) })
 	center.Importance = widget.LowImportance
+
+	// Specchio di: le altre finestre normali. Una finestra con specchi non
+	// può diventare uno specchio.
+	mirrorIDs := []string{""}
+	mirrorLabels := []string{i18n.T("outputs.mirror_none")}
+	for _, x := range sh.Settings.VideoOutputs {
+		if x.ID != id && !x.IsMirror() {
+			mirrorIDs = append(mirrorIDs, x.ID)
+			mirrorLabels = append(mirrorLabels, x.Name)
+		}
+	}
+	mirrorOf := widget.NewSelect(mirrorLabels, nil)
+	mirrorOf.SetSelectedIndex(0)
+	if d.IsMirror() {
+		mirrorOf.SetSelectedIndex(max(slices.Index(mirrorIDs, *d.MirrorOf), 0))
+	}
+	var mirrorHint fyne.CanvasObject = layout.NewSpacer()
+	if len(sh.MirrorsOf(id)) > 0 {
+		mirrorOf.Disable()
+		mirrorHint = hint(i18n.T("outputs.mirror_has_mirrors"))
+	}
+	lookInputs := []fyne.Disableable{fit, posX, posY, zoom, center, choose, clearBG}
+	mirrorOf.OnChanged = func(string) {
+		for _, in := range lookInputs {
+			if mirrorOf.SelectedIndex() > 0 {
+				in.Disable()
+			} else {
+				in.Enable()
+			}
+		}
+	}
+	mirrorOf.OnChanged("")
 	form := []*widget.FormItem{
 		widget.NewFormItem(i18n.T("outputs.name"), name),
+		widget.NewFormItem(i18n.T("outputs.mirror"), mirrorOf),
+		widget.NewFormItem("", mirrorHint),
 		widget.NewFormItem(i18n.T("outputs.fit"), fit),
 		widget.NewFormItem(i18n.T("outputs.background"), container.NewBorder(nil, nil, nil,
 			container.NewHBox(choose, clearBG), bgLabel)),
@@ -225,6 +273,19 @@ func (o *outputs) propertiesDialog(id string) {
 				return
 			}
 			f := core.VideoOutputFields{}
+			newMirror := mirrorIDs[max(mirrorOf.SelectedIndex(), 0)]
+			oldMirror := ""
+			if d.IsMirror() {
+				oldMirror = *d.MirrorOf
+			}
+			if newMirror != oldMirror {
+				f.MirrorOf = &newMirror
+			}
+			// L'aspetto (adattamento, inquadratura, sfondo) si cambia solo su
+			// una finestra che resta o diventa normale; da specchio a normale
+			// il nucleo copia quello dell'originale, qui si applicano le
+			// modifiche dell'utente rispetto a quello.
+			ownLook := newMirror == ""
 			var nf show.Framing
 			var errs []error
 			for _, x := range []struct {
@@ -236,6 +297,7 @@ func (o *outputs) propertiesDialog(id string) {
 				errs = append(errs, err)
 			}
 			switch {
+			case !ownLook:
 			case errors.Join(errs...) != nil:
 				m.showWarning(i18n.T("warn.bad_framing"))
 			case nf != cur && nf == show.DefaultFraming:
@@ -250,7 +312,7 @@ func (o *outputs) propertiesDialog(id string) {
 			if name.Text != d.Name {
 				f.Name = &name.Text
 			}
-			if i := fit.SelectedIndex(); i >= 0 && show.Fits[i] != d.Fit {
+			if i := fit.SelectedIndex(); ownLook && i >= 0 && show.Fits[i] != look.Fit {
 				f.Fit = &show.Fits[i]
 			}
 			if openOnLoad.Checked != d.OpenOnLoad {
@@ -258,10 +320,10 @@ func (o *outputs) propertiesDialog(id string) {
 				f.OpenOnLoad = &v
 			}
 			old := ""
-			if d.Background != nil {
-				old = *d.Background
+			if look.Background != nil {
+				old = *look.Background
 			}
-			if bg != old {
+			if ownLook && bg != old {
 				if bg == "" {
 					f.ClearBackground = true
 				} else {

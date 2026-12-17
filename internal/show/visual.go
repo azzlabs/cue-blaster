@@ -129,17 +129,79 @@ func (s *Show) VideoOutput(id string) (*VideoOutput, int) {
 }
 
 // OutputOf restituisce la finestra su cui va il visivo della cue: quella
-// indicata o, se non c'è (più), la prima. nil se lo show non ne ha.
+// indicata o, se non c'è (più), la prima; se è uno specchio, il suo
+// originale. nil se lo show non ne ha.
 func (s *Show) OutputOf(q *Cue) *VideoOutput {
 	if q.Visual == nil || len(s.Settings.VideoOutputs) == 0 {
 		return nil
 	}
-	if q.Visual.Output != nil {
-		if o, _ := s.VideoOutput(*q.Visual.Output); o != nil {
-			return o
+	return s.OutputOrFirst(q.Visual.Output)
+}
+
+// OutputOrFirst restituisce la finestra id (l'originale, se è uno
+// specchio) o, se id è nil o non c'è, la prima finestra non specchio. nil se
+// lo show non ha finestre.
+func (s *Show) OutputOrFirst(id *string) *VideoOutput {
+	if id != nil {
+		if o, _ := s.VideoOutput(*id); o != nil {
+			return s.RootOutput(o)
 		}
 	}
-	return &s.Settings.VideoOutputs[0]
+	outs := s.Settings.VideoOutputs
+	for i := range outs {
+		if !outs[i].IsMirror() {
+			return &outs[i]
+		}
+	}
+	if len(outs) == 0 {
+		return nil
+	}
+	return s.RootOutput(&outs[0])
+}
+
+// IsMirror dice se la finestra è specchio di un'altra.
+func (o *VideoOutput) IsMirror() bool { return o.MirrorOf != nil && *o.MirrorOf != "" }
+
+// RootOutput restituisce la finestra di cui o mostra i visivi: l'originale
+// per uno specchio, o stessa altrimenti.
+func (s *Show) RootOutput(o *VideoOutput) *VideoOutput {
+	if o != nil && o.IsMirror() {
+		if r, _ := s.VideoOutput(*o.MirrorOf); r != nil {
+			return r
+		}
+	}
+	return o
+}
+
+// MirrorsOf restituisce gli ID degli specchi della finestra id.
+func (s *Show) MirrorsOf(id string) []string {
+	var out []string
+	for _, o := range s.Settings.VideoOutputs {
+		if o.IsMirror() && *o.MirrorOf == id {
+			out = append(out, o.ID)
+		}
+	}
+	return out
+}
+
+// normalizeMirrors toglie i riferimenti non validi: a sé stessa, a una
+// finestra che non c'è, a uno specchio (niente catene).
+func (s *Show) normalizeMirrors() {
+	outs := s.Settings.VideoOutputs
+	for i := range outs {
+		if o := &outs[i]; o.MirrorOf != nil {
+			if t, _ := s.VideoOutput(*o.MirrorOf); t == nil || t.ID == o.ID {
+				o.MirrorOf = nil
+			}
+		}
+	}
+	for i := range outs {
+		if o := &outs[i]; o.IsMirror() {
+			if t, _ := s.VideoOutput(*o.MirrorOf); t.IsMirror() {
+				o.MirrorOf = nil
+			}
+		}
+	}
 }
 
 // FitOf restituisce l'adattamento effettivo del visivo della cue.

@@ -302,3 +302,57 @@ func TestFramingAndBrightness(t *testing.T) {
 		t.Fatalf("annulla lo zoom: %+v", q.Visual.Framing)
 	}
 }
+
+// Specchi: duplicare crea uno specchio dell'originale; una finestra con
+// specchi non diventa specchio; eliminando l'originale gli specchi diventano
+// indipendenti con il suo aspetto, in un solo passo di annulla.
+func TestMirrorOutputs(t *testing.T) {
+	c, _ := newTestCore(t)
+	ids := addImages(t, c, 1)
+	orig := c.Snapshot().Show.Settings.VideoOutputs[0].ID
+	bg := "logo.png"
+	if err := c.Execute(UpdateVideoOutput{ID: orig, Fields: VideoOutputFields{Fit: ptr(show.FitCover),
+		Background: &bg, FramingZoom: ptr(0.8)}}); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.Execute(AddVideoOutput{Name: "Ledwall"})
+	if err := c.Execute(DuplicateVideoOutput{ID: orig}); err != nil {
+		t.Fatal(err)
+	}
+	outs := c.Snapshot().Show.Settings.VideoOutputs
+	if len(outs) != 3 || outs[1].Name != "Uscita 1 (specchio)" || !outs[1].IsMirror() || *outs[1].MirrorOf != orig {
+		t.Fatalf("specchio dopo l'originale: %+v", outs)
+	}
+	mirror := outs[1].ID
+	// Duplicare lo specchio crea un altro specchio dell'originale.
+	_ = c.Execute(DuplicateVideoOutput{ID: mirror})
+	outs = c.Snapshot().Show.Settings.VideoOutputs
+	if len(outs) != 4 || *outs[2].MirrorOf != orig || outs[3].Name != "Ledwall" {
+		t.Fatalf("specchio dello specchio: %+v", outs)
+	}
+	if err := c.Execute(UpdateVideoOutput{ID: orig, Fields: VideoOutputFields{MirrorOf: &outs[3].ID}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("finestra con specchi: %v", err)
+	}
+	if err := c.Execute(UpdateVideoOutput{ID: outs[3].ID, Fields: VideoOutputFields{MirrorOf: &mirror}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("specchio di uno specchio: %v", err)
+	}
+	// La cue che punta allo specchio va sull'originale.
+	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualOutput: &mirror}})
+	if o := c.Snapshot().Show.OutputOf(cue(c, ids[0])); o.ID != orig {
+		t.Fatalf("cue sullo specchio: %s", o.ID)
+	}
+	if err := c.Execute(RemoveVideoOutput{ID: orig}); err != nil {
+		t.Fatal(err)
+	}
+	outs = c.Snapshot().Show.Settings.VideoOutputs
+	m, _ := c.Snapshot().Show.VideoOutput(mirror)
+	if len(outs) != 3 || m.IsMirror() || m.Fit != show.FitCover || m.Background == nil || *m.Background != bg ||
+		m.Framing == nil || m.Framing.Zoom != 0.8 {
+		t.Fatalf("specchio indipendente: %+v", m)
+	}
+	_ = c.Execute(Undo{})
+	m, _ = c.Snapshot().Show.VideoOutput(mirror)
+	if n := len(c.Snapshot().Show.Settings.VideoOutputs); n != 4 || !m.IsMirror() || m.Background != nil {
+		t.Fatalf("annulla: %d %+v", n, m)
+	}
+}

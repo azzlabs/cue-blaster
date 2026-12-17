@@ -393,3 +393,32 @@ func TestFadeWithViewOpacity(t *testing.T) {
 		t.Fatalf("opacità %v, filtro %v", r.view.opacity, r.bright)
 	}
 }
+
+// Uno specchio mostra quello che va sull'originale (cambio via nero e
+// pre-caricamento compresi), con il suo renderer; in onda su tutte e due.
+func TestMirrorOutput(t *testing.T) {
+	m, r, vis, next := setupNext()
+	r2 := &fakeR{rate: 1, time: -1, view: &fakeView{}}
+	m.newR = func(uintptr) (Renderer, error) { return r2, nil }
+	m.Attach("specchio", r2.view, 1280, 720)
+	m.SetMirrors(map[string]string{"specchio": "out"})
+	*next = []core.VisualState{{Brightness: 1, CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2}}
+	m.Tick(time.Now())
+	if r.file != "v.mp4" || r2.file != "v.mp4" || r2.start != 2 {
+		t.Fatalf("pre-caricamento: %q %q", r.file, r2.file)
+	}
+	*next = nil
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 1, Seq: 1}}
+	m.Tick(time.Now())
+	if r.file != "a.png" || r2.file != "a.png" || r2.bright != 1 || !r2.view.visible {
+		t.Fatalf("in onda: %q %q %v", r.file, r2.file, r2.bright)
+	}
+	if air := m.OnAir(); air["out"] != "a" || air["specchio"] != "a" {
+		t.Fatalf("in onda: %v", air)
+	}
+	*vis = nil
+	m.Tick(time.Now())
+	if r2.file != "" || r2.view.visible {
+		t.Fatalf("fine: %q", r2.file)
+	}
+}

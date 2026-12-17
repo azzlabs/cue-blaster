@@ -282,6 +282,9 @@ type VideoOutputFields struct {
 	FramingZoom  *float64      `json:"framing_zoom,omitempty"`
 	Framing      *show.Framing `json:"framing,omitempty"`
 	ClearFraming bool          `json:"clear_framing,omitempty"`
+	// MirrorOf la rende specchio di un'altra finestra; "" la rende
+	// indipendente, con adattamento, inquadratura e sfondo dell'originale.
+	MirrorOf *string `json:"mirror_of,omitempty"`
 }
 
 func (f VideoOutputFields) framingEdited() bool {
@@ -294,8 +297,15 @@ type UpdateVideoOutput struct {
 	Fields VideoOutputFields `json:"fields"`
 }
 
+// DuplicateVideoOutput crea uno specchio della finestra ID (del suo
+// originale, se è già uno specchio), subito dopo l'originale e i suoi
+// specchi.
+type DuplicateVideoOutput struct {
+	ID string `json:"id"`
+}
+
 // RemoveVideoOutput elimina una finestra di uscita; le cue che la usavano
-// vanno sulla prima.
+// vanno sulla prima, i suoi specchi diventano indipendenti.
 type RemoveVideoOutput struct {
 	ID string `json:"id"`
 }
@@ -495,7 +505,8 @@ func (AddVideoOutput) commandName() string          { return "add_video_output" 
 func (UpdateVideoOutput) commandName() string {
 	return "update_video_output"
 }
-func (RemoveVideoOutput) commandName() string { return "remove_video_output" }
+func (RemoveVideoOutput) commandName() string    { return "remove_video_output" }
+func (DuplicateVideoOutput) commandName() string { return "duplicate_video_output" }
 func (SetVideoOutputWindow) commandName() string {
 	return "set_video_output_window"
 }

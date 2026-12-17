@@ -172,3 +172,30 @@ func TestFraming(t *testing.T) {
 		t.Fatalf("inquadratura della cue: %+v", f)
 	}
 }
+
+func TestMirrors(t *testing.T) {
+	s, err := Parse([]byte(`{"version":1,"settings":{"video_outputs":[
+		{"id":"m","name":"Specchio","mirror_of":"p"},
+		{"id":"p","name":"Proiettore","fit":"cover"},
+		{"id":"x","name":"Catena","mirror_of":"m"},
+		{"id":"y","name":"Orfano","mirror_of":"manca"}]},
+		"collections":[{"id":"c","name":"C","cues":[
+			{"id":"q","name":"Q","visual":{"kind":"image","file":"a.png","output":"m"}},
+			{"id":"r","name":"R","visual":{"kind":"image","file":"b.png"}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	outs := s.Settings.VideoOutputs
+	if !outs[0].IsMirror() || outs[2].IsMirror() || outs[3].IsMirror() {
+		t.Fatalf("catene e orfani tolti: %+v", outs)
+	}
+	q, r := s.Collections[0].Cues[0], s.Collections[0].Cues[1]
+	// Una cue su uno specchio va sull'originale; senza finestra sulla prima
+	// che non è uno specchio.
+	if s.OutputOf(q).ID != "p" || s.OutputOf(r).ID != "p" || s.FitOf(q) != FitCover {
+		t.Fatalf("finestra: %s %s %s", s.OutputOf(q).ID, s.OutputOf(r).ID, s.FitOf(q))
+	}
+	if m := s.MirrorsOf("p"); len(m) != 1 || m[0] != "m" {
+		t.Fatalf("specchi: %v", m)
+	}
+}

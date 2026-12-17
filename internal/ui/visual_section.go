@@ -244,6 +244,9 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	s.outIDs = s.outIDs[:0]
 	var labels []string
 	for _, o := range outs {
+		if o.IsMirror() {
+			continue // le cue vanno sugli originali: lo specchio le ripete
+		}
 		s.outIDs = append(s.outIDs, o.ID)
 		labels = append(labels, o.Name)
 	}

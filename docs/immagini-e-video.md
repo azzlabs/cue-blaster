@@ -28,7 +28,7 @@ Il consiglio per i video: **H.264 in MP4** è il formato più leggero da decodif
 La prima cue visiva crea la finestra "Uscita 1". Le finestre si gestiscono nella scheda **Uscite video** della barra laterale (`Cmd/Ctrl+Shift+V`), che per ognuna mostra se è aperta, lo schermo, ⛶ se è a tutto schermo, ▢ se è senza bordi e cosa è in onda.
 
 - L'icona a forma di occhio apre o chiude la finestra; `+` ne aggiunge una (ad esempio "Proiettore" e "Ledwall").
-- Il menu **⋯** contiene: **Porta qui**, **Identifica**, **Senza bordi**, **Tutto schermo**, **Sposta su schermo**, **Proprietà…** (nome, adattamento, sfondo, inquadratura, apri con lo show) ed **Elimina**.
+- Il menu **⋯** contiene: **Porta qui**, **Identifica**, **Senza bordi**, **Tutto schermo**, **Sposta su schermo**, **Duplica come specchio**, **Proprietà…** (nome, specchio di, adattamento, sfondo, inquadratura, apri con lo show) ed **Elimina**.
 - Nell'inspector, **Finestra** sceglie dove va la cue.
 
 Sulla finestra di uscita:
@@ -45,6 +45,17 @@ L'**inquadratura** in **Proprietà…** (posizione e zoom) vale per tutte le cue
 Lo **sfondo** (in **Proprietà…**) è quello che si vede quando non c'è niente in onda: nero, o un'immagine come il logo dell'evento.
 
 Anche ogni **collezione** può avere il suo sfondo, un'immagine o un **video in loop** (senza audio): tasto destro sulla collezione → **Sfondo…**, scegli il file e la finestra. Si vede quando quella collezione è selezionata e non c'è nessuna cue visiva in onda, al posto dello sfondo della finestra: ad esempio un loop per l'atto 1 e il logo dello sponsor per l'intervallo. Cambiando collezione cambia lo sfondo.
+
+### Specchi
+
+Per mostrare la stessa cosa su due schermi (ad esempio il proiettore e un monitor sul palco) usa **Duplica come specchio**: nasce "‹nome› (specchio)", che mostra sempre quello che va sull'originale (cue, sfondo della collezione, sfondo della finestra), con lo stesso adattamento e la stessa inquadratura. Schermo, posizione, bordi, tutto schermo e "apri con lo show" sono invece suoi.
+
+- Nel pannello lo specchio sta sotto l'originale, con "↳ specchio di …" e la stessa cue in onda.
+- Le cue si mandano all'originale: gli specchi non compaiono nel menu **Finestra** dell'inspector né in quello dello sfondo della collezione.
+- In **Proprietà…**, **Specchio di** collega una finestra a un'altra o la rende di nuovo indipendente (tiene l'aspetto che aveva). Una finestra che ha già degli specchi non può diventare uno specchio.
+- Chiudere l'originale o uno specchio ferma le cue in onda solo se si chiude l'ultima finestra aperta del gruppo.
+- Eliminando l'originale, i suoi specchi diventano finestre indipendenti con le sue impostazioni.
+- Ogni finestra decodifica il video per conto suo: due finestre pesano il doppio sul computer.
 
 Posizione, schermo, bordi e tutto schermo delle finestre si salvano nello show: alla riapertura tornano dove le avevi lasciate (se lo schermo c'è ancora).
 

@@ -90,6 +90,7 @@ func (s *Show) normalize() {
 		}
 		o.Framing = o.Framing.normalized()
 	}
+	s.normalizeMirrors()
 	for _, c := range s.Collections {
 		if c.ID == "" {
 			c.ID = NewID()

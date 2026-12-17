@@ -348,12 +348,7 @@ func (c *Core) BackdropOf(colID string) (Backdrop, bool) {
 	if col == nil || col.Background == nil || col.Background.File == "" || len(c.show.Settings.VideoOutputs) == 0 {
 		return Backdrop{}, false
 	}
-	o := &c.show.Settings.VideoOutputs[0]
-	if id := col.Background.Output; id != nil {
-		if x, _ := c.show.VideoOutput(*id); x != nil {
-			o = x
-		}
-	}
+	o := c.show.OutputOrFirst(col.Background.Output) // uno specchio vale il suo originale
 	fit := o.Fit
 	if fit == "" {
 		fit = show.FitContain

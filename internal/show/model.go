@@ -79,6 +79,10 @@ type VideoOutput struct {
 	// Framing è l'inquadratura predefinita delle cue (nil = centrata, 100 %).
 	Framing    *Framing `json:"framing"`
 	OpenOnLoad bool     `json:"open_on_load"`
+	// MirrorOf è l'ID della finestra di cui questa è specchio (M11e): mostra
+	// i suoi visivi, con il suo adattamento, inquadratura e sfondo. nil =
+	// finestra normale.
+	MirrorOf *string `json:"mirror_of"`
 }
 
 // Screen identifica uno schermo.
