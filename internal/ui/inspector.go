@@ -315,7 +315,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		e.onEscape = esc
 	}
 	p.entries = append(p.entries, p.comp.entries...)
-	p.entries = append(p.entries, p.visual.duration)
+	p.entries = append(p.entries, p.visual.entries()...)
 	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
 	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, p.stopOther, p.stopOnOth, replace, level, clearLevel,
 		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove, p.removeAud}

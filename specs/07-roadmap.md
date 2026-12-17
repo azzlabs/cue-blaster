@@ -124,6 +124,24 @@ Chiesto prima della prova manuale della v1.
 - Copia/incolla di compressore ed EQ tra cue e preset salvati nello show.
 - Livellamento attraverso EQ e compressore ("Rianalizza con elaborazione"), con il loudness elaborato salvato nella cue e usato dalla colonna LUFS.
 
+### M11d — Inquadratura e luminosità dei visivi
+
+Dettagli in [08](08-video.md#inquadratura-e-luminosità).
+
+- Modello: `framing` e `brightness` sul visivo, `framing` sulla finestra di uscita.
+- Sotto-vista del player in `internal/winctl` (macOS, Windows, X11; provata su macOS), spostata e ridimensionata dal gestore dei visivi; fondo nero attorno al visivo.
+- Inspector: X, Y, zoom, "Usa quella della finestra", luminosità; Proprietà della finestra: inquadratura predefinita. Modifiche dal vivo sul visivo in onda, annullabili.
+- Test: geometria della sotto-vista (adattamento × inquadratura), luminosità effettiva nelle rampe, round-trip JSON.
+
+### M11e — Uscite specchio
+
+Dettagli in [08](08-video.md#uscite-specchio-m11e).
+
+- Modello: `mirror_of` sulla finestra di uscita; risoluzione dell'originale nel nucleo; specchi esclusi dai menu delle cue e degli sfondi.
+- Gestore dei visivi: ogni specchio riproduce quello che va sull'originale, con il suo player sincronizzato e il pre-caricamento.
+- "Duplica come specchio", "Specchio di" in Proprietà, pannello con gli specchi sotto l'originale; chiusura e eliminazione dell'originale.
+- Test: specchio che segue l'originale (cambio via nero, sfondo della collezione), cue ferme solo quando si chiude l'ultima finestra del gruppo, eliminazione dell'originale.
+
 ## v2 — Controllo in rete
 
 Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.

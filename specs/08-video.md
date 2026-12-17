@@ -88,7 +88,32 @@ Una finestra mostra **un solo visivo alla volta**. Quando una cue visiva parte s
 2. il suo visivo va al **nero** in un tempo pari a metà del fade-in della nuova cue (minimo 0: cambio secco);
 3. il nuovo visivo sale **dal nero** nell'altra metà; la traccia audio della nuova cue parte subito con il suo fade-in.
 
-Fade-in e fade-out del visivo sono **dissolvenze al nero** con gli stessi tempi della cue (filtro di regolazione di libVLC, luminosità da 0 a 1, aggiornato a 60 Hz). Lo stop secco porta subito al nero.
+Fade-in e fade-out del visivo sono **dissolvenze al nero** con gli stessi tempi della cue, aggiornate a 60 Hz: il visivo si comporta come se ne cambiasse l'opacità su fondo nero (vedi le note di implementazione). Lo stop secco porta subito al nero.
+
+### Inquadratura e luminosità
+
+Ogni cue visiva (immagine o video) ha, nella sezione **Visivo** dell'inspector:
+
+- **Inquadratura**: posizione orizzontale e verticale (% della finestra) e **zoom** (%, da 10 a 1000). Si applica dopo l'adattamento: il rettangolo del visivo adattato alla finestra viene scalato attorno al centro e spostato. Le parti fuori dalla finestra si tagliano; attorno a un visivo rimpicciolito o spostato si vede il **nero** (anche se la finestra ha un'immagine di sfondo). "Usa quella della finestra" torna al default.
+- **Luminosità**: livello massimo del visivo, 0–100 % (default 100), come un'opacità su fondo nero. L'inviluppo della cue (fade-in, fade-out, pausa, cambio via nero) lavora sotto questo livello: luminosità effettiva = inviluppo × luminosità.
+
+Ogni finestra di uscita ha un'**inquadratura predefinita** (Proprietà…), usata dalle cue che non ne hanno una propria e dallo sfondo della collezione: serve a correggere una volta per tutte un proiettore disallineato. Quella della cue **sostituisce** quella della finestra (non si sommano).
+
+I campi di posizione e zoom si regolano anche con la **rotella** del mouse (o il trackpad) passandoci sopra: 1 % per scatto, 10 % con `Maiuscole`.
+
+Le modifiche dall'inspector si vedono **subito** sul visivo in onda, senza dissolvenza, così si regola guardando l'uscita. Sono modifiche normali dello show: si annullano con `Cmd/Ctrl+Z` e in modalità scena l'inspector resta bloccato. Con più cue selezionate i campi diversi appaiono vuoti, come gli altri.
+
+### Uscite specchio (M11e)
+
+Una finestra può essere **specchio** di un'altra (`mirror_of`): mostra sempre gli stessi visivi dell'originale (cue, sfondo della collezione, sfondo della finestra), con lo stesso adattamento e la stessa inquadratura. Ha invece propri nome, schermo, geometria, bordi, tutto schermo e "apri con lo show". Esempio: lo stesso video sul proiettore e su un monitor di palco.
+
+- Si crea con **Duplica come specchio** (pannello "Uscite video" e menu contestuale della finestra): nuova finestra "‹nome› (specchio)", aperta sullo schermo principale. In **Proprietà…** il campo "Specchio di" la rende di nuovo indipendente o la collega a un'altra uscita; adattamento, inquadratura e sfondo sono disattivati finché è uno specchio.
+- Le cue e gli sfondi delle collezioni non possono scegliere uno specchio come finestra (non compare nei menu); una cue che punta a un'uscita diventata specchio va sul suo originale.
+- Uno specchio non può avere specchi: si duplica sempre l'originale.
+- Eliminando l'originale i suoi specchi diventano uscite indipendenti, con le impostazioni dell'originale in quel momento.
+- Chiudere l'originale o uno specchio ferma le cue in onda solo quando **nessuna** finestra del gruppo resta aperta.
+- Ogni finestra ha il suo player libVLC, sincronizzato per conto suo sul clock audio (stessa regola dell'originale, scarto entro ~40 ms tra le due): il video viene decodificato una volta per finestra.
+- Nel pannello lo specchio appare sotto il suo originale ("↳ specchio di Proiettore"), con la stessa cue in onda; "Identifica" mostra anche "specchio di …".
 
 ### Sfondo della collezione
 
@@ -99,7 +124,7 @@ Ogni collezione può avere uno **sfondo**: un'immagine o un video (in loop, muto
 - Nel gestore dei visivi è un visivo di fondo con priorità minima: una cue visiva che parte lo porta al nero (metà del suo fade-in) e sale; quando la cue finisce lo sfondo risale dal nero in 0,5 s. Il pannello "Uscite video" non lo conta come "in onda".
 - Su un sistema senza libVLC lo sfondo della collezione non si vede.
 
-⏭ Fase 2: dissolvenza incrociata tra due visivi (due player sovrapposti per finestra), livelli sovrapposti (logo sopra video), audio esterno su video.
+⏭ Fase 2: inquadratura animata (spostamenti e zoom nel tempo), rotazione, correzione trapezoidale; dissolvenza incrociata tra due visivi (due player sovrapposti per finestra), livelli sovrapposti (logo sopra video), audio esterno su video.
 
 ## Pannello "Uscite video"
 
@@ -115,6 +140,7 @@ Per ogni finestra definita nello show:
 | **Apri / Chiudi**         | Mostra o nasconde la finestra                                                                |
 | **Porta qui**             | Esce dal tutto schermo e porta la finestra, a dimensione ridotta, sullo **schermo dell'app**: utile se è finita su uno schermo che non si vede più o è stato scollegato |
 | **Identifica**            | Mostra per 3 s nome della finestra e schermo in grande su ogni finestra di uscita             |
+| **Duplica come specchio** | Crea una finestra specchio di questa (M11e)                                                  |
 | Senza bordi / Tutto schermo | Interruttori                                                                               |
 | Schermo                   | Menu con gli schermi disponibili: sposta la finestra (e la mette a tutto schermo se lo era)  |
 | Aggiungi / Rinomina / Elimina | Gestione delle finestre definite nello show                                              |
@@ -125,6 +151,9 @@ Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **p
 
 - **Traccia delle immagini**: una cue immagine senza audio suona nel motore una **clip silenziosa** lunga `image_duration` (24 h se `null`). Così fade, stop, stop secco, panico, pausa, GO e concatenazione funzionano come per le cue audio, senza logica a parte; nella lista e nel pannello "In riproduzione" la durata è `∞`. Le cue senza audio non si livellano e non hanno compressore, volume, loop né taglio.
 - **Luminosità = inviluppo della voce**: il motore pubblica per ogni voce la posizione nella dissolvenza (0…1, lineare nel tempo); il gestore dei visivi (`internal/video`, 60 Hz) la usa come luminosità. Fade-in, fade-out, fade a fine cue, panico e pausa del visivo seguono quindi esattamente l'audio. Lo stop secco finisce la voce: il player si ferma e la finestra torna al suo sfondo.
+- **Inquadratura**: libVLC 3 sa solo tagliare il video, non spostarlo né rimpicciolirlo nella finestra. Il player disegna quindi in una **sotto-vista** della finestra di uscita (`NSView` figlia della content view su macOS, finestra figlia `WS_CHILD` su Windows, sotto-finestra X11), che il gestore sposta e ridimensiona: il rettangolo della sotto-vista è quello della finestra scalato di `zoom` attorno al centro e spostato di `x·L, y·A`; dentro, libVLC applica l'adattamento come prima. Uno zoom oltre il 100 % fa la sotto-vista più grande della finestra, che la taglia. Il fondo della finestra è nero mentre c'è un visivo.
+- **Luminosità e dissolvenze**: il gestore moltiplica l'inviluppo per la luminosità della cue. Su **macOS** il risultato è l'opacità della vista del video sopra il contenitore nero (`alphaValue`): esatta per ogni contenuto, fatta dal compositore, e il filtro di libVLC resta spento (i fotogrammi decodificati in hardware vanno diretti allo schermo). Su **Windows e X11** le finestre figlie non hanno un'opacità utilizzabile con il video e si usa il filtro `adjust` di libVLC, ma non con la sola luminosità: quella sottrae una costante alla luma, schiaccia le ombre sul nero (contorni) e lascia la crominanza piena. Si usano contrasto k e una luminosità che compensa, così che Y' = 16 + k·(Y−16) (scala attorno al nero del range video), e saturazione k; a k = 0 la luma va a 0. È esatto in decodifica software; con la decodifica hardware libVLC può usare un'altra implementazione del filtro, da verificare sul campo. `Core.Visuals()` riporta inquadratura effettiva (della cue o della finestra) e luminosità, così le modifiche dall'inspector arrivano al prossimo tick (60 Hz).
+- **Specchi**: il nucleo continua a ragionare solo sugli originali (un visivo per finestra, cue che si fermano); il gestore dei visivi riceve la mappa specchio → originale e su ogni specchio riproduce quello che va sull'originale, pre-caricamento compreso.
 - **Un visivo per finestra**: lo decide il nucleo (all'avvio di una cue visiva ferma, con il loro fade-out, le altre cue visive sulla stessa finestra; `Core.Visuals()` riporta le cue visive attive con un numero d'ordine). Il cambio via nero lo fa il gestore dei visivi: il precedente va al nero in metà del fade-in del nuovo, il nuovo sale nell'altra metà, poi conta l'inviluppo della sua voce. Una cue che si sta fermando non torna in onda.
 - **Tutto schermo "da proiettore"**: non si usa il tutto schermo nativo (su macOS crea uno Space, anima e con "Spazi separati" disattivato oscura gli altri schermi, compreso quello dell'operatore). La finestra diventa senza bordi, grande quanto lo schermo e, su macOS, sopra barra dei menu e Dock (`winctl.SetFullscreen`); su X11 si aggiunge `_NET_WM_STATE_FULLSCREEN`.
 - **Stato delle finestre**: schermo, geometria, bordi e tutto schermo si salvano nello show (`SetVideoOutputWindow`) ma non entrano nella cronologia e si possono cambiare anche in modalità scena. La geometria si salva solo quando la finestra viene spostata o ridimensionata (controllo ogni secondo), non quando l'app la posiziona all'apertura. Nome, adattamento, sfondo e "apri con lo show" sono modifiche normali, annullabili.

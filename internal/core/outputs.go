@@ -56,6 +56,22 @@ func (o opSetOutput) apply(c *Core) (op, error) {
 		inv.Name = swapField(&out.Name, &n)
 	}
 	inv.Fit = swapField(&out.Fit, o.f.Fit)
+	if o.f.framingEdited() {
+		if out.Framing != nil {
+			old := *out.Framing
+			inv.Framing = &old
+		} else {
+			inv.ClearFraming = true
+		}
+		switch {
+		case o.f.ClearFraming:
+			out.Framing = nil
+		case o.f.Framing != nil:
+			out.Framing = editFraming(*o.f.Framing, nil, nil, nil)
+		default:
+			out.Framing = editFraming(out.FramingOrDefault(), o.f.FramingX, o.f.FramingY, o.f.FramingZoom)
+		}
+	}
 	inv.OpenOnLoad = swapField(&out.OpenOnLoad, o.f.OpenOnLoad)
 	if o.f.Background != nil || o.f.ClearBackground {
 		if out.Background != nil {
@@ -81,9 +97,17 @@ func (c *Core) updateOutputLocked(x UpdateVideoOutput) error {
 	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
 		return fmt.Errorf("%w: nome vuoto", ErrInvalid)
 	}
+	if err := validateFraming(f.FramingX, f.FramingY, f.FramingZoom); err != nil {
+		return err
+	}
 	key := ""
-	if f.Name != nil && f.Fit == nil && f.OpenOnLoad == nil && f.Background == nil && !f.ClearBackground {
+	others := f.Fit != nil || f.OpenOnLoad != nil || f.Background != nil || f.ClearBackground
+	switch {
+	case f.Name != nil && !others && !f.framingEdited():
 		key = "output-name:" + x.ID
+	case f.Name == nil && !others && f.Framing == nil && !f.ClearFraming:
+		// Inquadratura regolata a passi: un solo annulla per campo.
+		key = fmt.Sprintf("output-framing:%s:%t%t%t", x.ID, f.FramingX != nil, f.FramingY != nil, f.FramingZoom != nil)
 	}
 	return c.doLocked(opSetOutput{id: x.ID, f: f}, key)
 }

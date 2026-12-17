@@ -238,3 +238,67 @@ func TestRelinkVisual(t *testing.T) {
 	}
 	eventually(t, "pronta", func() bool { return c.Snapshot().Status[ids[0]] == StatusReady })
 }
+
+// Inquadratura e luminosità: la cue parte da quella della finestra, il
+// tutto si annulla e arriva alle finestre (vedi specs/08-video.md).
+func TestFramingAndBrightness(t *testing.T) {
+	c, eng := newTestCore(t)
+	ids := addImages(t, c, 1)
+	out := c.Snapshot().Show.Settings.VideoOutputs[0].ID
+	if err := c.Execute(UpdateVideoOutput{ID: out, Fields: VideoOutputFields{FramingY: ptr(-0.1)}}); err != nil {
+		t.Fatal(err)
+	}
+	q := cue(c, ids[0])
+	if f := c.Snapshot().Show.FramingOf(q); f != (show.Framing{Y: -0.1, Zoom: 1}) {
+		t.Fatalf("dalla finestra: %+v", f)
+	}
+	// Lo zoom sulla cue parte dall'inquadratura della finestra.
+	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualZoom: ptr(1.5)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualZoom: ptr(1.6)}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{Brightness: ptr(0.5)}}); err != nil {
+		t.Fatal(err)
+	}
+	q = cue(c, ids[0])
+	if f := q.Visual.Framing; f == nil || *f != (show.Framing{Y: -0.1, Zoom: 1.6}) || show.BrightnessOf(q) != 0.5 {
+		t.Fatalf("cue: %+v %v", f, show.BrightnessOf(q))
+	}
+	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualZoom: ptr(20.0)}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("zoom fuori dai limiti: %v", err)
+	}
+	eventually(t, "pronta", func() bool { return c.Snapshot().Status[ids[0]] == StatusReady })
+	if err := c.Execute(ToggleCue{ID: ids[0]}); err != nil {
+		t.Fatal(err)
+	}
+	render(eng, 0.1)
+	if len(c.Visuals()) != 1 {
+		t.Fatal("non in onda")
+	}
+	if v := c.Visuals()[0]; v.Framing != (show.Framing{Y: -0.1, Zoom: 1.6}) || v.Brightness != 0.5 {
+		t.Fatalf("stato per le finestre: %+v", v)
+	}
+	// Torna a quella della finestra; annullando torna quella della cue.
+	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{ClearFraming: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if v := c.Visuals()[0]; v.Framing != (show.Framing{Y: -0.1, Zoom: 1}) {
+		t.Fatalf("della finestra: %+v", v.Framing)
+	}
+	_ = c.Execute(Undo{})
+	if f := cue(c, ids[0]).Visual.Framing; f == nil || f.Zoom != 1.6 {
+		t.Fatalf("annulla: %+v", f)
+	}
+	_ = c.Execute(Undo{})
+	if q := cue(c, ids[0]); show.BrightnessOf(q) != 1 || q.Visual.Framing == nil {
+		t.Fatalf("annulla la luminosità: %v", show.BrightnessOf(q))
+	}
+	// Le due modifiche allo zoom ravvicinate sono un solo passo: annullando
+	// la cue torna senza inquadratura propria.
+	_ = c.Execute(Undo{})
+	if q := cue(c, ids[0]); q.Visual.Framing != nil {
+		t.Fatalf("annulla lo zoom: %+v", q.Visual.Framing)
+	}
+}

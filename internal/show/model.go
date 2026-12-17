@@ -76,7 +76,9 @@ type VideoOutput struct {
 	Fullscreen bool    `json:"fullscreen"`
 	Background *string `json:"background"`
 	Fit        string  `json:"fit"`
-	OpenOnLoad bool    `json:"open_on_load"`
+	// Framing è l'inquadratura predefinita delle cue (nil = centrata, 100 %).
+	Framing    *Framing `json:"framing"`
+	OpenOnLoad bool     `json:"open_on_load"`
 }
 
 // Screen identifica uno schermo.
@@ -203,6 +205,10 @@ type Visual struct {
 	ImageDuration *float64 `json:"image_duration"`
 	Fit           *string  `json:"fit"`
 	UseVideoAudio bool     `json:"use_video_audio"`
+	// Framing è l'inquadratura (nil = quella della finestra); Brightness la
+	// luminosità massima 0…1 (nil = 1).
+	Framing    *Framing `json:"framing"`
+	Brightness *float64 `json:"brightness"`
 }
 
 // Compressor sono i parametri del compressore di una cue (M6).

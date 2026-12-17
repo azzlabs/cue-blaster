@@ -19,3 +19,15 @@ func Raise(any) error { return ErrUnsupported }
 
 // SetFullscreen non è disponibile su questo sistema.
 func SetFullscreen(any, bool, Rect) error { return ErrUnsupported }
+
+// NewVideoView non è disponibile su questo sistema.
+func NewVideoView(any) (*VideoView, error) { return nil, ErrUnsupported }
+
+func (v *VideoView) place()    {}
+func (v *VideoView) show(bool) {}
+func (v *VideoView) destroy()  {}
+
+// Fades: non disponibile.
+const Fades = false
+
+func (v *VideoView) opacity(float64) {}

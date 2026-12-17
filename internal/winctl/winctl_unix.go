@@ -29,6 +29,10 @@ type xlib struct {
 	changeProperty       func(dpy, win, prop, typ uintptr, format, mode int32, data unsafe.Pointer, n int32) int32
 	raiseWindow          func(dpy, win uintptr) int32
 	sendEvent            func(dpy, win uintptr, propagate int32, mask int64, ev unsafe.Pointer) int32
+	createSimpleWindow   func(dpy, parent uintptr, x, y int32, w, h, border uint32, borderPx, bgPx uint64) uintptr
+	destroyWindow        func(dpy, win uintptr) int32
+	mapWindow            func(dpy, win uintptr) int32
+	unmapWindow          func(dpy, win uintptr) int32
 	getMonitors          func(dpy, win uintptr, active int32, n *int32) *xrrMonitorInfo
 	freeMonitors         func(p *xrrMonitorInfo)
 }
@@ -64,6 +68,10 @@ func loadX() (*xlib, error) {
 		purego.RegisterLibFunc(&l.changeProperty, h, "XChangeProperty")
 		purego.RegisterLibFunc(&l.raiseWindow, h, "XRaiseWindow")
 		purego.RegisterLibFunc(&l.sendEvent, h, "XSendEvent")
+		purego.RegisterLibFunc(&l.createSimpleWindow, h, "XCreateSimpleWindow")
+		purego.RegisterLibFunc(&l.destroyWindow, h, "XDestroyWindow")
+		purego.RegisterLibFunc(&l.mapWindow, h, "XMapWindow")
+		purego.RegisterLibFunc(&l.unmapWindow, h, "XUnmapWindow")
 		purego.RegisterLibFunc(&l.getMonitors, hr, "XRRGetMonitors")
 		purego.RegisterLibFunc(&l.freeMonitors, hr, "XRRFreeMonitors")
 		l.dpy = l.openDisplay(0)
@@ -227,3 +235,61 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 	l.flush(l.dpy)
 	return nil
 }
+
+// ---------------------------------------------------------------- vista del video
+
+// NewVideoView crea la vista del video come sotto-finestre X11 (nere, senza
+// eventi propri: i click arrivano alla finestra di Fyne).
+func NewVideoView(ctx any) (*VideoView, error) {
+	l, parent, err := xwin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	const black = 0 // pixel nero sui visual TrueColor
+	c := l.createSimpleWindow(l.dpy, parent, 0, 0, 1, 1, 0, black, black)
+	if c == 0 {
+		return nil, fmt.Errorf("XCreateSimpleWindow fallita")
+	}
+	v := l.createSimpleWindow(l.dpy, c, 0, 0, 1, 1, 0, black, black)
+	if v == 0 {
+		l.destroyWindow(l.dpy, c)
+		return nil, fmt.Errorf("XCreateSimpleWindow fallita")
+	}
+	l.mapWindow(l.dpy, v)
+	vv := &VideoView{parent: parent, container: c, video: v, w: 1, h: 1}
+	vv.place()
+	return vv, nil
+}
+
+func (v *VideoView) place() {
+	l := x
+	var root uintptr
+	var gx, gy int32
+	var gw, gh, border, depth uint32
+	if l.getGeometry(l.dpy, v.parent, &root, &gx, &gy, &gw, &gh, &border, &depth) == 0 {
+		return
+	}
+	pw, ph := float64(gw), float64(gh)
+	l.moveResize(l.dpy, v.container, 0, 0, max(gw, 1), max(gh, 1))
+	l.moveResize(l.dpy, v.video, int32(v.x*pw), int32(v.y*ph), uint32(max(v.w*pw, 1)), uint32(max(v.h*ph, 1)))
+	l.flush(l.dpy)
+}
+
+func (v *VideoView) show(on bool) {
+	if on {
+		x.mapWindow(x.dpy, v.container)
+	} else {
+		x.unmapWindow(x.dpy, v.container)
+	}
+	x.flush(x.dpy)
+}
+
+func (v *VideoView) destroy() {
+	x.destroyWindow(x.dpy, v.container) // distrugge anche la figlia
+	x.flush(x.dpy)
+}
+
+// Fades: le sotto-finestre X11 non hanno opacità: la dissolvenza la fa libVLC.
+const Fades = false
+
+func (v *VideoView) opacity(float64) {}

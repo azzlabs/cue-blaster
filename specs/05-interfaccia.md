@@ -82,7 +82,7 @@ Menu legati al loudness (M5):
 - **Show → Impostazioni dello show…** (`Cmd/Ctrl+Shift+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue; limiter master della sala. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
 - Durante le analisi la barra di stato mostra "Analisi loudness 3/12".
 
-Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
+Per le cue visive, sezione **Visivo**: file (sostituisci/rimuovi), miniatura, finestra di uscita, adattamento, **inquadratura** (X %, Y %, zoom %, "Usa quella della finestra") e **luminosità** (0–100 %), applicate subito al visivo in onda (vedi [08](08-video.md#inquadratura-e-luminosità)), durata dell'immagine (o "finché non viene fermata"), uso dell'audio del video, stato dell'estrazione dell'audio. Pulsante per aggiungere o rimuovere il file audio su una cue immagine.
 
 Sezione **Riproduzione**: la concatenazione è un menu (Nessuna / Dopo la fine / Insieme) con accanto il campo che le serve: **anticipo** per "Dopo la fine", **ritardo** per "Insieme". Con il preascolto attivo, il pulsante 🎧 **Avvia / ferma in cuffia** sta sotto "Ascolta inizio/fine" (che allora suonano in cuffia).
 

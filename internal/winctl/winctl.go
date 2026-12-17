@@ -70,3 +70,66 @@ func Centered(s Screen, w, h int) Rect {
 	w, h = min(w, s.Bounds.W), min(h, s.Bounds.H)
 	return Rect{X: s.Bounds.X + (s.Bounds.W-w)/2, Y: s.Bounds.Y + (s.Bounds.H-h)/2, W: w, H: h}
 }
+
+// VideoView è la superficie in cui disegna libVLC dentro una finestra di
+// uscita: un contenitore nero grande quanto la finestra (nascosto quando non
+// c'è un visivo, così si vede il contenuto della finestra) con dentro la
+// vista del video, posizionata in frazioni della finestra (vedi
+// specs/08-video.md#inquadratura-e-luminosità). Le parti fuori dalla
+// finestra vengono tagliate.
+//
+// Va creata e usata dal thread principale (quello della UI). Dopo Close i
+// metodi non fanno nulla.
+type VideoView struct {
+	parent, container, video uintptr
+	x, y, w, h               float64
+	visible, closed          bool
+}
+
+// Handle restituisce la vista in cui libVLC disegna (NSView, HWND o finestra
+// X11).
+func (v *VideoView) Handle() uintptr { return v.video }
+
+// SetRect posiziona la vista del video: x, y, w, h in frazioni della
+// finestra, origine in alto a sinistra.
+func (v *VideoView) SetRect(x, y, w, h float64) {
+	if v.closed {
+		return
+	}
+	v.x, v.y, v.w, v.h = x, y, w, h
+	v.place()
+}
+
+// Refit riapplica la posizione dopo un cambio di dimensioni della finestra.
+func (v *VideoView) Refit() {
+	if !v.closed {
+		v.place()
+	}
+}
+
+// SetVisible mostra o nasconde il contenitore (e il video).
+func (v *VideoView) SetVisible(on bool) {
+	if v.closed || on == v.visible {
+		return
+	}
+	v.visible = on
+	v.show(on)
+}
+
+// SetOpacity regola l'opacità del video sopra il contenitore nero (1 pieno,
+// 0 nero): una dissolvenza al nero esatta, fatta dal compositore. Solo dove
+// Fades è vero; altrove non fa nulla.
+func (v *VideoView) SetOpacity(a float64) {
+	if !v.closed && Fades {
+		v.opacity(min(max(a, 0), 1))
+	}
+}
+
+// Close distrugge le viste.
+func (v *VideoView) Close() {
+	if v.closed {
+		return
+	}
+	v.closed = true
+	v.destroy()
+}

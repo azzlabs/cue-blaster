@@ -2,6 +2,7 @@ package winctl
 
 import (
 	"fmt"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -165,3 +166,130 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 	}
 	return Raise(ctx)
 }
+
+// ---------------------------------------------------------------- vista del video
+
+var (
+	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
+	procDestroyWindow    = user32.NewProc("DestroyWindow")
+	procShowWindow       = user32.NewProc("ShowWindow")
+	procGetClientRect    = user32.NewProc("GetClientRect")
+	procRegisterClassExW = user32.NewProc("RegisterClassExW")
+	procDefWindowProcW   = user32.NewProc("DefWindowProcW")
+	procGetStockObject   = syscall.NewLazyDLL("gdi32.dll").NewProc("GetStockObject")
+	procGetModuleHandleW = syscall.NewLazyDLL("kernel32.dll").NewProc("GetModuleHandleW")
+)
+
+const (
+	wsChild        = 0x40000000
+	wsVisible      = 0x10000000
+	wsDisabled     = 0x08000000 // i click passano alla finestra madre
+	wsClipSiblings = 0x04000000
+	wsClipChildren = 0x02000000
+	blackBrush     = 4
+	swHide         = 0
+	swShow         = 5
+)
+
+// wndClassEx è WNDCLASSEXW.
+type wndClassEx struct {
+	Size       uint32
+	Style      uint32
+	WndProc    uintptr
+	ClsExtra   int32
+	WndExtra   int32
+	Instance   uintptr
+	Icon       uintptr
+	Cursor     uintptr
+	Background uintptr
+	MenuName   *uint16
+	ClassName  *uint16
+	IconSm     uintptr
+}
+
+var (
+	videoClass    *uint16
+	videoInstance uintptr
+	videoClassErr error
+	videoOnce     sync.Once
+)
+
+// registerVideoClass registra la classe delle viste: sfondo nero, nessuna
+// gestione dei messaggi.
+func registerVideoClass() error {
+	videoOnce.Do(func() {
+		videoInstance, _, _ = procGetModuleHandleW.Call(0)
+		videoClass, _ = syscall.UTF16PtrFromString("CueBlasterVideo")
+		brush, _, _ := procGetStockObject.Call(blackBrush)
+		wc := wndClassEx{WndProc: procDefWindowProcW.Addr(), Instance: videoInstance, Background: brush, ClassName: videoClass}
+		wc.Size = uint32(unsafe.Sizeof(wc))
+		if r, _, err := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
+			videoClassErr = fmt.Errorf("RegisterClassExW: %v", err)
+		}
+	})
+	return videoClassErr
+}
+
+func createChild(parent uintptr, style uintptr) (uintptr, error) {
+	h, _, err := procCreateWindowExW.Call(0, uintptr(unsafe.Pointer(videoClass)), 0,
+		wsChild|wsDisabled|wsClipChildren|wsClipSiblings|style, 0, 0, 1, 1, parent, 0, videoInstance, 0)
+	if h == 0 {
+		return 0, fmt.Errorf("CreateWindowExW: %v", err)
+	}
+	return h, nil
+}
+
+// NewVideoView crea la vista del video come finestra figlia.
+func NewVideoView(ctx any) (*VideoView, error) {
+	parent, err := hwnd(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := registerVideoClass(); err != nil {
+		return nil, err
+	}
+	// La finestra madre (OpenGL di Fyne) non deve disegnare sopra le figlie.
+	style, _, _ := procGetWindowLongPtrW.Call(parent, gwlStyle)
+	procSetWindowLongPtrW.Call(parent, gwlStyle, style|wsClipChildren)
+	c, err := createChild(parent, 0)
+	if err != nil {
+		return nil, err
+	}
+	v, err := createChild(c, wsVisible)
+	if err != nil {
+		procDestroyWindow.Call(c)
+		return nil, err
+	}
+	vv := &VideoView{parent: parent, container: c, video: v, w: 1, h: 1}
+	vv.place()
+	return vv, nil
+}
+
+func (v *VideoView) place() {
+	var r winRect
+	procGetClientRect.Call(v.parent, uintptr(unsafe.Pointer(&r)))
+	pw, ph := float64(r.Right-r.Left), float64(r.Bottom-r.Top)
+	procSetWindowPos.Call(v.container, 0, 0, 0, uintptr(int(pw)), uintptr(int(ph)), swpNoZOrder|swpNoActivate)
+	x, y := int(v.x*pw), int(v.y*ph)
+	procSetWindowPos.Call(v.video, 0, uintptr(x), uintptr(y), uintptr(int(v.w*pw)), uintptr(int(v.h*ph)),
+		swpNoZOrder|swpNoActivate)
+}
+
+func (v *VideoView) show(on bool) {
+	cmd := uintptr(swHide)
+	if on {
+		cmd = swShow
+	}
+	procShowWindow.Call(v.container, cmd)
+}
+
+func (v *VideoView) destroy() {
+	procDestroyWindow.Call(v.video)
+	procDestroyWindow.Call(v.container)
+}
+
+// Fades: le finestre figlie di Windows non hanno un'opacità utilizzabile
+// con il video (DirectX): la dissolvenza la fa libVLC.
+const Fades = false
+
+func (v *VideoView) opacity(float64) {}

@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -32,6 +33,14 @@ type visualSection struct {
 	outIDs   []string
 	fitVals  []string
 	root     fyne.CanvasObject
+
+	// Inquadratura e luminosità (vedi specs/08-video.md#inquadratura-e-luminosità).
+	posX, posY, zoom *wheelEntry
+	resetFraming     *widget.Button
+	framingHint      fyne.CanvasObject
+	bright           *widget.Slider
+	brightEntry      *fieldEntry
+	brightDrag       time.Time
 }
 
 func newVisualSection(p *inspectorPanel) *visualSection {
@@ -99,6 +108,49 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		p.update(p.ids, core.CueFields{UseVideoAudio: &on})
 	})
 
+	commitPercent := func(set func(v float64) core.CueFields) func(ids []string, text string) bool {
+		return func(ids []string, text string) bool {
+			v, err := parsePercent(text)
+			if err != nil {
+				m.showWarning(i18n.T("warn.bad_number", text))
+				return false
+			}
+			return p.update(ids, set(v))
+		}
+	}
+	percent := func(set func(v float64) core.CueFields) *fieldEntry {
+		e := newFieldEntry(false, commitPercent(set))
+		e.onEscape = m.escapeFromField
+		return e
+	}
+	// Posizione e zoom: 1 % per scatto di rotella, 10 % con Maiuscole.
+	wheel := func(lo, hi float64, set func(v float64) core.CueFields) *wheelEntry {
+		e := newWheelEntry(1, lo*100, hi*100, commitPercent(set))
+		e.onEscape = m.escapeFromField
+		return e
+	}
+	s.posX = wheel(-show.MaxOffset, show.MaxOffset, func(v float64) core.CueFields { return core.CueFields{VisualX: &v} })
+	s.posY = wheel(-show.MaxOffset, show.MaxOffset, func(v float64) core.CueFields { return core.CueFields{VisualY: &v} })
+	s.zoom = wheel(show.MinZoom, show.MaxZoom, func(v float64) core.CueFields { return core.CueFields{VisualZoom: &v} })
+	s.resetFraming = widget.NewButtonWithIcon(i18n.T("visual.framing_reset"), theme.ViewRestoreIcon(), func() {
+		p.update(p.ids, core.CueFields{ClearFraming: true})
+	})
+	s.resetFraming.Importance = widget.LowImportance
+	s.framingHint = hint(i18n.T("visual.framing_from_output"))
+	s.bright = widget.NewSlider(0, 100)
+	s.bright.Step = 1
+	s.bright.OnChanged = func(v float64) {
+		if p.syncing {
+			return
+		}
+		s.brightDrag = time.Now()
+		b := v / 100
+		s.brightEntry.bind(p.ids, formatPercent(b), "")
+		p.update(p.ids, core.CueFields{Brightness: &b})
+	}
+	s.bright.OnChangeEnded = func(float64) { m.win.Canvas().Unfocus() }
+	s.brightEntry = percent(func(v float64) core.CueFields { return core.CueFields{Brightness: &v} })
+
 	s.durBox = container.NewVBox(widget.NewForm(widget.NewFormItem(i18n.T("visual.duration"), s.duration)),
 		hint(i18n.T("visual.duration_hint")))
 
@@ -108,7 +160,13 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		widget.NewForm(
 			widget.NewFormItem(i18n.T("visual.output"), s.output),
 			widget.NewFormItem(i18n.T("visual.fit"), s.fit),
+			widget.NewFormItem(i18n.T("visual.position"), framingPair(s.posX, s.posY)),
+			widget.NewFormItem(i18n.T("visual.zoom"), s.zoom),
 		),
+		s.framingHint,
+		container.NewHBox(s.resetFraming),
+		widget.NewForm(widget.NewFormItem(i18n.T("visual.brightness"),
+			container.NewBorder(nil, nil, nil, fixedWidth(72, s.brightEntry), s.bright))),
 		s.vAudio,
 		s.durBox,
 	)
@@ -118,7 +176,12 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 }
 
 func (s *visualSection) inputs() []fyne.Disableable {
-	return []fyne.Disableable{s.add, s.replace, s.remove, s.output, s.fit, s.duration, s.vAudio}
+	return []fyne.Disableable{s.add, s.replace, s.remove, s.output, s.fit, s.vAudio, s.resetFraming, s.bright}
+}
+
+// entries sono i campi di testo della sezione.
+func (s *visualSection) entries() []*fieldEntry {
+	return []*fieldEntry{s.duration, &s.posX.fieldEntry, &s.posY.fieldEntry, &s.zoom.fieldEntry, s.brightEntry}
 }
 
 func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
@@ -213,6 +276,8 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 		s.fit.ClearSelected()
 	}
 
+	s.refreshFraming(withVisual, ids)
+
 	// Durata: solo per le immagini senza audio.
 	if slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return !q.ImageOnly() }) {
 		s.durBox.Hide()
@@ -234,4 +299,44 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	default:
 		s.duration.bind(ids, formatNumber(d, 3), forever)
 	}
+}
+
+// refreshFraming mostra inquadratura effettiva (della cue o della finestra)
+// e luminosità.
+func (s *visualSection) refreshFraming(cues []*show.Cue, ids []string) {
+	sh := s.p.m.snap.Show
+	mixed := i18n.T("inspector.mixed")
+	bind := func(e *wheelEntry, placeholder string, get func(f show.Framing) float64) {
+		if v, same := common(cues, func(q *show.Cue) float64 { return get(sh.FramingOf(q)) }); same {
+			e.bind(ids, formatPercent(v), placeholder)
+		} else {
+			e.bind(ids, "", mixed)
+		}
+	}
+	bind(s.posX, "", func(f show.Framing) float64 { return f.X })
+	bind(s.posY, "", func(f show.Framing) float64 { return f.Y })
+	bind(s.zoom, "", func(f show.Framing) float64 { return f.Zoom })
+	if slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.Visual.Framing != nil }) {
+		s.resetFraming.Show()
+		s.framingHint.Hide()
+	} else {
+		s.resetFraming.Hide()
+		s.framingHint.Show()
+	}
+	if time.Since(s.brightDrag) > 500*time.Millisecond {
+		b, same := common(cues, show.BrightnessOf)
+		s.bright.SetValue(b * 100)
+		if same {
+			s.brightEntry.bind(ids, formatPercent(b), "")
+		} else {
+			s.brightEntry.bind(ids, "", mixed)
+		}
+	}
+}
+
+// framingPair mette affiancati i campi X e Y, con la loro lettera.
+func framingPair(x, y fyne.CanvasObject) fyne.CanvasObject {
+	return container.NewGridWithColumns(2,
+		container.NewBorder(nil, nil, widget.NewLabel("X"), nil, x),
+		container.NewBorder(nil, nil, widget.NewLabel("Y"), nil, y))
 }

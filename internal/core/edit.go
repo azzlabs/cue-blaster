@@ -213,7 +213,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 			}
 		}
 	}
-	applyVisual(q, f, &inv)
+	applyVisual(q, f, &inv, c.show.FramingOf(q))
 	if f.VolumeDB != nil {
 		v := max(*f.VolumeDB, show.MinVolumeDB)
 		inv.VolumeDB = swapField(&q.VolumeDB, &v)
@@ -319,6 +319,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"vfile", f.VisualFile != nil || f.ClearVisual || f.Visual != nil}, {"vout", f.VisualOutput != nil},
 		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
 		{"vaudio", f.UseVideoAudio != nil},
+		{"vx", f.VisualX != nil}, {"vy", f.VisualY != nil}, {"vzoom", f.VisualZoom != nil}, {"vbright", f.Brightness != nil},
 		{"xothers", f.StopOthers != nil}, {"xonother", f.StopOnOtherStart != nil},
 		{"trig", f.MIDITrigger != nil || f.ClearTrigger}, {"tmode", f.TriggerMode != nil},
 		{"eq", f.EQEnabled != nil || f.EQ != nil || f.ClearEQ}, {fmt.Sprintf("eqb%d", derefInt(f.EQBand)), f.EQBand != nil},
@@ -345,7 +346,7 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	f := x.Fields
 	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
 		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration &&
-		f.UseVideoAudio == nil && f.StopOthers == nil && f.StopOnOtherStart == nil {
+		f.UseVideoAudio == nil && f.StopOthers == nil && f.StopOnOtherStart == nil && !f.ClearFraming {
 		key = fieldsKey(x.IDs, f)
 	}
 	return c.doLocked(g, key)

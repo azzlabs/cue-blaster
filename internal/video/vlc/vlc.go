@@ -6,6 +6,7 @@ package vlc
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"strings"
@@ -21,7 +22,9 @@ var ErrNotFound = errors.New("libVLC non trovata")
 // Opzioni di libvlc_video_set_adjust_* (libvlc_video_adjust_option_t).
 const (
 	adjustEnable     = 0
+	adjustContrast   = 1
 	adjustBrightness = 2
+	adjustSaturation = 4
 )
 
 // Opzioni di libvlc_video_set_marquee_* (libvlc_video_marquee_option_t).
@@ -294,11 +297,48 @@ func (p *Player) State() State { return State(p.l.playerGetState(p.mp)) }
 // buffering).
 func (p *Player) Playing() bool { return p.State() == StatePlaying }
 
-// SetBrightness regola la luminosità: 1 normale, 0 nero.
+// SetBrightness porta il visivo verso il nero come un'opacità su fondo nero:
+// 1 normale, 0 nero (vedi fadeParams).
 func (p *Player) SetBrightness(b float32) {
+	c, l, s := fadeParams(float64(min(max(b, 0), 1)))
 	p.l.adjustInt(p.mp, adjustEnable, 1)
-	p.l.adjustFloat(p.mp, adjustBrightness, min(max(b, 0), 1))
+	p.l.adjustFloat(p.mp, adjustContrast, c)
+	p.l.adjustFloat(p.mp, adjustBrightness, l)
+	p.l.adjustFloat(p.mp, adjustSaturation, s)
 }
+
+// fadeParams restituisce contrasto, luminosità e saturazione del filtro
+// "adjust" di libVLC per portare il visivo di k verso il nero, come
+// un'opacità su fondo nero.
+//
+// La luminosità del filtro da sola sottrae una costante alla luma: le zone
+// scure finiscono subito a zero (contorni) e la crominanza resta piena
+// (colori sporchi). Il filtro calcola
+//
+//	Y' = clip(lum + 128 − cont/2 + cont·Y/256), lum = (luminosità−1)·255, cont = contrasto·255
+//
+// (interi troncati). Con contrasto k e lum scelta così che il termine
+// costante sia 16·(1−k), si ottiene Y' = 16 + k·(Y−16): la luma scala
+// attorno al nero del range video (16), senza schiacciare le ombre. La
+// saturazione k porta la crominanza verso il grigio neutro. A k = 0 la luma
+// va a 0, nero anche per i contenuti a range pieno. Il mezzo punto tiene il
+// troncamento di lum dal lato giusto.
+func fadeParams(k float64) (contrast, brightness, saturation float32) {
+	cont := int(float32(k) * 255)
+	black := int(math.Round(videoBlack * (1 - k)))
+	if k <= 0 {
+		black = 0
+	}
+	lum := black - 128 + cont/2
+	half := -0.5
+	if lum > 0 {
+		half = 0.5
+	}
+	return float32(k), float32(1 + (float64(lum)+half)/255), float32(k)
+}
+
+// videoBlack è il livello del nero della luma nel range video (limitato).
+const videoBlack = 16
 
 // SetFit adatta il visivo a una finestra w×h (pixel): "contain" con bande
 // nere, "cover" riempie tagliando, "stretch" deforma.

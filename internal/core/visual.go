@@ -27,7 +27,45 @@ func validateVisual(f CueFields) error {
 	if d := f.ImageDuration; d != nil && !(*d > 0 && !math.IsInf(*d, 0)) {
 		return bad("la durata dell'immagine deve essere positiva")
 	}
+	if err := validateFraming(f.VisualX, f.VisualY, f.VisualZoom); err != nil {
+		return err
+	}
+	if b := f.Brightness; b != nil && !(*b >= 0 && *b <= 1) {
+		return bad("la luminosità va da 0 a 100 %")
+	}
 	return nil
+}
+
+// validateFraming controlla i campi dell'inquadratura (nil = non cambia).
+func validateFraming(x, y, zoom *float64) error {
+	off := func(v *float64) bool { return v != nil && !(*v >= -show.MaxOffset && *v <= show.MaxOffset) }
+	if off(x) || off(y) {
+		return fmt.Errorf("%w: lo spostamento va da −100 a 100 %%", ErrInvalid)
+	}
+	if zoom != nil && !(*zoom >= show.MinZoom && *zoom <= show.MaxZoom) {
+		return fmt.Errorf("%w: lo zoom va da %.0f a %.0f %%", ErrInvalid, show.MinZoom*100, show.MaxZoom*100)
+	}
+	return nil
+}
+
+// editFraming applica i campi dell'inquadratura a base e restituisce la
+// nuova (sempre un valore nuovo: chi annulla tiene il puntatore vecchio).
+func editFraming(base show.Framing, x, y, zoom *float64) *show.Framing {
+	if x != nil {
+		base.X = *x
+	}
+	if y != nil {
+		base.Y = *y
+	}
+	if zoom != nil {
+		base.Zoom = *zoom
+	}
+	base = base.Clamp()
+	return &base
+}
+
+func (f CueFields) framingEdited() bool {
+	return f.VisualX != nil || f.VisualY != nil || f.VisualZoom != nil || f.ClearFraming
 }
 
 // visualMediaEdited dice se la modifica cambia i media o la durata della
@@ -66,8 +104,11 @@ func checkMedia(q *show.Cue, f CueFields) error {
 }
 
 // applyVisual applica a q i campi del visivo e restituisce l'inverso.
-func applyVisual(q *show.Cue, f CueFields, inv *CueFields) {
-	if !f.visualMediaEdited() && f.VisualOutput == nil && f.VisualFit == nil && f.UseVideoAudio == nil {
+// framing è l'inquadratura effettiva prima della modifica (da cui partono i
+// singoli campi su una cue che non ne ha una propria).
+func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing) {
+	if !f.visualMediaEdited() && f.VisualOutput == nil && f.VisualFit == nil && f.UseVideoAudio == nil &&
+		!f.framingEdited() && f.Brightness == nil {
 		return
 	}
 	if q.Visual != nil {
@@ -115,6 +156,16 @@ func applyVisual(q *show.Cue, f CueFields, inv *CueFields) {
 		d := *f.ImageDuration
 		v.ImageDuration = &d
 	}
+	switch {
+	case f.ClearFraming:
+		v.Framing = nil
+	case f.framingEdited():
+		v.Framing = editFraming(framing, f.VisualX, f.VisualY, f.VisualZoom)
+	}
+	if f.Brightness != nil {
+		b := show.ClampBrightness(*f.Brightness)
+		v.Brightness = &b
+	}
 	if f.UseVideoAudio != nil && *f.UseVideoAudio != v.UseVideoAudio {
 		v.UseVideoAudio = *f.UseVideoAudio
 		q.Analysis = nil // la traccia cambia: misure e forma d'onda vanno rifatte
@@ -146,6 +197,10 @@ type VisualState struct {
 	// Backdrop: è lo sfondo della collezione attiva (video in loop, non
 	// sincronizzato con l'audio).
 	Backdrop bool
+	// Framing è l'inquadratura effettiva, Brightness la luminosità massima
+	// (l'inviluppo lavora sotto).
+	Framing    show.Framing
+	Brightness float64
 }
 
 // Visuals restituisce le cue visive attive. Non consuma i meter: si può
@@ -182,7 +237,7 @@ func (p *player) visualsLocked() []VisualState {
 			CueID: cueID, Name: q.Name, OutputID: o.ID, Kind: q.Visual.Kind, File: q.Visual.File,
 			Fit: p.c.show.FitOf(q), Envelope: v.Envelope, FilePos: p.offset[v.ID] + v.Position,
 			Paused: v.State == engine.StatePaused, Stopping: p.stopping[cueID],
-			FadeIn: q.FadeIn, Seq: seq,
+			FadeIn: q.FadeIn, Seq: seq, Framing: p.c.show.FramingOf(q), Brightness: show.BrightnessOf(q),
 		})
 	}
 	return out
@@ -237,7 +292,8 @@ func (c *Core) NextVisuals() []VisualState {
 			continue
 		}
 		out = append(out, VisualState{CueID: id, Name: q.Name, OutputID: o.ID, Kind: show.VisualVideo,
-			File: q.Visual.File, Fit: c.show.FitOf(q), FilePos: q.Start, FadeIn: q.FadeIn})
+			File: q.Visual.File, Fit: c.show.FitOf(q), FilePos: q.Start, FadeIn: q.FadeIn,
+			Framing: c.show.FramingOf(q), Brightness: show.BrightnessOf(q)})
 	}
 	return out
 }
@@ -280,6 +336,7 @@ type Backdrop struct {
 	File     string
 	Kind     string // show.VisualImage / show.VisualVideo
 	Fit      string
+	Framing  show.Framing // quella predefinita della finestra
 }
 
 // BackdropOf restituisce lo sfondo della collezione id (false se non ne ha o
@@ -301,5 +358,6 @@ func (c *Core) BackdropOf(colID string) (Backdrop, bool) {
 	if fit == "" {
 		fit = show.FitContain
 	}
-	return Backdrop{OutputID: o.ID, File: col.Background.File, Kind: show.VisualKindOf(col.Background.File), Fit: fit}, true
+	return Backdrop{OutputID: o.ID, File: col.Background.File, Kind: show.VisualKindOf(col.Background.File), Fit: fit,
+		Framing: o.FramingOrDefault()}, true
 }

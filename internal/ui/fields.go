@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"runtime"
 	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -36,6 +38,16 @@ func parseDB(s string) (float64, error) {
 	}
 	return parseSeconds(t)
 }
+
+// parsePercent legge una percentuale ("50", "50 %", "-12,5") come frazione.
+func parsePercent(s string) (float64, error) {
+	t := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "%"))
+	v, err := parseSeconds(strings.ReplaceAll(t, "−", "-"))
+	return v / 100, err
+}
+
+// formatPercent scrive una frazione in percentuale (senza simbolo).
+func formatPercent(v float64) string { return formatNumber(v*100, 1) }
 
 // parseTime legge un tempo: "83.5", "1:23,5", "1:23.500", "1:02:03.5".
 // Vuoto = 0.
@@ -102,22 +114,28 @@ type fieldEntry struct {
 	onCommit func(ids []string, text string) bool // false = valore rifiutato
 	onEscape func()
 	revert   string
+	self     fyne.CanvasObject // il widget esterno (fieldEntry o wheelEntry)
 }
 
 func newFieldEntry(multiLine bool, onCommit func(ids []string, text string) bool) *fieldEntry {
-	e := &fieldEntry{onCommit: onCommit}
+	e := &fieldEntry{}
+	e.setup(e, multiLine, onCommit)
+	return e
+}
+
+func (e *fieldEntry) setup(self fyne.Widget, multiLine bool, onCommit func(ids []string, text string) bool) {
+	e.onCommit, e.self = onCommit, self
 	e.MultiLine = multiLine
 	if multiLine {
 		e.Wrapping = fyne.TextWrapWord
 	}
-	e.ExtendBaseWidget(e)
+	e.ExtendBaseWidget(self)
 	e.OnChanged = func(string) {
 		if !e.syncing {
 			e.dirty = true
 		}
 	}
 	e.OnSubmitted = func(string) { e.commit() }
-	return e
 }
 
 // bind mostra il valore delle cue ids. Se il campo è in modifica sulle
@@ -170,7 +188,7 @@ func (e *fieldEntry) FocusLost() {
 func (e *fieldEntry) TypedKey(k *fyne.KeyEvent) {
 	if k.Name == fyne.KeyEscape {
 		e.commit()
-		if c := fyne.CurrentApp().Driver().CanvasForObject(e); c != nil {
+		if c := fyne.CurrentApp().Driver().CanvasForObject(e.self); c != nil {
 			c.Unfocus()
 		}
 		if e.onEscape != nil {
@@ -191,4 +209,61 @@ func equalIDs(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+// ---------------------------------------------------------------- campo con la rotella
+
+// wheelNotch è lo scorrimento di uno scatto della rotella negli eventi di
+// Fyne (il trackpad ne manda frazioni).
+var wheelNotch = map[bool]float32{true: 10, false: 25}[runtime.GOOS == "darwin"]
+
+// wheelEntry è un campo numerico che si regola anche con la rotella (o il
+// trackpad) passandoci sopra: step per scatto, dieci volte tanto con
+// Maiuscole; il valore si applica subito. Solo questi campi intercettano la
+// rotella: sugli altri l'inspector continua a scorrere.
+type wheelEntry struct {
+	fieldEntry
+	step, lo, hi float64 // nelle unità mostrate
+	acc          float32
+}
+
+func newWheelEntry(step, lo, hi float64, onCommit func(ids []string, text string) bool) *wheelEntry {
+	w := &wheelEntry{step: step, lo: lo, hi: hi}
+	// Senza lo scorrimento interno dell'Entry, che altrimenti riceverebbe lui
+	// la rotella (Fyne la dà all'oggetto scorrevole più interno).
+	w.Scroll = fyne.ScrollNone
+	w.setup(w, false, onCommit)
+	return w
+}
+
+// Scrolled implementa fyne.Scrollable.
+func (w *wheelEntry) Scrolled(ev *fyne.ScrollEvent) {
+	if w.Disabled() || strings.TrimSpace(w.Text) == "" { // valori diversi: niente da incrementare
+		w.acc = 0
+		return
+	}
+	d := ev.Scrolled.DY
+	if d == 0 {
+		d = ev.Scrolled.DX // Maiuscole + rotella scorre in orizzontale
+	}
+	w.acc += d
+	n := int(w.acc / wheelNotch)
+	if n == 0 {
+		return
+	}
+	w.acc -= float32(n) * wheelNotch
+	v, err := parseSeconds(strings.TrimSuffix(strings.TrimSpace(w.Text), "%"))
+	if err != nil {
+		return
+	}
+	step := w.step
+	if drv, ok := fyne.CurrentApp().Driver().(desktop.Driver); ok && drv.CurrentKeyModifiers()&fyne.KeyModifierShift != 0 {
+		step *= 10
+	}
+	v = math.Round((v+float64(n)*step)/w.step) * w.step
+	w.syncing = true
+	w.SetText(formatNumber(min(max(v, w.lo), w.hi), 1))
+	w.syncing = false
+	w.dirty = true
+	w.commit()
 }

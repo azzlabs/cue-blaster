@@ -46,6 +46,7 @@ type outputWindow struct {
 	id      string
 	win     fyne.Window
 	surface *outputSurface
+	view    *winctl.VideoView // dove disegna libVLC (nil se non disponibile)
 	open    bool
 	full    bool // stato del tutto schermo applicato
 	lastPx  [2]int
@@ -165,17 +166,18 @@ func (w *outputWindow) show() {
 		w.applyFullscreen(true)
 		w.full = true
 	}
-	var handle uintptr
+	var view video.View
 	w.native(func(ctx any) {
-		h, err := vlc.Drawable(ctx)
+		v, err := winctl.NewVideoView(ctx)
 		if err != nil {
 			slog.Warn("finestra di uscita", "err", err)
+			return
 		}
-		handle = h
+		w.view, view = v, uiView{v}
 	})
 	pw, ph := w.pixelSize()
 	w.lastPx = [2]int{pw, ph}
-	w.o.mgr.Attach(w.id, handle, pw, ph)
+	w.o.mgr.Attach(w.id, view, pw, ph)
 	w.o.m.outPanel.refresh()
 }
 
@@ -191,6 +193,10 @@ func (w *outputWindow) hide() {
 		}
 	}
 	w.o.mgr.Detach(w.id)
+	if w.view != nil {
+		w.view.Close()
+		w.view = nil
+	}
 	if w.full {
 		w.applyFullscreen(false)
 		w.full = false
@@ -544,6 +550,26 @@ func (s *outputSurface) identify(text string) {
 		})
 	})
 }
+
+// Resize segue la finestra: la vista del video è in frazioni della finestra
+// e va ricalcolata subito, non al controllo delle dimensioni (1 Hz).
+func (s *outputSurface) Resize(size fyne.Size) {
+	s.BaseWidget.Resize(size)
+	if s.w.view != nil {
+		s.w.view.Refit()
+	}
+}
+
+// uiView porta sul thread della UI le chiamate del gestore dei visivi alla
+// vista nativa: AppKit, Win32 e Xlib vanno usati da lì, e il gestore non
+// deve aspettare la UI (vedi video.Manager).
+type uiView struct{ v *winctl.VideoView }
+
+func (u uiView) Handle() uintptr            { return u.v.Handle() }
+func (u uiView) SetRect(x, y, w, h float64) { fyne.Do(func() { u.v.SetRect(x, y, w, h) }) }
+func (u uiView) SetVisible(on bool)         { fyne.Do(func() { u.v.SetVisible(on) }) }
+func (u uiView) Fades() bool                { return winctl.Fades }
+func (u uiView) SetOpacity(a float64)       { fyne.Do(func() { u.v.SetOpacity(a) }) }
 
 // DoubleTapped alterna tutto schermo e finestra.
 func (s *outputSurface) DoubleTapped(*fyne.PointEvent) { s.w.setFullscreen(!s.w.full) }

@@ -16,6 +16,10 @@ Nella lista un'icona distingue immagini, immagini con audio e video.
 - **Slideshow**: immagini con una durata e **Avvia la successiva a fine cue**.
 - **Audio dei video**: viene estratto in background quando aggiungi il video (la cue mostra "Estrazione audio …%", di solito pochi secondi). Da lì in poi è una traccia come le altre: volume, livellamento, compressore, taglio e forma d'onda. Per un video da tenere muto togli **Usa l'audio del video**. Se avvii un video prima che l'estrazione sia finita parte muto, con un avviso.
 - **Adattamento**: *contain* mostra tutta l'immagine con bande nere, *cover* riempie la finestra tagliando i bordi, *stretch* la deforma. Di default vale quello della finestra.
+- **Posizione e zoom**: spostano e ridimensionano il visivo nella finestra, dopo l'adattamento. La posizione è in % della finestra (X verso destra, Y verso il basso, da −100 a 100), lo zoom va da 10 a 1000 %. Sopra il 100 % le parti fuori dalla finestra si tagliano; sotto, attorno al visivo resta il nero. Finché non li cambi vale l'inquadratura della finestra; **Usa quella della finestra** ci torna.
+- **Luminosità**: il livello massimo del visivo (100 % = pieno). Fade, pausa e cambio via nero lavorano sotto questo livello: una cue al 60 % sale fino al 60 % e scende da lì.
+
+Posizione, zoom e luminosità si vedono **subito** sul visivo in onda: regolali guardando l'uscita. Sui campi di posizione e zoom funziona anche la **rotella** del mouse (o il trackpad): 1 % per scatto, 10 % tenendo premuto `Maiuscole`. Come le altre modifiche si annullano con `Cmd/Ctrl+Z`.
 
 Il consiglio per i video: **H.264 in MP4** è il formato più leggero da decodificare; il ProRes va bene ma pesa molto sul disco.
 
@@ -24,7 +28,7 @@ Il consiglio per i video: **H.264 in MP4** è il formato più leggero da decodif
 La prima cue visiva crea la finestra "Uscita 1". Le finestre si gestiscono nella scheda **Uscite video** della barra laterale (`Cmd/Ctrl+Shift+V`), che per ognuna mostra se è aperta, lo schermo, ⛶ se è a tutto schermo, ▢ se è senza bordi e cosa è in onda.
 
 - L'icona a forma di occhio apre o chiude la finestra; `+` ne aggiunge una (ad esempio "Proiettore" e "Ledwall").
-- Il menu **⋯** contiene: **Porta qui**, **Identifica**, **Senza bordi**, **Tutto schermo**, **Sposta su schermo**, **Proprietà…** (nome, adattamento, sfondo, apri con lo show) ed **Elimina**.
+- Il menu **⋯** contiene: **Porta qui**, **Identifica**, **Senza bordi**, **Tutto schermo**, **Sposta su schermo**, **Proprietà…** (nome, adattamento, sfondo, inquadratura, apri con lo show) ed **Elimina**.
 - Nell'inspector, **Finestra** sceglie dove va la cue.
 
 Sulla finestra di uscita:
@@ -35,6 +39,8 @@ Sulla finestra di uscita:
 - chiuderla la nasconde e ferma le cue che vi erano in onda.
 
 Una finestra mostra **un visivo alla volta**: se parte una cue sulla stessa finestra, quella precedente si ferma e l'immagine passa per il nero (metà del fade-in della nuova per scendere, metà per salire).
+
+L'**inquadratura** in **Proprietà…** (posizione e zoom) vale per tutte le cue della finestra che non ne hanno una propria, e per lo sfondo della collezione: serve ad esempio ad allineare una volta per tutte un proiettore che non centra lo schermo. **Centra** la azzera.
 
 Lo **sfondo** (in **Proprietà…**) è quello che si vede quando non c'è niente in onda: nero, o un'immagine come il logo dell'evento.
 

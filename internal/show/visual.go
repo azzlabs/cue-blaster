@@ -152,3 +152,94 @@ func (s *Show) FitOf(q *Cue) string {
 	}
 	return FitContain
 }
+
+// ---------------------------------------------------------------- inquadratura e luminosità
+
+// Limiti dell'inquadratura (vedi specs/08-video.md#inquadratura-e-luminosità).
+const (
+	MinZoom   = 0.1
+	MaxZoom   = 10.0
+	MaxOffset = 1.0 // spostamento massimo, in frazioni della finestra
+)
+
+// Framing è l'inquadratura di un visivo nella finestra, applicata dopo
+// l'adattamento: X e Y spostano (frazioni di larghezza e altezza, positivo a
+// destra e in basso), Zoom scala attorno al centro.
+type Framing struct {
+	X    float64 `json:"x"`
+	Y    float64 `json:"y"`
+	Zoom float64 `json:"zoom"`
+}
+
+// DefaultFraming è il visivo centrato al 100 %.
+var DefaultFraming = Framing{Zoom: 1}
+
+// Clamp riporta l'inquadratura nei limiti (zoom 0 o non valido = 1).
+func (f Framing) Clamp() Framing {
+	ok := func(v float64) bool { return v == v && v-v == 0 } // né NaN né ±Inf
+	if !ok(f.Zoom) || f.Zoom <= 0 {
+		f.Zoom = 1
+	}
+	if !ok(f.X) {
+		f.X = 0
+	}
+	if !ok(f.Y) {
+		f.Y = 0
+	}
+	f.Zoom = min(max(f.Zoom, MinZoom), MaxZoom)
+	f.X = min(max(f.X, -MaxOffset), MaxOffset)
+	f.Y = min(max(f.Y, -MaxOffset), MaxOffset)
+	return f
+}
+
+func (f *Framing) normalized() *Framing {
+	if f == nil {
+		return nil
+	}
+	c := f.Clamp()
+	return &c
+}
+
+// Rect restituisce il rettangolo del visivo in frazioni della finestra
+// (origine in alto a sinistra): la finestra scalata di Zoom attorno al
+// centro e spostata di X, Y.
+func (f Framing) Rect() (x, y, w, h float64) {
+	w, h = f.Zoom, f.Zoom
+	return (1-w)/2 + f.X, (1-h)/2 + f.Y, w, h
+}
+
+// ClampBrightness riporta una luminosità in 0…1 (NaN = 1).
+func ClampBrightness(b float64) float64 {
+	if b != b {
+		return 1
+	}
+	return min(max(b, 0), 1)
+}
+
+// FramingOf restituisce l'inquadratura effettiva del visivo della cue: la
+// sua, o quella della finestra, o quella predefinita.
+func (s *Show) FramingOf(q *Cue) Framing {
+	if q.Visual != nil && q.Visual.Framing != nil {
+		return *q.Visual.Framing
+	}
+	if o := s.OutputOf(q); o != nil {
+		return o.FramingOrDefault()
+	}
+	return DefaultFraming
+}
+
+// FramingOrDefault restituisce l'inquadratura predefinita della finestra.
+func (o *VideoOutput) FramingOrDefault() Framing {
+	if o.Framing != nil {
+		return *o.Framing
+	}
+	return DefaultFraming
+}
+
+// BrightnessOf restituisce la luminosità massima del visivo della cue.
+func BrightnessOf(q *Cue) float64 {
+	if q.Visual != nil && q.Visual.Brightness != nil {
+		return *q.Visual.Brightness
+	}
+	return 1
+}

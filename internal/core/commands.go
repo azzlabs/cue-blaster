@@ -171,6 +171,15 @@ type CueFields struct {
 	Visual             *show.Visual `json:"visual,omitempty"`               // sostituisce il visivo intero (annulla)
 	ClearImageDuration bool         `json:"clear_image_duration,omitempty"` // finché non viene fermata
 	UseVideoAudio      *bool        `json:"use_video_audio,omitempty"`      // video: usa l'audio del video
+	// Inquadratura (vedi show.Framing): un campo su una cue senza inquadratura
+	// propria la crea partendo da quella effettiva (della finestra);
+	// ClearFraming torna a quella della finestra.
+	VisualX      *float64 `json:"visual_x,omitempty"`
+	VisualY      *float64 `json:"visual_y,omitempty"`
+	VisualZoom   *float64 `json:"visual_zoom,omitempty"`
+	ClearFraming bool     `json:"clear_framing,omitempty"`
+	// Brightness è la luminosità massima del visivo (0…1).
+	Brightness *float64 `json:"brightness,omitempty"`
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
@@ -266,6 +275,17 @@ type VideoOutputFields struct {
 	OpenOnLoad      *bool   `json:"open_on_load,omitempty"`
 	Background      *string `json:"background,omitempty"`
 	ClearBackground bool    `json:"clear_background,omitempty"`
+	// Inquadratura predefinita: i singoli campi partono da quella attuale;
+	// Framing la sostituisce intera (annulla), ClearFraming la toglie.
+	FramingX     *float64      `json:"framing_x,omitempty"`
+	FramingY     *float64      `json:"framing_y,omitempty"`
+	FramingZoom  *float64      `json:"framing_zoom,omitempty"`
+	Framing      *show.Framing `json:"framing,omitempty"`
+	ClearFraming bool          `json:"clear_framing,omitempty"`
+}
+
+func (f VideoOutputFields) framingEdited() bool {
+	return f.FramingX != nil || f.FramingY != nil || f.FramingZoom != nil || f.Framing != nil || f.ClearFraming
 }
 
 // UpdateVideoOutput modifica una finestra di uscita.

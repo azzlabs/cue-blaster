@@ -3,6 +3,7 @@ package vlc
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,5 +58,30 @@ func TestExtract(t *testing.T) {
 			size = fi.Size()
 		}
 		t.Logf("%s: %+v err=%v in %v, progress %.2f, wav %d byte", filepath.Base(src), in, err, time.Since(t0), last, size)
+	}
+}
+
+// Con i parametri di fadeParams il filtro "adjust" (stessa aritmetica
+// intera di libVLC 3) scala la luma attorno al nero video (16) senza
+// tagliare le ombre; a 0 è nero pieno.
+func TestFadeParams(t *testing.T) {
+	for _, k := range []float64{1, 0.75, 0.5, 0.2, 0.05, 0} {
+		c, b, s := fadeParams(k)
+		cont := int(c * 255)
+		lum := int((b - 1.0) * 255)
+		lum += 128 - cont/2
+		for _, y := range []int{16, 40, 128, 235} {
+			got := min(max(lum+cont*y/256, 0), 255)
+			want := 16 + k*float64(y-16)
+			if k == 0 {
+				want = 0
+			}
+			if math.Abs(float64(got)-want) > 2 {
+				t.Fatalf("k=%v Y=%d: %d, atteso %.1f", k, y, got, want)
+			}
+		}
+		if s != float32(k) {
+			t.Fatalf("saturazione %v", s)
+		}
 	}
 }

@@ -60,7 +60,19 @@ I dispositivi (e l'attivazione del preascolto) sono impostazioni dell'**app**, n
 | `fullscreen`   | bool     | `false`     |                                                                   |
 | `background`   | string \| null | `null` | Immagine mostrata a riposo; `null` = nero                         |
 | `fit`          | enum     | `contain`   | Adattamento predefinito delle cue                                 |
+| `framing`      | Framing \| null | `null` | Inquadratura predefinita delle cue; `null` = centrata, zoom 100 % |
 | `open_on_load` | bool     | `true`      |                                                                   |
+| `mirror_of`    | string \| null | `null` | ID dell'uscita di cui è **specchio** (M11e); `null` = uscita normale. Non può essere a sua volta uno specchio |
+
+### Framing
+
+Inquadratura di un visivo nella finestra (vedi [08](08-video.md#inquadratura-e-luminosità)): si applica dopo l'adattamento.
+
+| Campo  | Tipo  | Default | Descrizione                                                                              |
+| ------ | ----- | ------- | ---------------------------------------------------------------------------------------- |
+| `x`    | float | `0`     | Spostamento orizzontale in frazioni della larghezza della finestra (−1…1, positivo a destra) |
+| `y`    | float | `0`     | Spostamento verticale in frazioni dell'altezza (−1…1, positivo in basso)                  |
+| `zoom` | float | `1`     | Fattore di scala attorno al centro (0,1…10)                                               |
 
 ### Collection
 
@@ -120,6 +132,8 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 | `image_duration` | float s \| null | `null`        | Solo immagini senza audio: durata; `null` = finché non viene fermata                      |
 | `fit`            | enum \| null    | `null`        | `contain`, `cover`, `stretch`; `null` = default della finestra                            |
 | `use_video_audio` | bool           | `true`        | Solo video: usa la traccia audio del video                                                |
+| `framing`        | Framing \| null | `null`        | Inquadratura; `null` = quella della finestra di uscita                                     |
+| `brightness`     | float \| null   | `null`        | Luminosità massima 0…1; `null` = 1. I fade lavorano sotto questo livello                   |
 
 ### Analysis (cache)
 
@@ -164,7 +178,11 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
     "video_outputs": [
       { "id": "v01…", "name": "Proiettore", "screen": { "name": "HDMI-1", "width": 1920, "height": 1080 },
         "geometry": [480, 270, 960, 540], "borderless": true, "fullscreen": true,
-        "background": "img/logo.png", "fit": "contain", "open_on_load": true }
+        "background": "img/logo.png", "fit": "contain", "framing": null, "open_on_load": true,
+        "mirror_of": null },
+      { "id": "v02…", "name": "Monitor palco", "screen": null, "geometry": [0, 0, 960, 540],
+        "borderless": false, "fullscreen": false, "background": null, "fit": "contain",
+        "framing": null, "open_on_load": true, "mirror_of": "v01…" }
     ],
     "panic_fade": 1.0, "loudness_target_lufs": -16, "default_fade_in": 0, "default_fade_out": 2.0
   },
@@ -174,7 +192,8 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
       "cues": [
         { "id": "c01…", "number": "1", "name": "Apertura", "audio_file": "audio/apertura.flac",
           "visual": { "kind": "image", "file": "img/titolo.png", "output": "v01…",
-                      "image_duration": null, "fit": null, "use_video_audio": true },
+                      "image_duration": null, "fit": null, "use_video_audio": true,
+                      "framing": { "x": 0, "y": -0.1, "zoom": 1.2 }, "brightness": 0.8 },
           "volume_db": -3, "level_gain_db": -1.8, "start": 0, "end": null,
           "fade_in": 0, "fade_out": 3, "fade_out_at_end": false, "fade_curve": "equal_power",
           "loop": false, "follow": "after", "follow_overlap": 2,

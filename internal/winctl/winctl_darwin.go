@@ -148,3 +148,64 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 	w.Send(sel("makeKeyAndOrderFront:"), objc.ID(0))
 	return nil
 }
+
+// ---------------------------------------------------------------- vista del video
+
+const (
+	resizeWidth  = 1 << 1 // NSViewWidthSizable
+	resizeHeight = 1 << 4 // NSViewHeightSizable
+)
+
+func newView(frame nsRect) objc.ID {
+	return objc.ID(objc.GetClass("NSView")).Send(sel("alloc")).Send(sel("initWithFrame:"), frame)
+}
+
+// NewVideoView crea la vista del video nella content view della finestra.
+func NewVideoView(ctx any) (*VideoView, error) {
+	w, err := nsWindow(ctx)
+	if err != nil {
+		return nil, err
+	}
+	content := w.Send(sel("contentView"))
+	if content == 0 {
+		return nil, fmt.Errorf("contentView nulla")
+	}
+	bounds := objc.Send[nsRect](content, sel("bounds"))
+	c := newView(bounds)
+	c.Send(sel("setWantsLayer:"), true)
+	layer := c.Send(sel("layer"))
+	black := objc.ID(objc.GetClass("NSColor")).Send(sel("blackColor"))
+	layer.Send(sel("setBackgroundColor:"), black.Send(sel("CGColor")))
+	layer.Send(sel("setMasksToBounds:"), true)
+	if objc.Send[bool](c, sel("respondsToSelector:"), sel("setClipsToBounds:")) {
+		c.Send(sel("setClipsToBounds:"), true) // macOS 14+: le viste non tagliano più da sole
+	}
+	c.Send(sel("setAutoresizingMask:"), uint64(resizeWidth|resizeHeight))
+	c.Send(sel("setHidden:"), true)
+	content.Send(sel("addSubview:"), c)
+	v := newView(bounds)
+	c.Send(sel("addSubview:"), v)
+	return &VideoView{parent: uintptr(content), container: uintptr(c), video: uintptr(v), w: 1, h: 1}, nil
+}
+
+func (v *VideoView) place() {
+	c := objc.ID(v.container)
+	b := objc.Send[nsRect](c, sel("bounds"))
+	// AppKit ha l'origine in basso a sinistra.
+	f := nsRect{X: v.x * b.W, Y: (1 - v.y - v.h) * b.H, W: v.w * b.W, H: v.h * b.H}
+	objc.ID(v.video).Send(sel("setFrame:"), f)
+}
+
+func (v *VideoView) show(on bool) { objc.ID(v.container).Send(sel("setHidden:"), !on) }
+
+func (v *VideoView) destroy() {
+	c := objc.ID(v.container)
+	c.Send(sel("removeFromSuperview"))
+	objc.ID(v.video).Send(sel("release"))
+	c.Send(sel("release"))
+}
+
+// Fades: su macOS l'opacità della vista funziona (viste con layer).
+const Fades = true
+
+func (v *VideoView) opacity(a float64) { objc.ID(v.video).Send(sel("setAlphaValue:"), a) }

@@ -66,6 +66,23 @@ type Renderer interface {
 	Release()
 }
 
+// View è la superficie della finestra di uscita in cui disegna il renderer
+// (winctl.VideoView, con le chiamate portate sul thread della UI): il
+// gestore la sposta secondo l'inquadratura e la mostra solo quando c'è un
+// visivo (vedi specs/08-video.md#inquadratura-e-luminosità).
+type View interface {
+	// Handle è l'handle nativo per il renderer (0 = non disponibile).
+	Handle() uintptr
+	// SetRect posiziona il visivo in frazioni della finestra (origine in alto
+	// a sinistra); va riapplicato quando la finestra cambia dimensioni.
+	SetRect(x, y, w, h float64)
+	SetVisible(on bool)
+	// Fades dice se la vista sa fare la dissolvenza al nero da sé
+	// (SetOpacity, esatta): allora il filtro del renderer non si usa.
+	Fades() bool
+	SetOpacity(a float64)
+}
+
 // Source fornisce le cue visive attive (core.Core.Visuals) e quelle da
 // pre-caricare (core.Core.NextVisuals).
 type Source func() (active, next []core.VisualState)
@@ -82,7 +99,9 @@ const (
 
 type output struct {
 	r          Renderer
-	native     uintptr
+	view       View
+	frame      show.Framing // inquadratura applicata alla vista
+	shown      bool         // vista visibile
 	w, h       int
 	phase      phase
 	cue        string // cue in onda (o in uscita durante phaseOut)
@@ -203,24 +222,25 @@ func (m *Manager) Close() {
 	}
 }
 
-// Attach collega la finestra di uscita id (appena mostrata) al suo handle
-// nativo; w×h è la dimensione in pixel.
-func (m *Manager) Attach(id string, native uintptr, w, h int) {
+// Attach collega la finestra di uscita id (appena mostrata) alla sua vista;
+// w×h è la dimensione in pixel. view nil: la finestra resta allo sfondo.
+func (m *Manager) Attach(id string, view View, w, h int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if old := m.outs[id]; old != nil && old.r != nil {
 		old.r.Release()
 	}
-	o := &output{w: w, h: h, native: native, background: m.bgs[id], rate: 1}
+	o := &output{w: w, h: h, view: view, background: m.bgs[id], rate: 1}
 	m.outs[id] = o
+	m.placeLocked(o, show.DefaultFraming, true)
 	m.createLocked(id, o)
 }
 
 func (m *Manager) createLocked(id string, o *output) {
-	if m.newR == nil || o.native == 0 || o.r != nil {
+	if m.newR == nil || o.view == nil || o.view.Handle() == 0 || o.r != nil {
 		return
 	}
-	r, err := m.newR(o.native)
+	r, err := m.newR(o.view.Handle())
 	if err != nil {
 		slog.Error("finestra di uscita", "id", id, "err", err)
 		return
@@ -276,7 +296,7 @@ func (m *Manager) SetBackdrops(bs []core.Backdrop) {
 	for _, b := range bs {
 		m.drops[b.OutputID] = core.VisualState{
 			CueID: "backdrop:" + b.File, OutputID: b.OutputID, Kind: b.Kind, File: b.File, Fit: b.Fit,
-			Envelope: 1, FadeIn: backdropFade, Backdrop: true,
+			Envelope: 1, FadeIn: backdropFade, Backdrop: true, Framing: b.Framing, Brightness: 1,
 		}
 	}
 }
@@ -298,10 +318,33 @@ func (m *Manager) Resize(id string, w, h int) {
 	defer m.mu.Unlock()
 	if o := m.outs[id]; o != nil && (o.w != w || o.h != h) {
 		o.w, o.h = w, h
-		if o.r != nil && o.cue != "" {
-			o.r.SetFit(o.fit, w, h)
+		m.placeLocked(o, o.frame, true)
+		if o.r != nil && (o.cue != "" || o.pre != "") {
+			o.r.SetFit(o.fit, o.w, o.h)
 		}
 	}
+}
+
+// placeLocked applica l'inquadratura f alla vista (force: anche se non è
+// cambiata, es. dopo un ridimensionamento).
+func (m *Manager) placeLocked(o *output, f show.Framing, force bool) {
+	f = f.Clamp()
+	if o.view == nil || (!force && f == o.frame) {
+		o.frame = f
+		return
+	}
+	o.frame = f
+	o.view.SetRect(f.Rect())
+}
+
+// showViewLocked mostra la vista quando c'è qualcosa da disegnare: un
+// visivo in onda o un video pre-caricato (al nero).
+func (m *Manager) showViewLocked(o *output) {
+	on := o.r != nil && (o.cue != "" || o.pre != "")
+	if o.view != nil && on != o.shown {
+		o.view.SetVisible(on)
+	}
+	o.shown = on
 }
 
 // Identify mostra text sul visivo in onda per 3 s (senza visivo lo mostra la
@@ -368,6 +411,7 @@ func (m *Manager) Tick(now time.Time) {
 		if o.cue == "" && o.phase == phaseIdle {
 			m.preload(o, nextOf[id])
 		}
+		m.showViewLocked(o)
 	}
 }
 
@@ -422,16 +466,19 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 		}
 	}
 
-	// Visivo in onda.
-	b := want.Envelope
+	// Visivo in onda: luminosità = inviluppo × luminosità della cue;
+	// l'inquadratura segue le modifiche dall'inspector.
+	lvl := want.Brightness
+	b := want.Envelope * lvl
 	if o.phase == phaseIn {
 		if x := ramp(now, o.t0, o.dur); x < 1 {
-			b = x // la rampa di ingresso comanda finché non finisce
+			b = x * lvl // la rampa di ingresso comanda finché non finisce
 		} else {
 			o.phase = phaseShowing
 		}
 	}
 	m.setBright(o, b)
+	m.placeLocked(o, want.Framing, false)
 	if o.r != nil && want.Paused != o.paused {
 		o.r.SetPause(want.Paused)
 		o.vSeen, o.vLast = false, -1 // alla ripresa la stima riparte
@@ -524,8 +571,9 @@ func (m *Manager) preload(o *output, v *core.VisualState) {
 			m.dropPreload(o)
 			return
 		}
+		m.placeLocked(o, v.Framing, false)
 		o.r.SetFit(v.Fit, o.w, o.h)
-		o.r.SetBrightness(0)
+		m.applyBright(o, 0)
 		o.bright = 0
 		if err := o.r.Play(); err != nil {
 			m.dropPreload(o)
@@ -568,10 +616,22 @@ func ramp(now, t0 time.Time, d time.Duration) float64 {
 
 func (m *Manager) setBright(o *output, b float64) {
 	b = math.Min(math.Max(b, 0), 1)
-	if o.r != nil && math.Abs(b-o.bright) > 0.002 {
-		o.r.SetBrightness(float32(b))
+	if math.Abs(b-o.bright) > 0.002 {
+		m.applyBright(o, b)
 	}
 	o.bright = b
+}
+
+// applyBright porta il visivo a luminosità b: con l'opacità della vista
+// sopra il nero dove c'è (macOS, esatta per ogni contenuto), altrimenti con
+// il filtro del renderer.
+func (m *Manager) applyBright(o *output, b float64) {
+	switch {
+	case o.view != nil && o.view.Fades():
+		o.view.SetOpacity(b)
+	case o.r != nil:
+		o.r.SetBrightness(float32(b))
+	}
 }
 
 func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) {
@@ -588,6 +648,7 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	} else {
 		m.setAirLocked(id, v.CueID)
 	}
+	m.placeLocked(o, v.Framing, false)
 	if o.r == nil {
 		return
 	}
@@ -598,9 +659,11 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	if m.syncLog {
 		slog.Info("sync: in onda", "cue", v.CueID, "pre-caricato", preloaded, "pos", v.FilePos)
 	}
+	bright := math.Max(v.Envelope*v.Brightness, 0)
 	if preloaded { // basta sbloccarlo
 		o.r.SetFit(v.Fit, o.w, o.h)
-		o.r.SetBrightness(float32(math.Max(v.Envelope, 0)))
+		m.applyBright(o, bright)
+		o.bright = bright
 		o.r.SetPause(false)
 		return
 	}
@@ -618,7 +681,8 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 		return
 	}
 	o.r.SetFit(v.Fit, o.w, o.h)
-	o.r.SetBrightness(float32(math.Max(v.Envelope, 0)))
+	m.applyBright(o, bright)
+	o.bright = bright
 	if err := o.r.Play(); err != nil {
 		slog.Error("visivo", "file", v.File, "err", err)
 	}

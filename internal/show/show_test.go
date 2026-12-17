@@ -2,6 +2,7 @@ package show
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,5 +142,33 @@ func TestStorePath(t *testing.T) {
 	}
 	if NameFromPath("/x/Brano finale.mp3") != "Brano finale" {
 		t.Fatal("NameFromPath")
+	}
+}
+
+func TestFraming(t *testing.T) {
+	x, y, w, h := Framing{X: 0.1, Y: -0.2, Zoom: 0.5}.Rect()
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+	if !near(x, 0.35) || !near(y, 0.05) || w != 0.5 || h != 0.5 {
+		t.Fatalf("rettangolo: %v %v %v %v", x, y, w, h)
+	}
+	if c := (Framing{X: 3, Y: -3, Zoom: 50}).Clamp(); c != (Framing{X: 1, Y: -1, Zoom: MaxZoom}) {
+		t.Fatalf("limiti: %+v", c)
+	}
+	// Da file: zoom mancante = 100 %, luminosità nei limiti.
+	s, err := Parse([]byte(`{"version":1,"settings":{"video_outputs":[{"id":"o","name":"P","framing":{"x":0.1}}]},
+		"collections":[{"id":"c","name":"C","cues":[{"id":"q","name":"Q","visual":{"kind":"image","file":"a.png","brightness":2}}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := s.Collections[0].Cues[0]
+	if f := s.FramingOf(q); f != (Framing{X: 0.1, Zoom: 1}) {
+		t.Fatalf("inquadratura della finestra: %+v", f)
+	}
+	if BrightnessOf(q) != 1 {
+		t.Fatalf("luminosità: %v", BrightnessOf(q))
+	}
+	q.Visual.Framing = &Framing{Zoom: 2}
+	if f := s.FramingOf(q); f != (Framing{Zoom: 2}) {
+		t.Fatalf("inquadratura della cue: %+v", f)
 	}
 }

@@ -2,11 +2,13 @@ package video
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
 // fakeR registra le chiamate. La posizione del video la decide il test
@@ -20,6 +22,7 @@ type fakeR struct {
 	rate    float32
 	playing bool
 	loop    bool
+	view    *fakeView
 }
 
 func (f *fakeR) Load(p string, image bool, start float64, loop bool) error {
@@ -41,6 +44,24 @@ func (f *fakeR) SetFit(fit string, w, h int) {
 func (f *fakeR) Marquee(t string, size int) { f.log = append(f.log, "marquee "+t) }
 func (f *fakeR) Release()                   {}
 
+// fakeView registra posizione e visibilità della vista.
+type fakeView struct {
+	rect    [4]float64
+	visible bool
+	sets    int
+	fades   bool    // sa fare la dissolvenza da sé (come su macOS)
+	opacity float64 // ultima opacità impostata
+}
+
+func (v *fakeView) Handle() uintptr { return 1 }
+func (v *fakeView) SetRect(x, y, w, h float64) {
+	v.rect = [4]float64{x, y, w, h}
+	v.sets++
+}
+func (v *fakeView) SetVisible(on bool)   { v.visible = on }
+func (v *fakeView) Fades() bool          { return v.fades }
+func (v *fakeView) SetOpacity(a float64) { v.opacity = a }
+
 func setup() (*Manager, *fakeR, *[]core.VisualState) {
 	m, r, vis, _ := setupNext()
 	return m, r, vis
@@ -48,10 +69,10 @@ func setup() (*Manager, *fakeR, *[]core.VisualState) {
 
 func setupNext() (*Manager, *fakeR, *[]core.VisualState, *[]core.VisualState) {
 	vis, next := &[]core.VisualState{}, &[]core.VisualState{}
-	r := &fakeR{rate: 1, time: -1}
+	r := &fakeR{rate: 1, time: -1, view: &fakeView{}}
 	m := NewManager(func() ([]core.VisualState, []core.VisualState) { return *vis, *next },
 		func(uintptr) (Renderer, error) { return r, nil })
-	m.Attach("out", 1, 1920, 1080)
+	m.Attach("out", r.view, 1920, 1080)
 	return m, r, vis, next
 }
 
@@ -62,7 +83,7 @@ func TestShowFollowsEnvelope(t *testing.T) {
 	if len(r.log) != 0 {
 		t.Fatalf("niente in onda: %v", r.log)
 	}
-	*vis = []core.VisualState{{CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Fit: "cover", Envelope: 0.25, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Fit: "cover", Envelope: 0.25, Seq: 1}}
 	m.Tick(t0)
 	if r.file != "a.png" || r.bright != 0.25 || !strings.Contains(strings.Join(r.log, ";"), "fit cover 1920x1080") {
 		t.Fatalf("avvio: %v %v", r.log, r.bright)
@@ -94,12 +115,12 @@ func TestShowFollowsEnvelope(t *testing.T) {
 func TestSwitchThroughBlack(t *testing.T) {
 	m, r, vis := setup()
 	t0 := time.Now()
-	*vis = []core.VisualState{{CueID: "a", OutputID: "out", File: "a.png", Envelope: 1, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", File: "a.png", Envelope: 1, Seq: 1}}
 	m.Tick(t0)
 	// Parte b con fade-in di 2 s: a va al nero in 1 s, poi b sale in 1 s.
 	*vis = []core.VisualState{
-		{CueID: "a", OutputID: "out", File: "a.png", Envelope: 0.9, Stopping: true, Seq: 1},
-		{CueID: "b", OutputID: "out", File: "b.png", Envelope: 0.1, FadeIn: 2, Seq: 2},
+		{Brightness: 1, CueID: "a", OutputID: "out", File: "a.png", Envelope: 0.9, Stopping: true, Seq: 1},
+		{Brightness: 1, CueID: "b", OutputID: "out", File: "b.png", Envelope: 0.1, FadeIn: 2, Seq: 2},
 	}
 	m.Tick(t0)
 	m.Tick(t0.Add(500 * time.Millisecond))
@@ -120,7 +141,7 @@ func TestSwitchThroughBlack(t *testing.T) {
 		t.Fatalf("finita la salita conta l'inviluppo: %v", r.bright)
 	}
 	// Una cue che si sta fermando non torna in onda.
-	*vis = []core.VisualState{{CueID: "a", OutputID: "out", File: "a.png", Envelope: 0.5, Stopping: true, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", File: "a.png", Envelope: 0.5, Stopping: true, Seq: 1}}
 	m.Tick(t0.Add(3 * time.Second))
 	if r.file != "" {
 		t.Fatalf("niente in onda: %v", r.file)
@@ -130,15 +151,15 @@ func TestSwitchThroughBlack(t *testing.T) {
 func TestCutWithoutFadeIn(t *testing.T) {
 	m, r, vis := setup()
 	t0 := time.Now()
-	*vis = []core.VisualState{{CueID: "a", OutputID: "out", File: "a.png", Envelope: 1, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", File: "a.png", Envelope: 1, Seq: 1}}
 	m.Tick(t0)
-	*vis = []core.VisualState{{CueID: "b", OutputID: "out", File: "b.png", Envelope: 1, Seq: 2}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "b", OutputID: "out", File: "b.png", Envelope: 1, Seq: 2}}
 	m.Tick(t0)
 	if r.file != "b.png" || r.bright != 1 {
 		t.Fatalf("cambio secco: %v %v", r.file, r.bright)
 	}
 	// Visivi di altre finestre e finestre non collegate non interferiscono.
-	*vis = append(*vis, core.VisualState{CueID: "c", OutputID: "altra", File: "c.png", Seq: 3})
+	*vis = append(*vis, core.VisualState{Brightness: 1, CueID: "c", OutputID: "altra", File: "c.png", Seq: 3})
 	m.Tick(t0)
 	if r.file != "b.png" {
 		t.Fatal("altra finestra")
@@ -153,7 +174,7 @@ func TestCutWithoutFadeIn(t *testing.T) {
 func TestPreloadNextVideo(t *testing.T) {
 	m, r, vis, next := setupNext()
 	t0 := time.Now()
-	*next = []core.VisualState{{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2, Fit: "contain"}}
+	*next = []core.VisualState{{Brightness: 1, CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2, Fit: "contain"}}
 	m.Tick(t0)
 	if r.file != "v.mp4" || r.start != 2 || r.bright != 0 || len(m.OnAir()) != 0 {
 		t.Fatalf("pre-caricato al nero: %v %v %v", r.log, r.start, r.bright)
@@ -167,7 +188,7 @@ func TestPreloadNextVideo(t *testing.T) {
 	// GO: basta sbloccarlo, senza ricaricare.
 	n := len(r.log)
 	*next = nil
-	*vis = []core.VisualState{{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2, Envelope: 1, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 2, Envelope: 1, Seq: 1}}
 	m.Tick(t0)
 	if got := strings.Join(r.log[n:], ";"); strings.Contains(got, "load") || !strings.Contains(got, "pause false") ||
 		r.bright != 1 || m.OnAir()["out"] != "v" {
@@ -178,7 +199,7 @@ func TestPreloadNextVideo(t *testing.T) {
 	*vis = nil
 	m.Tick(t0)
 	m.SetBackground("out", true)
-	*next = []core.VisualState{{CueID: "w", OutputID: "out", Kind: "video", File: "w.mp4"}}
+	*next = []core.VisualState{{Brightness: 1, CueID: "w", OutputID: "out", Kind: "video", File: "w.mp4"}}
 	m.Tick(t0)
 	if r.file != "" {
 		t.Fatalf("sfondo: %v", r.log)
@@ -197,7 +218,7 @@ func TestVideoSync(t *testing.T) {
 	m.SetLatency(0.1)
 	t0 := time.Now()
 	at := func(d time.Duration) time.Time { return t0.Add(d) }
-	v := core.VisualState{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 0, Envelope: 1, Seq: 1}
+	v := core.VisualState{Brightness: 1, CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", FilePos: 0, Envelope: 1, Seq: 1}
 	*vis = []core.VisualState{v}
 	m.Tick(t0)
 	if r.start != 0 {
@@ -246,7 +267,7 @@ func TestCollectionBackdrop(t *testing.T) {
 		t.Fatalf("luminosità dello sfondo: %v", r.bright)
 	}
 	// Parte una cue: lo sfondo scende al nero (metà del fade-in), poi la cue.
-	*vis = []core.VisualState{{CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 0, FadeIn: 2, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 0, FadeIn: 2, Seq: 1}}
 	m.Tick(t0.Add(2 * time.Second))
 	if r.file != "loop.mp4" {
 		t.Fatal("lo sfondo deve prima andare al nero")
@@ -274,7 +295,7 @@ func TestSeekBackoff(t *testing.T) {
 	m, r, vis := setup()
 	m.SetLatency(0.1)
 	t0 := time.Now()
-	*vis = []core.VisualState{{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", Envelope: 1, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", Envelope: 1, Seq: 1}}
 	m.Tick(t0)
 	tick := func(d time.Duration, audio float64, video int64) {
 		(*vis)[0].FilePos = audio
@@ -306,11 +327,69 @@ func TestSeekBackoff(t *testing.T) {
 // libVLC).
 func TestOnAirWithoutLock(t *testing.T) {
 	m, _, vis := setup()
-	*vis = []core.VisualState{{CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 1, Seq: 1}}
+	*vis = []core.VisualState{{Brightness: 1, CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 1, Seq: 1}}
 	m.Tick(time.Now())
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.OnAir()["out"] != "a" {
 		t.Fatalf("in onda: %v", m.OnAir())
+	}
+}
+
+// Inquadratura e luminosità della cue: la vista segue le modifiche dal vivo,
+// la luminosità limita l'inviluppo, la vista si nasconde senza visivo.
+func TestFramingAndBrightness(t *testing.T) {
+	m, r, vis := setup()
+	if r.view.rect != [4]float64{0, 0, 1, 1} || r.view.visible {
+		t.Fatalf("all'inizio: %+v", r.view)
+	}
+	t0 := time.Now()
+	*vis = []core.VisualState{{Brightness: 0.5, CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 1, Seq: 1,
+		Framing: show.Framing{X: 0.1, Zoom: 0.5}}}
+	m.Tick(t0)
+	if r.view.rect != [4]float64{0.35, 0.25, 0.5, 0.5} || !r.view.visible || r.bright != 0.5 {
+		t.Fatalf("in onda: %+v bright=%v", r.view, r.bright)
+	}
+	// Fade-out: l'inviluppo lavora sotto la luminosità.
+	(*vis)[0].Envelope = 0.5
+	m.Tick(t0.Add(time.Second / 60))
+	if r.bright != 0.25 {
+		t.Fatalf("metà fade: %v", r.bright)
+	}
+	// Modifica dal vivo; la stessa inquadratura non si riapplica.
+	(*vis)[0].Framing.Zoom = 2
+	m.Tick(t0.Add(2 * time.Second / 60))
+	n := r.view.sets
+	m.Tick(t0.Add(3 * time.Second / 60))
+	if r.view.rect != [4]float64{-0.4, -0.5, 2, 2} || r.view.sets != n {
+		t.Fatalf("dal vivo: %+v", r.view)
+	}
+	// Ridimensionando si riapplica (la vista nativa dipende dalla finestra).
+	m.Resize("out", 1280, 720)
+	if r.view.sets != n+1 {
+		t.Fatalf("ridimensionamento: %+v", r.view)
+	}
+	*vis = nil
+	m.Tick(t0.Add(4 * time.Second / 60))
+	if r.view.visible {
+		t.Fatal("senza visivo la vista si nasconde")
+	}
+}
+
+// Dove la vista sa fare la dissolvenza (macOS) la luminosità passa dalla sua
+// opacità e il filtro del renderer non si usa.
+func TestFadeWithViewOpacity(t *testing.T) {
+	m, r, vis := setup()
+	r.view.fades, r.bright = true, -1
+	t0 := time.Now()
+	*vis = []core.VisualState{{Brightness: 0.8, CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 0.5, Seq: 1}}
+	m.Tick(t0)
+	if math.Abs(r.view.opacity-0.4) > 1e-9 || r.bright != -1 {
+		t.Fatalf("opacità %v, filtro %v", r.view.opacity, r.bright)
+	}
+	(*vis)[0].Envelope = 1
+	m.Tick(t0.Add(time.Second / 60))
+	if math.Abs(r.view.opacity-0.8) > 1e-9 || r.bright != -1 {
+		t.Fatalf("opacità %v, filtro %v", r.view.opacity, r.bright)
 	}
 }

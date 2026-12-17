@@ -88,6 +88,7 @@ func (s *Show) normalize() {
 		if o.Fit == "" {
 			o.Fit = FitContain
 		}
+		o.Framing = o.Framing.normalized()
 	}
 	for _, c := range s.Collections {
 		if c.ID == "" {
@@ -106,8 +107,15 @@ func (s *Show) normalize() {
 			if q.FadeCurve == "" {
 				q.FadeCurve = "equal_power"
 			}
-			if v := q.Visual; v != nil && v.Kind == "" {
-				v.Kind = VisualKindOf(v.File)
+			if v := q.Visual; v != nil {
+				if v.Kind == "" {
+					v.Kind = VisualKindOf(v.File)
+				}
+				v.Framing = v.Framing.normalized()
+				if b := v.Brightness; b != nil {
+					x := ClampBrightness(*b)
+					v.Brightness = &x
+				}
 			}
 		}
 	}

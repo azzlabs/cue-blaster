@@ -89,3 +89,17 @@ func TestEffectiveLUFS(t *testing.T) {
 		t.Fatalf("non misurata: %q", got)
 	}
 }
+
+func TestParsePercent(t *testing.T) {
+	for in, want := range map[string]float64{"50": 0.5, "50 %": 0.5, "-12,5": -0.125, "−100%": -1, "250": 2.5} {
+		if v, err := parsePercent(in); err != nil || math.Abs(v-want) > 1e-9 {
+			t.Fatalf("%q: %v %v", in, v, err)
+		}
+	}
+	if _, err := parsePercent("x"); err == nil {
+		t.Fatal("testo non numerico")
+	}
+	if formatPercent(0.125) != "12,5" || formatPercent(1) != "100" {
+		t.Fatal(formatPercent(0.125), formatPercent(1))
+	}
+}

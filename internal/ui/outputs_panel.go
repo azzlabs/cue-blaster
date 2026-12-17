@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"slices"
 
 	"fyne.io/fyne/v2"
@@ -196,11 +197,26 @@ func (o *outputs) propertiesDialog(id string) {
 		fd.Show()
 	})
 	clearBG := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() { setBG("") })
+	// Inquadratura predefinita delle cue (vedi specs/08-video.md#inquadratura-e-luminosità).
+	cur := d.FramingOrDefault()
+	posX, posY, zoom := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
+	setFraming := func(f show.Framing) {
+		posX.SetText(formatPercent(f.X))
+		posY.SetText(formatPercent(f.Y))
+		zoom.SetText(formatPercent(f.Zoom))
+	}
+	setFraming(cur)
+	center := widget.NewButtonWithIcon(i18n.T("outputs.framing_reset"), theme.ViewRestoreIcon(),
+		func() { setFraming(show.DefaultFraming) })
+	center.Importance = widget.LowImportance
 	form := []*widget.FormItem{
 		widget.NewFormItem(i18n.T("outputs.name"), name),
 		widget.NewFormItem(i18n.T("outputs.fit"), fit),
 		widget.NewFormItem(i18n.T("outputs.background"), container.NewBorder(nil, nil, nil,
 			container.NewHBox(choose, clearBG), bgLabel)),
+		widget.NewFormItem(i18n.T("visual.position"), framingPair(posX, posY)),
+		widget.NewFormItem(i18n.T("visual.zoom"), container.NewBorder(nil, nil, nil, center, zoom)),
+		widget.NewFormItem("", hint(i18n.T("outputs.framing_hint"))),
 		widget.NewFormItem("", openOnLoad),
 	}
 	dlg := dialog.NewForm(i18n.T("outputs.properties_title"), i18n.T("settings.apply"), i18n.T("dialog.cancel"), form,
@@ -209,6 +225,28 @@ func (o *outputs) propertiesDialog(id string) {
 				return
 			}
 			f := core.VideoOutputFields{}
+			var nf show.Framing
+			var errs []error
+			for _, x := range []struct {
+				e   *widget.Entry
+				dst *float64
+			}{{posX, &nf.X}, {posY, &nf.Y}, {zoom, &nf.Zoom}} {
+				v, err := parsePercent(x.e.Text)
+				*x.dst = v
+				errs = append(errs, err)
+			}
+			switch {
+			case errors.Join(errs...) != nil:
+				m.showWarning(i18n.T("warn.bad_framing"))
+			case nf != cur && nf == show.DefaultFraming:
+				f.ClearFraming = true
+			case nf != cur:
+				f.Framing = &nf
+			}
+			if f.Framing != nil && nf.Clamp() != nf {
+				m.showWarning(i18n.T("warn.bad_framing"))
+				f.Framing = nil
+			}
 			if name.Text != d.Name {
 				f.Name = &name.Text
 			}
