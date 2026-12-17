@@ -267,3 +267,50 @@ func TestCollectionBackdrop(t *testing.T) {
 		t.Fatalf("senza sfondo: %q", r.file)
 	}
 }
+
+// Un video che resta indietro (decoder lento) non viene fatto saltare a ogni
+// controllo: dopo un salto si aspetta, correggendo con la velocità.
+func TestSeekBackoff(t *testing.T) {
+	m, r, vis := setup()
+	m.SetLatency(0.1)
+	t0 := time.Now()
+	*vis = []core.VisualState{{CueID: "v", OutputID: "out", Kind: "video", File: "v.mp4", Envelope: 1, Seq: 1}}
+	m.Tick(t0)
+	tick := func(d time.Duration, audio float64, video int64) {
+		(*vis)[0].FilePos = audio
+		r.time = video
+		m.Tick(t0.Add(d))
+	}
+	seeks := func() int { return strings.Count(strings.Join(r.log, ";"), "seek ") }
+	tick(0, 0, 0)
+	tick(600*time.Millisecond, 0.6, 200) // 300 ms indietro: salto
+	if seeks() != 1 {
+		t.Fatalf("primo salto: %v", r.log)
+	}
+	tick(1300*time.Millisecond, 1.3, 800) // ancora 400 ms indietro: niente salto, velocità
+	if seeks() != 1 || r.rate != 1.02 {
+		t.Fatalf("attesa dopo il salto: %v", r.log)
+	}
+	tick(2700*time.Millisecond, 2.7, 1900) // attesa finita: si risalta
+	if seeks() != 2 {
+		t.Fatalf("secondo salto: %v", r.log)
+	}
+	tick(3400*time.Millisecond, 3.4, 2600) // 700 ms: ora l'attesa è di 4 s
+	tick(4000*time.Millisecond, 4.0, 3000)
+	if seeks() != 2 {
+		t.Fatalf("attesa raddoppiata: %v", r.log)
+	}
+}
+
+// OnAir non aspetta il gestore (Tick può tenerlo durante chiamate lente a
+// libVLC).
+func TestOnAirWithoutLock(t *testing.T) {
+	m, _, vis := setup()
+	*vis = []core.VisualState{{CueID: "a", OutputID: "out", Kind: "image", File: "a.png", Envelope: 1, Seq: 1}}
+	m.Tick(time.Now())
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.OnAir()["out"] != "a" {
+		t.Fatalf("in onda: %v", m.OnAir())
+	}
+}

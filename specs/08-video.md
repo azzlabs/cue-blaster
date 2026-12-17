@@ -52,7 +52,7 @@ Conseguenze:
 - Ogni 500 ms il player confronta la posizione del video (`MediaPlayer.MediaTime`) con quella dell'audio:
   - scarto < 40 ms: nulla;
   - 40–200 ms: correzione morbida della velocità del video (±2 %) finché lo scarto rientra;
-  - > 200 ms: seek del video alla posizione dell'audio.
+  - > 200 ms: seek del video alla posizione dell'audio. Dopo un seek il successivo aspetta almeno 2 s, poi 4, 8, fino a 16 s finché lo scarto non rientra sotto 40 ms; nell'attesa si corregge solo con la velocità. Così un decoder che non tiene il passo (CPU carica, più video insieme) non finisce in una raffica di seek che blocca il video; al massimo dell'attesa compare un avviso nel log.
 - Pausa, seek e stop agiscono su entrambi.
 
 ## Finestre di uscita video
@@ -131,6 +131,7 @@ Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **p
 - **Cue video**: la traccia è l'audio estratto (o il silenzio, vedi sopra); l'analisi (durata, loudness, forma d'onda) si basa su dimensione e data del **video**, così rigenerare la cache non rende vecchie le misure. Senza libVLC una cue video è "non disponibile" (`StatusUnavailable`), a meno che il suo audio sia già nella cache: allora suona, a finestra nera, come le immagini.
 - **Posizione del video**: libVLC aggiorna `get_time` a scatti (circa ogni 500 ms). Il gestore la interpola: ultimo valore + tempo trascorso da quando è cambiato (per la velocità corrente); il primo valore dopo un caricamento, un salto o una ripresa non conta. Il confronto con l'audio usa la posizione della voce meno la latenza dell'uscita, stimata in due buffer del dispositivo.
 - **Pre-caricamento**: la cue video sotto il playhead di una collezione viene pre-caricata sulla sua finestra se questa è libera e **senza immagine di sfondo** (il video in pausa al nero coprirebbe lo sfondo); al GO basta sbloccarla. Senza pre-caricamento il video parte con 100 ms di anticipo sulla posizione dell'audio (il tempo di avvio di libVLC) e la sincronia corregge il resto. Misurato su macOS: pre-caricato lo scarto resta sotto 20 ms; a freddo ~40 ms, rientrato con la velocità corretta in 2–3 s.
+- **Thread della UI**: il gestore tiene il suo lock durante chiamate a libVLC che possono durare decine di ms (`set_media`, `stop`) e su macOS la creazione dell'uscita video di libVLC aspetta il thread principale. Le letture della UI ad alta frequenza (cue in onda, 30 Hz; latenza, 1 Hz) quindi non passano dal lock (copia atomica), altrimenti UI e video si bloccherebbero a vicenda.
 - **Diagnostica**: con `CUEBLASTER_SYNCLOG=1` ogni controllo di sincronia finisce nel log (posizioni, scarto, velocità); `CUEBLASTER_VLC_OPTS` aggiunge opzioni ai media di libVLC (es. `:file-caching=50`) per le prove sul campo; `CUEBLASTER_VLC_VERBOSE=1` manda il log di libVLC su stderr (moduli usati, errori di decodifica).
 - **libVLC si carica in background** all'avvio (la prima volta la scansione dei plugin richiede qualche secondo); finché non è pronta le finestre mostrano lo sfondo.
 - **Sopra al video** libVLC disegna in una sua vista: il menu contestuale e la scritta di "Identifica" di Fyne si vedono solo quando non c'è un visivo in onda. "Identifica" sul video usa il marquee di libVLC; i comandi restano sempre disponibili dal pannello "Uscite video".

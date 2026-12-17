@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
@@ -37,6 +38,11 @@ const (
 	startLead = 0.1 // s
 	// minStartSeek: sotto questa posizione un video parte dall'inizio.
 	minStartSeek = 0.5 // s
+	// Attesa minima e massima fra due salti: se un salto non basta (il
+	// decoder non tiene il passo) saltare di nuovo blocca il video ancora di
+	// più; nell'attesa si corregge solo con la velocità.
+	seekBackoffMin = 2 * time.Second
+	seekBackoffMax = 16 * time.Second
 )
 
 // Renderer disegna i visivi in una finestra (libVLC, o un finto nei test).
@@ -98,6 +104,11 @@ type output struct {
 	vSeen     bool
 	rate      float64
 	nextCheck time.Time
+	// Salti: non prima di seekAfter; backoff raddoppia a ogni salto che non
+	// rientra e si azzera quando il video è in sincronia.
+	seekAfter time.Time
+	backoff   time.Duration
+	lagWarned bool
 
 	// Pre-caricamento: cue video pronta in pausa sul punto di inizio.
 	pre       string
@@ -107,15 +118,20 @@ type output struct {
 
 // Manager collega le finestre di uscita ai visivi delle cue.
 type Manager struct {
-	src     Source
-	newR    func(native uintptr) (Renderer, error)
-	mu      sync.Mutex
-	outs    map[string]*output
-	bgs     map[string]bool             // finestre con un'immagine di sfondo
-	drops   map[string]core.VisualState // sfondo della collezione attiva, per finestra
-	onAir   map[string]string           // finestra → cue (per la UI)
-	latency float64                     // s: ritardo dell'uscita audio
-	syncLog bool                        // CUEBLASTER_SYNCLOG: registra i controlli di sincronia
+	src   Source
+	newR  func(native uintptr) (Renderer, error)
+	mu    sync.Mutex
+	outs  map[string]*output
+	bgs   map[string]bool             // finestre con un'immagine di sfondo
+	drops map[string]core.VisualState // sfondo della collezione attiva, per finestra
+	onAir map[string]string           // finestra → cue
+	// air è la copia di onAir letta dalla UI e latency il ritardo dell'uscita
+	// audio (bit di un float64, s): senza lock, perché Tick tiene mu durante
+	// chiamate a libVLC che possono durare decine di ms (e su macOS aspettare
+	// il thread principale, cioè la UI stessa).
+	air     atomic.Pointer[map[string]string]
+	latency atomic.Uint64
+	syncLog bool // CUEBLASTER_SYNCLOG: registra i controlli di sincronia
 	stop    chan struct{}
 	stopped sync.WaitGroup
 }
@@ -228,10 +244,10 @@ func (m *Manager) SetRenderer(newRenderer func(native uintptr) (Renderer, error)
 // SetLatency imposta il ritardo dell'uscita audio (s): il video mostra la
 // posizione che si sta sentendo, non quella appena mixata.
 func (m *Manager) SetLatency(s float64) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.latency = max(s, 0)
+	m.latency.Store(math.Float64bits(max(s, 0)))
 }
+
+func (m *Manager) latencyS() float64 { return math.Float64frombits(m.latency.Load()) }
 
 // SetBackground dice se la finestra id ha un'immagine di sfondo: in quel caso
 // non si pre-caricano video (coprirebbero lo sfondo con il nero).
@@ -273,7 +289,7 @@ func (m *Manager) Detach(id string) {
 		o.r.Release()
 	}
 	delete(m.outs, id)
-	delete(m.onAir, id)
+	m.setAirLocked(id, "")
 }
 
 // Resize comunica la nuova dimensione della finestra (per l'adattamento).
@@ -300,14 +316,33 @@ func (m *Manager) Identify(id, text string) {
 }
 
 // OnAir restituisce la cue in onda su ogni finestra collegata.
+// Non aspetta il gestore: si può chiamare dal thread della UI.
 func (m *Manager) OnAir() map[string]string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make(map[string]string, len(m.onAir))
-	for k, v := range m.onAir {
-		out[k] = v
+	out := map[string]string{}
+	if p := m.air.Load(); p != nil {
+		for k, v := range *p {
+			out[k] = v
+		}
 	}
 	return out
+}
+
+// setAirLocked aggiorna la cue in onda sulla finestra id ("" = nessuna) e
+// pubblica la copia per la UI.
+func (m *Manager) setAirLocked(id, cue string) {
+	if m.onAir[id] == cue {
+		return
+	}
+	if cue == "" {
+		delete(m.onAir, id)
+	} else {
+		m.onAir[id] = cue
+	}
+	cp := make(map[string]string, len(m.onAir))
+	for k, v := range m.onAir {
+		cp[k] = v
+	}
+	m.air.Store(&cp)
 }
 
 // Tick aggiorna tutte le finestre.
@@ -439,22 +474,36 @@ func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 		return
 	}
 	o.nextCheck = now.Add(syncEvery)
-	audio := max(filePos-m.latency, 0) * 1000
+	audio := max(filePos-m.latencyS(), 0) * 1000
 	diff := pos - audio // > 0: il video è avanti
 	rate := o.rate
 	if m.syncLog {
 		slog.Info("sync", "cue", o.cue, "audio_ms", int(audio), "video_ms", int(pos), "scarto_ms", int(diff), "velocità", rate)
 	}
 	switch {
+	case math.Abs(diff) > syncSeek && now.Before(o.seekAfter):
+		// Il salto precedente non è bastato: un altro adesso fermerebbe di
+		// nuovo il video (si riparte dal fotogramma chiave). Si corregge con
+		// la velocità fino alla fine dell'attesa.
+		rate = 1 - math.Copysign(syncRate, diff)
 	case math.Abs(diff) > syncSeek:
 		o.r.SetTime(int64(audio + seekLead))
 		o.vLast, o.vSeen = int64(audio+seekLead), false
 		o.nextCheck = now.Add(syncEvery + 200*time.Millisecond)
 		rate = 1
+		o.backoff = min(max(2*o.backoff, seekBackoffMin), seekBackoffMax)
+		o.seekAfter = now.Add(o.backoff)
+		if o.backoff == seekBackoffMax && !o.lagWarned {
+			o.lagWarned = true
+			slog.Warn("video fuori sincronia: il decoder non tiene il passo", "cue", o.cue, "scarto_ms", int(diff))
+		}
 	case math.Abs(diff) > syncOK:
 		rate = 1 - math.Copysign(syncRate, diff)
 	case math.Abs(diff) < syncSettled || (rate-1)*diff > 0: // rientrato (o superato)
 		rate = 1
+	}
+	if math.Abs(diff) <= syncOK {
+		o.backoff, o.seekAfter = 0, time.Time{}
 	}
 	if rate != o.rate {
 		o.r.SetRate(float32(rate))
@@ -533,10 +582,11 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	o.video = isVideo && !v.Backdrop // lo sfondo non segue l'audio
 	o.bright = -1                    // forza l'impostazione
 	o.vSeen, o.vLast, o.nextCheck = false, -1, now.Add(syncEvery)
+	o.backoff, o.seekAfter, o.lagWarned = 0, time.Time{}, false
 	if v.Backdrop {
-		delete(m.onAir, id)
+		m.setAirLocked(id, "")
 	} else {
-		m.onAir[id] = v.CueID
+		m.setAirLocked(id, v.CueID)
 	}
 	if o.r == nil {
 		return
@@ -559,7 +609,7 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 		// Vicino all'inizio si parte da 0 senza salto: su alcuni formati
 		// (MPEG-TS) il salto supera il primo fotogramma chiave e il video
 		// resta nero fino al successivo. La sincronia recupera il ritardo.
-		if s := max(v.FilePos-m.latency, 0) + startLead; s >= minStartSeek {
+		if s := max(v.FilePos-m.latencyS(), 0) + startLead; s >= minStartSeek {
 			start = s
 		}
 	}
@@ -585,7 +635,7 @@ func (m *Manager) unload(id string, o *output) {
 		}
 	}
 	o.cue, o.phase, o.bright, o.paused, o.video, o.rate = "", phaseIdle, 0, false, false, 1
-	delete(m.onAir, id)
+	m.setAirLocked(id, "")
 }
 
 // Debug descrive lo stato delle finestre (diagnostica di sviluppo): per ogni
