@@ -70,6 +70,13 @@ func (t appTheme) Color(name fyne.ThemeColorName, v fyne.ThemeVariant) color.Col
 }
 
 func (t appTheme) Size(name fyne.ThemeSizeName) float32 {
+	if name == sizeNameSection {
+		// Di solito la dà roomyTheme (override dell'inspector), ma Fyne
+		// dimentica l'override di un widget quando ne libera il renderer
+		// (rimasto nascosto per un po'): senza questo il tema di base
+		// risponderebbe 0 e il titolo della sezione sparirebbe.
+		return t.Theme.Size(theme.SizeNameText)*t.scale + 3
+	}
 	return t.Theme.Size(name) * t.scale
 }
 

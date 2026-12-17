@@ -163,7 +163,7 @@ func fixedWidth(w float32, o fyne.CanvasObject) fyne.CanvasObject {
 }
 
 // sectionHeader è il titolo di una sezione dell'inspector: testo più grande,
-// con spazio sopra e una riga sotto. La dimensione la dà roomyTheme.
+// con spazio sopra e una riga sotto. La dimensione la dà appTheme.
 type sectionHeader struct {
 	*widget.Label
 	obj fyne.CanvasObject
@@ -210,11 +210,8 @@ func (t roomyTheme) Color(n fyne.ThemeColorName, v fyne.ThemeVariant) color.Colo
 func (t roomyTheme) Font(s fyne.TextStyle) fyne.Resource     { return t.base().Font(s) }
 func (t roomyTheme) Icon(n fyne.ThemeIconName) fyne.Resource { return t.base().Icon(n) }
 func (t roomyTheme) Size(n fyne.ThemeSizeName) float32 {
-	switch n {
-	case sizeNameSection:
-		return t.base().Size(theme.SizeNameText) + 3
-	case theme.SizeNamePadding:
+	if n == theme.SizeNamePadding {
 		return t.base().Size(n) * 1.5
 	}
-	return t.base().Size(n)
+	return t.base().Size(n) // sizeNameSection compreso: la dà appTheme
 }
