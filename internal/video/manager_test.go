@@ -46,11 +46,13 @@ func (f *fakeR) Release()                   {}
 
 // fakeView registra posizione e visibilità della vista.
 type fakeView struct {
-	rect    [4]float64
-	visible bool
-	sets    int
-	fades   bool    // sa fare la dissolvenza da sé (come su macOS)
-	opacity float64 // ultima opacità impostata
+	rect     [4]float64
+	visible  bool
+	sets     int
+	fades    bool    // sa fare la dissolvenza da sé (come su macOS)
+	opacity  float64 // ultima opacità impostata
+	second   bool    // ha la seconda vista (dissolvenza incrociata)
+	opacity2 float64
 }
 
 func (v *fakeView) Handle() uintptr { return 1 }
@@ -61,6 +63,13 @@ func (v *fakeView) SetRect(x, y, w, h float64) {
 func (v *fakeView) SetVisible(on bool)   { v.visible = on }
 func (v *fakeView) Fades() bool          { return v.fades }
 func (v *fakeView) SetOpacity(a float64) { v.opacity = a }
+func (v *fakeView) Handle2() uintptr {
+	if v.second {
+		return 2
+	}
+	return 0
+}
+func (v *fakeView) SetOpacity2(a float64) { v.opacity2 = a }
 
 func setup() (*Manager, *fakeR, *[]core.VisualState) {
 	m, r, vis, _ := setupNext()
@@ -454,5 +463,84 @@ func TestSlideshowThroughBlack(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(r.log[n:], ";"), "load") {
 		t.Fatalf("niente ricaricamenti: %v", r.log[n:])
+	}
+}
+
+// setupTwo è come setup, con una vista che sa fare la dissolvenza e ha la
+// seconda vista: il gestore crea due player (r per la prima, r2 per la
+// seconda).
+func setupTwo() (*Manager, *fakeR, *fakeR, *fakeView, *[]core.VisualState) {
+	vis := &[]core.VisualState{}
+	view := &fakeView{fades: true, second: true}
+	r, r2 := &fakeR{rate: 1, time: -1, view: view}, &fakeR{rate: 1, time: -1, view: view}
+	m := NewManager(func() ([]core.VisualState, []core.VisualState) { return *vis, nil },
+		func(h uintptr) (Renderer, error) {
+			if h == 2 {
+				return r2, nil
+			}
+			return r, nil
+		})
+	m.Attach("out", view, 1920, 1080)
+	return m, r, r2, view, vis
+}
+
+// Slideshow (M11f-2): l'immagine successiva si pre-carica nel secondo
+// player e la dissolvenza incrociata divide la luminosità tra le due viste,
+// in modo esatto sul nero.
+func TestSlideshowCrossfade(t *testing.T) {
+	m, r, r2, view, vis := setupTwo()
+	t0 := time.Now()
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
+	*vis = []core.VisualState{{Brightness: 1, CueID: "s", OutputID: "out", Kind: show.VisualSlideshow,
+		File: "a.png", NextFile: "b.png", Envelope: 1, Seq: 1}}
+	m.Tick(t0)
+	m.Tick(t0.Add(10 * time.Millisecond))
+	if r.file != "a.png" || r2.file != "b.png" || !near(view.opacity, 1) || !near(view.opacity2, 0) {
+		t.Fatalf("corrente e successiva pre-caricata: %q %q %v %v", r.file, r2.file, view.opacity, view.opacity2)
+	}
+	// A metà della dissolvenza, con la cue al 50 %: ognuna vale 0,25 sul nero.
+	(*vis)[0].Cross, (*vis)[0].Envelope = 0.5, 0.5
+	m.Tick(t0.Add(100 * time.Millisecond))
+	a0, a1 := view.opacity, view.opacity2
+	if !near(a1, 0.25) || !near(a0*(1-a1), 0.25) {
+		t.Fatalf("metà dissolvenza: %v %v", a0, a1)
+	}
+	// Dissolvenza finita: b (nel secondo player) è la corrente, c si
+	// pre-carica nel primo, che sta sotto ed è trasparente.
+	(*vis)[0].File, (*vis)[0].NextFile, (*vis)[0].Cross, (*vis)[0].Envelope = "b.png", "c.png", 0, 1
+	n := len(r2.log)
+	m.Tick(t0.Add(200 * time.Millisecond))
+	if r2.file != "b.png" || r.file != "c.png" || !near(view.opacity2, 1) {
+		t.Fatalf("scambio: %q %q %v %v", r.file, r2.file, view.opacity, view.opacity2)
+	}
+	if strings.Contains(strings.Join(r2.log[n:], ";"), "load") {
+		t.Fatalf("b non si ricarica: %v", r2.log[n:])
+	}
+	// Ora la dissolvenza va dalla vista sopra a quella sotto.
+	(*vis)[0].Cross = 0.25
+	m.Tick(t0.Add(300 * time.Millisecond))
+	if a0, a1 := view.opacity, view.opacity2; !near(a1, 0.75) || !near(a0*(1-a1), 0.25) {
+		t.Fatalf("dissolvenza verso il basso: %v %v", a0, a1)
+	}
+	// Un altro visivo prende la finestra: il secondo player si ferma e la
+	// sua vista torna trasparente.
+	*vis = []core.VisualState{{Brightness: 1, CueID: "v", OutputID: "out", Kind: show.VisualImage, File: "x.png", Envelope: 1, Seq: 2}}
+	m.Tick(t0.Add(400 * time.Millisecond))
+	if r.file != "x.png" || r2.file != "" || !near(view.opacity2, 0) || !near(view.opacity, 1) {
+		t.Fatalf("fine dello slideshow: %q %q %v %v", r.file, r2.file, view.opacity, view.opacity2)
+	}
+}
+
+// Senza la seconda vista (Windows, X11) resta il cambio via nero con un solo
+// player.
+func TestSlideshowNoSecondView(t *testing.T) {
+	vis := &[]core.VisualState{}
+	view := &fakeView{fades: false, second: false}
+	created := 0
+	m := NewManager(func() ([]core.VisualState, []core.VisualState) { return *vis, nil },
+		func(uintptr) (Renderer, error) { created++; return &fakeR{rate: 1, time: -1, view: view}, nil })
+	m.Attach("out", view, 1920, 1080)
+	if created != 1 {
+		t.Fatalf("player creati: %d", created)
 	}
 }

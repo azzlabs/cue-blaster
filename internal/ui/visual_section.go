@@ -13,6 +13,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/show"
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/winctl"
 )
 
 // visualSection è la sezione "Immagine" dell'inspector (vedi
@@ -199,6 +200,9 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		s.slideLoop,
 		hint(i18n.T("visual.slide_hint")),
 	)
+	if !winctl.Fades { // niente seconda vista: cambio via nero
+		s.slideBox.Add(hint(i18n.T("visual.slide_black")))
+	}
 
 	s.details = container.NewVBox(
 		s.file,

@@ -80,8 +80,13 @@ func Centered(s Screen, w, h int) Rect {
 //
 // Va creata e usata dal thread principale (quello della UI). Dopo Close i
 // metodi non fanno nulla.
+//
+// Dove Fades è vero (macOS) c'è una seconda vista video, sopra la prima e
+// grande uguale, per la dissolvenza incrociata dello slideshow (vedi
+// specs/08-video.md#slideshow-m11f): parte trasparente.
 type VideoView struct {
 	parent, container, video uintptr
+	video2                   uintptr // seconda vista (0 se non c'è)
 	x, y, w, h               float64
 	visible, closed          bool
 }
@@ -89,6 +94,9 @@ type VideoView struct {
 // Handle restituisce la vista in cui libVLC disegna (NSView, HWND o finestra
 // X11).
 func (v *VideoView) Handle() uintptr { return v.video }
+
+// Handle2 restituisce la seconda vista video (0 dove non c'è).
+func (v *VideoView) Handle2() uintptr { return v.video2 }
 
 // SetRect posiziona la vista del video: x, y, w, h in frazioni della
 // finestra, origine in alto a sinistra.
@@ -122,6 +130,13 @@ func (v *VideoView) SetVisible(on bool) {
 func (v *VideoView) SetOpacity(a float64) {
 	if !v.closed && Fades {
 		v.opacity(min(max(a, 0), 1))
+	}
+}
+
+// SetOpacity2 regola l'opacità della seconda vista, sopra la prima.
+func (v *VideoView) SetOpacity2(a float64) {
+	if !v.closed && v.video2 != 0 {
+		v.opacity2(min(max(a, 0), 1))
 	}
 }
 

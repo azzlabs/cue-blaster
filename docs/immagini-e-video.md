@@ -37,7 +37,7 @@ Una cue slideshow mostra una dopo l'altra le immagini di una **cartella**, con u
 - **A mano**: nel pannello "In riproduzione" la riga dello slideshow ha **⏮** e **⏭**. Mettono lo slideshow in pausa e passano all'immagine precedente o successiva, con la dissolvenza. Premi **pausa** per far ripartire lo scorrimento automatico dall'immagine che vedi. Con "Ricomincia alla fine" si gira in tondo, senza ci si ferma alla prima e all'ultima. In pausa uno slideshow non finisce da solo; con la musica, anche la musica resta in pausa (e non si sposta: cambia solo l'immagine).
 - Gli stessi comandi, sull'ultimo slideshow avviato, si possono legare a un tasto (**Impostazioni → Scorciatoie**, "Slideshow: immagine precedente / successiva"), a un tasto MIDI o arrivare via OSC (`/slideshow/prev`, `/slideshow/next`).
 - Fade-in e fade-out della cue, adattamento, posizione, zoom e luminosità valgono per tutto lo slideshow.
-- Per ora il cambio d'immagine passa dal **nero** (metà della dissolvenza a scendere, metà a salire). La dissolvenza incrociata vera arriverà con un prossimo aggiornamento.
+- Su **macOS** le immagini si fondono una nell'altra (dissolvenza incrociata). Su **Windows e Linux** il cambio passa dal **nero** (metà della dissolvenza a scendere, metà a salire): lo ricorda anche l'inspector.
 - Una cartella spostata si ritrova con **Ricollega file mancanti**; una cartella senza immagini segna la cue in errore e non la fa partire.
 
 ## Finestre di uscita

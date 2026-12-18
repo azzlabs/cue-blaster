@@ -293,3 +293,6 @@ func (v *VideoView) destroy() {
 const Fades = false
 
 func (v *VideoView) opacity(float64) {}
+
+// opacity2: la seconda vista non c'è (video2 = 0).
+func (v *VideoView) opacity2(float64) {}

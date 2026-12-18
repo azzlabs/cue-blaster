@@ -632,6 +632,8 @@ func (u uiView) SetRect(x, y, w, h float64) { fyne.Do(func() { u.v.SetRect(x, y,
 func (u uiView) SetVisible(on bool)         { fyne.Do(func() { u.v.SetVisible(on) }) }
 func (u uiView) Fades() bool                { return winctl.Fades }
 func (u uiView) SetOpacity(a float64)       { fyne.Do(func() { u.v.SetOpacity(a) }) }
+func (u uiView) Handle2() uintptr           { return u.v.Handle2() }
+func (u uiView) SetOpacity2(a float64)      { fyne.Do(func() { u.v.SetOpacity2(a) }) }
 
 // DoubleTapped alterna tutto schermo e finestra.
 func (s *outputSurface) DoubleTapped(*fyne.PointEvent) { s.w.setFullscreen(!s.w.full) }

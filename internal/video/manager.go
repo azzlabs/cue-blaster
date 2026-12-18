@@ -10,6 +10,7 @@ import (
 	"maps"
 	"math"
 	"os"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -82,6 +83,10 @@ type View interface {
 	// (SetOpacity, esatta): allora il filtro del renderer non si usa.
 	Fades() bool
 	SetOpacity(a float64)
+	// Handle2 è la seconda vista, sopra la prima (0 = non c'è), con la sua
+	// opacità: serve alla dissolvenza incrociata dello slideshow.
+	Handle2() uintptr
+	SetOpacity2(a float64)
 }
 
 // Source fornisce le cue visive attive (core.Core.Visuals) e quelle da
@@ -134,6 +139,18 @@ type output struct {
 	pre       string
 	preFile   string
 	prePaused bool
+
+	// Slideshow con dissolvenza incrociata (vedi
+	// specs/08-video.md#slideshow-m11f): r2 disegna nella seconda vista,
+	// sopra la prima; file2 è la sua immagine. two: lo slideshow usa i due
+	// player; cur è il player dell'immagine corrente (0 = r, 1 = r2) e sx
+	// l'avanzamento della dissolvenza verso l'altro.
+	r2    Renderer
+	file2 string
+	two   bool
+	cur   int
+	sx    float64
+	alpha [2]float64 // ultime opacità impostate sulle due viste
 }
 
 // Manager collega le finestre di uscita ai visivi delle cue.
@@ -218,9 +235,7 @@ func (m *Manager) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for id, o := range m.outs {
-		if o.r != nil {
-			o.r.Release()
-		}
+		o.release()
 		delete(m.outs, id)
 	}
 }
@@ -230,8 +245,8 @@ func (m *Manager) Close() {
 func (m *Manager) Attach(id string, view View, w, h int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if old := m.outs[id]; old != nil && old.r != nil {
-		old.r.Release()
+	if old := m.outs[id]; old != nil {
+		old.release()
 	}
 	o := &output{w: w, h: h, view: view, background: m.bgs[id], rate: 1}
 	m.outs[id] = o
@@ -249,6 +264,25 @@ func (m *Manager) createLocked(id string, o *output) {
 		return
 	}
 	o.r = r
+	// Il secondo player (dissolvenza incrociata) solo dove le viste hanno
+	// un'opacità vera: altrove lo slideshow cambia immagine via nero.
+	if h2 := o.view.Handle2(); h2 != 0 && o.view.Fades() {
+		if r2, err := m.newR(h2); err != nil {
+			slog.Warn("finestra di uscita: secondo player", "id", id, "err", err)
+		} else {
+			o.r2 = r2
+		}
+	}
+}
+
+// release libera i player della finestra.
+func (o *output) release() {
+	if o.r != nil {
+		o.r.Release()
+	}
+	if o.r2 != nil {
+		o.r2.Release()
+	}
 }
 
 // SetRenderer imposta il costruttore dei renderer quando libVLC è caricata
@@ -317,8 +351,8 @@ func (m *Manager) SetBackdrops(bs []core.Backdrop) {
 func (m *Manager) Detach(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if o := m.outs[id]; o != nil && o.r != nil {
-		o.r.Release()
+	if o := m.outs[id]; o != nil {
+		o.release()
 	}
 	delete(m.outs, id)
 	m.setAirLocked(id, "")
@@ -333,6 +367,9 @@ func (m *Manager) Resize(id string, w, h int) {
 		m.placeLocked(o, o.frame, true)
 		if o.r != nil && (o.cue != "" || o.pre != "") {
 			o.r.SetFit(o.fit, o.w, o.h)
+		}
+		if o.two && o.file2 != "" {
+			o.r2.SetFit(o.fit, o.w, o.h)
 		}
 	}
 }
@@ -485,7 +522,10 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 	// Slideshow (M11f-1): il cambio d'immagine passa dal nero, metà
 	// dissolvenza a scendere e metà a salire.
 	slide := 1.0
-	if want.Kind == show.VisualSlideshow {
+	switch {
+	case want.Kind == show.VisualSlideshow && o.r2 != nil:
+		m.slideTwo(o, want)
+	case want.Kind == show.VisualSlideshow:
 		file := want.File
 		if want.NextFile != "" && want.Cross > 0 {
 			if want.Cross < 0.5 {
@@ -657,17 +697,114 @@ func (m *Manager) setBright(o *output, b float64) {
 
 // applyBright porta il visivo a luminosità b: con l'opacità della vista
 // sopra il nero dove c'è (macOS, esatta per ogni contenuto), altrimenti con
-// il filtro del renderer.
+// il filtro del renderer. Con i due player di uno slideshow b si divide tra
+// le due immagini secondo la dissolvenza.
 func (m *Manager) applyBright(o *output, b float64) {
 	switch {
 	case o.view != nil && o.view.Fades():
-		o.view.SetOpacity(b)
+		var w [2]float64 // peso di ciascuna vista sul nero
+		if o.two {
+			w[o.cur], w[1-o.cur] = b*(1-o.sx), b*o.sx
+		} else {
+			w[0] = b
+		}
+		a := slideAlphas(w)
+		if a[0] != o.alpha[0] || o.bright < 0 {
+			o.view.SetOpacity(a[0])
+		}
+		if o.r2 != nil && (a[1] != o.alpha[1] || o.bright < 0) {
+			o.view.SetOpacity2(a[1])
+		}
+		o.alpha = a
 	case o.r != nil:
 		o.r.SetBrightness(float32(b))
 	}
 }
 
+// slideAlphas trasforma i pesi delle due immagini (quanto deve valere
+// ciascuna sul nero, somma ≤ 1) nelle opacità delle due viste, con la
+// seconda sopra la prima: a1 = w1 e a0·(1−a1) = w0. Così la somma è esatta
+// anche con l'inviluppo o la luminosità sotto il 100 %.
+func slideAlphas(w [2]float64) [2]float64 {
+	a1 := min(max(w[1], 0), 1)
+	a0 := 0.0
+	if a1 < 1 {
+		a0 = min(max(w[0]/(1-a1), 0), 1)
+	}
+	return [2]float64{a0, a1}
+}
+
+// slideTwo prepara i due player per lo slideshow in onda: l'immagine
+// corrente in uno, la successiva (pre-caricata, invisibile finché non parte
+// la dissolvenza) nell'altro. La luminosità la divide applyBright.
+func (m *Manager) slideTwo(o *output, v *core.VisualState) {
+	files := [2]string{o.file, o.file2}
+	cur := slices.Index(files[:], v.File)
+	if cur < 0 { // prima immagine, o dopo un salto
+		cur = 0
+		if v.NextFile != "" && files[0] == v.NextFile {
+			cur = 1
+		}
+		m.loadSlot(o, cur, v.File)
+	}
+	if v.NextFile != "" && files[1-cur] != v.NextFile {
+		m.loadSlot(o, 1-cur, v.NextFile)
+	}
+	sx := 0.0
+	if v.NextFile != "" {
+		sx = v.Cross
+	}
+	if !o.two || cur != o.cur || math.Abs(sx-o.sx) > 0.002 {
+		o.bright = -1 // la divisione è cambiata: si riapplica
+	}
+	o.two, o.cur, o.sx = true, cur, sx
+}
+
+// loadSlot carica un'immagine nel player i (0 = r, 1 = r2), invisibile
+// finché applyBright non le dà un peso.
+func (m *Manager) loadSlot(o *output, i int, file string) {
+	r := o.r
+	if i == 1 {
+		r = o.r2
+	}
+	if i == 0 {
+		o.file = file
+	} else {
+		o.file2 = file
+	}
+	o.bright = -1
+	if r == nil {
+		return
+	}
+	if err := r.Load(file, true, 0, false); err != nil {
+		slog.Error("slideshow", "file", file, "err", err)
+		return
+	}
+	r.SetFit(o.fit, o.w, o.h)
+	if err := r.Play(); err != nil {
+		slog.Error("slideshow", "file", file, "err", err)
+	}
+}
+
+// dropTwo lascia la modalità a due player: il secondo si ferma e la sua
+// vista torna trasparente.
+func (m *Manager) dropTwo(o *output) {
+	if !o.two && o.file2 == "" {
+		return
+	}
+	o.two, o.cur, o.sx = false, 0, 0
+	if o.r2 != nil && o.file2 != "" {
+		o.r2.Stop()
+	}
+	o.file2 = ""
+	if o.view != nil && o.r2 != nil {
+		o.view.SetOpacity2(0)
+	}
+	o.alpha[1] = 0
+}
+
 func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) {
+	m.dropTwo(o)
 	preloaded := o.pre == v.CueID && o.preFile == v.File && o.prePaused
 	o.pre, o.preFile, o.prePaused = "", "", false
 	o.cue, o.file, o.fit, o.paused = v.CueID, v.File, v.Fit, false
@@ -744,6 +881,7 @@ func (m *Manager) unload(id string, o *output) {
 	if o.cue == "" && o.phase == phaseIdle {
 		return
 	}
+	m.dropTwo(o)
 	if o.r != nil {
 		o.r.Stop()
 		if o.rate != 1 {

@@ -157,8 +157,8 @@ Dettagli in [08](08-video.md#slideshow-m11f). In due passi, provati e salvati se
 
 #### M11f-2 — Dissolvenza incrociata
 
-- Gestore dei visivi: secondo player e seconda sotto-vista per finestra (e specchio), creati alla prima cue slideshow; pre-caricamento dell'immagine successiva; dissolvenza incrociata con l'opacità delle viste su macOS, via nero con il filtro su Windows e X11 (con il pre-caricamento).
-- `internal/winctl`: seconda vista video nello stesso contenitore (macOS, Windows, X11).
+- Gestore dei visivi: secondo player per finestra (e specchio) dove le viste hanno un'opacità vera (macOS), creato con il primo; pre-caricamento dell'immagine successiva; dissolvenza incrociata esatta sul nero anche con fade e luminosità. Su Windows e X11 resta il cambio via nero di M11f-1.
+- `internal/winctl`: seconda vista video nello stesso contenitore (macOS).
 - Inspector: avviso "Su questo sistema il cambio passa dal nero" dove la dissolvenza vera non c'è.
 - Test: gestore con renderer finto (scambio dei player, pre-caricamento, specchi).
 

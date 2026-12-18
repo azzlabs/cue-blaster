@@ -185,7 +185,10 @@ func NewVideoView(ctx any) (*VideoView, error) {
 	content.Send(sel("addSubview:"), c)
 	v := newView(bounds)
 	c.Send(sel("addSubview:"), v)
-	return &VideoView{parent: uintptr(content), container: uintptr(c), video: uintptr(v), w: 1, h: 1}, nil
+	v2 := newView(bounds) // sopra la prima: aggiunta dopo
+	v2.Send(sel("setAlphaValue:"), 0.0)
+	c.Send(sel("addSubview:"), v2)
+	return &VideoView{parent: uintptr(content), container: uintptr(c), video: uintptr(v), video2: uintptr(v2), w: 1, h: 1}, nil
 }
 
 func (v *VideoView) place() {
@@ -194,6 +197,7 @@ func (v *VideoView) place() {
 	// AppKit ha l'origine in basso a sinistra.
 	f := nsRect{X: v.x * b.W, Y: (1 - v.y - v.h) * b.H, W: v.w * b.W, H: v.h * b.H}
 	objc.ID(v.video).Send(sel("setFrame:"), f)
+	objc.ID(v.video2).Send(sel("setFrame:"), f)
 }
 
 func (v *VideoView) show(on bool) { objc.ID(v.container).Send(sel("setHidden:"), !on) }
@@ -202,6 +206,7 @@ func (v *VideoView) destroy() {
 	c := objc.ID(v.container)
 	c.Send(sel("removeFromSuperview"))
 	objc.ID(v.video).Send(sel("release"))
+	objc.ID(v.video2).Send(sel("release"))
 	c.Send(sel("release"))
 }
 
@@ -209,3 +214,5 @@ func (v *VideoView) destroy() {
 const Fades = true
 
 func (v *VideoView) opacity(a float64) { objc.ID(v.video).Send(sel("setAlphaValue:"), a) }
+
+func (v *VideoView) opacity2(a float64) { objc.ID(v.video2).Send(sel("setAlphaValue:"), a) }
