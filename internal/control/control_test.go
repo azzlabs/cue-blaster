@@ -199,6 +199,8 @@ func TestRouterOSC(t *testing.T) {
 	send("/go")
 	send("/stop")
 	send("/panic")
+	send("/stop/audio")
+	send("/stop/visual")
 	send("/playhead/next")
 	if e := send("/cue/2/start"); !c.Snapshot().Active[atto[1]] {
 		t.Fatalf("/cue/2/start: %+v", e)
@@ -235,7 +237,7 @@ func TestRouterOSC(t *testing.T) {
 	send("/collection", "effetti")
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	want := "go,stop_all,cut_all,playhead_down,select:" + s.Show.Collections[1].ID
+	want := "go,stop_all,cut_all,stop_audio,stop_visual,playhead_down,select:" + s.Show.Collections[1].ID
 	if strings.Join(h.actions, ",") != want {
 		t.Fatalf("azioni: %v", h.actions)
 	}

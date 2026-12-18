@@ -373,6 +373,12 @@ func (c *Core) Execute(cmd Command) error {
 	case CutAll:
 		c.play.stopAllLocked(true)
 		return nil
+	case StopAudio:
+		c.play.stopKindLocked(false)
+		return nil
+	case StopVisual:
+		c.play.stopKindLocked(true)
+		return nil
 	case SetMasterVolume:
 		c.show.Settings.Outputs.Main.VolumeDB = x.DB
 		c.dirty = true

@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"image/color"
 	"math"
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
@@ -14,7 +16,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-// transportBar: GO (da M4), stop tutto, master della sala con meter.
+// transportBar: GO (da M4), stop tutto, stop dei soli audio / visivi,
+// master della sala con meter.
 type transportBar struct {
 	m           *MainWindow
 	next        *widget.Label
@@ -58,6 +61,18 @@ func newTransportBar(m *MainWindow) *transportBar {
 		m.exec(core.CutAll{})
 		m.win.Canvas().Unfocus()
 	})
+
+	// Stop dei soli audio o dei soli visivi, ognuno con il fade-out della sua cue.
+	stopVisual := newTransportButton("", svgStopVisual, ColorStopKind, fyne.NewSize(56, 56), func() {
+		m.exec(core.StopVisual{})
+		m.win.Canvas().Unfocus()
+	})
+	stopAudio := newTransportButton("", svgStopAudio, ColorStopKind, fyne.NewSize(56, 56), func() {
+		m.exec(core.StopAudio{})
+		m.win.Canvas().Unfocus()
+	})
+	gap := canvas.NewRectangle(color.Transparent)
+	gap.SetMinSize(fyne.NewSize(8, 0))
 
 	t.slider = widget.NewSlider(masterMinDB, masterMaxDB)
 	t.slider.Step = 0.5
@@ -121,7 +136,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 		container.NewVBox(layout.NewSpacer(), t.meter, layout.NewSpacer()),
 		t.limiter.root,
 	), layout.NewSpacer())
-	left := container.NewHBox(goBtn, fadeAll, cutAll, container.NewCenter(t.scene))
+	left := container.NewHBox(goBtn, fadeAll, cutAll, gap, stopVisual, stopAudio, container.NewCenter(t.scene))
 	t.root = container.NewBorder(nil, nil, left, master, t.next)
 	return t
 }

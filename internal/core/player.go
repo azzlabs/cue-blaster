@@ -555,6 +555,28 @@ func (p *player) stopAllLocked(cut bool) {
 	p.c.emit(Event{Kind: EvPlayback})
 }
 
+// stopKindLocked ferma, ognuna con il suo fade-out, le cue attive con un
+// visivo (visual) o solo audio, in sala e in cuffia. Le cue già in fade-out
+// non si toccano.
+func (p *player) stopKindLocked(visual bool) {
+	match := func(id string) bool {
+		q, _, _ := p.c.show.FindCue(id)
+		return q != nil && (q.Visual != nil) == visual
+	}
+	for id := range p.cueVoice {
+		if !p.stopping[id] && match(id) {
+			p.stopCueLocked(id)
+		}
+	}
+	pv := p.c.prev
+	for id := range pv.cueVoice {
+		if !pv.stopping[id] && match(id) {
+			pv.stopLocked(id)
+		}
+	}
+	p.c.emit(Event{Kind: EvPlayback})
+}
+
 // ---------------------------------------------------------------- eventi del motore
 
 func (p *player) watch(m Mixer, stop chan struct{}) {

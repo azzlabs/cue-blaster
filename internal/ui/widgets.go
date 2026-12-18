@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"hash/crc32"
 	"image/color"
 	"strings"
 
@@ -146,15 +147,22 @@ func (r *transportRenderer) Refresh() {
 }
 
 // tintedResource restituisce l'icona SVG con "{{c}}" sostituito dal colore.
+// Fyne mette in cache le immagini per nome: il nome dipende dal contenuto,
+// altrimenti due icone dello stesso colore si mostrerebbero uguali.
 func tintedResource(svg string, c color.NRGBA) fyne.Resource {
 	hex := fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
-	return fyne.NewStaticResource("icon"+hex+".svg", []byte(strings.ReplaceAll(svg, "{{c}}", hex)))
+	data := []byte(strings.ReplaceAll(svg, "{{c}}", hex))
+	return fyne.NewStaticResource(fmt.Sprintf("icon-%08x.svg", crc32.ChecksumIEEE(data)), data)
 }
 
 // Icone dei pulsanti del trasporto.
 const (
 	svgStop = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="{{c}}"/></svg>`
 	svgCut  = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19" stroke="{{c}}" stroke-width="3" stroke-linecap="round"/></svg>`
+	// Riquadro con nota e badge di stop: stop delle cue audio.
+	svgStopAudio = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m6.585 5.491c-1.628 0 -2.965 1.337 -2.965 2.965v7.116c0 1.628 1.337 2.967 2.965 2.967h8.138c-0.005 -0.088 -0.007 -0.177 -0.007 -0.266 0 -0.517 0.08 -1.017 0.228 -1.487H6.585c-0.688 0 -1.212 -0.526 -1.212 -1.214v-7.116c0 -0.688 0.524 -1.214 1.212 -1.214h10.775c0.688 0 1.214 0.526 1.214 1.214v4.981c0.354 -0.081 0.723 -0.123 1.101 -0.123 0.22 0 0.438 0.014 0.65 0.042v-4.899c0 -1.628 -1.337 -2.965 -2.965 -2.965zm5.389 3.309v3.795c-0.212 -0.122 -0.458 -0.197 -0.721 -0.197 -0.795 0 -1.438 0.643 -1.438 1.438 0 0.795 0.643 1.44 1.438 1.44 0.795 0 1.44 -0.645 1.44 -1.44v-3.597h1.438v-1.438zm7.702 5.528a3.945 3.945 0 0 0 -3.945 3.945 3.945 3.945 0 0 0 3.945 3.945 3.945 3.945 0 0 0 3.945 -3.945 3.945 3.945 0 0 0 -3.945 -3.945zm-1.262 2.682h2.525v2.525H18.412Z" fill="{{c}}"/></svg>`
+	// Schermo con videocamera e badge di stop: stop delle cue con immagini e video.
+	svgStopVisual = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m6.592 5.491c-1.628 0 -2.965 1.338 -2.965 2.966v7.116c0 1.628 1.337 2.966 2.965 2.966H10.779v1.998h-1.234c-0.464 0 -0.841 0.377 -0.841 0.841 0 0.464 0.377 0.841 0.841 0.841h4.15c0.464 0 0.841 -0.377 0.841 -0.841 0 -0.464 -0.377 -0.841 -0.841 -0.841h-1.234v-1.998h2.269c-0.005 -0.088 -0.007 -0.177 -0.007 -0.266 0 -0.517 0.08 -1.017 0.228 -1.486h-8.358c-0.688 0 -1.213 -0.526 -1.213 -1.213v-7.116c0 -0.688 0.526 -1.214 1.213 -1.214h10.774c0.688 0 1.215 0.527 1.215 1.214v4.98c0.354 -0.081 0.723 -0.123 1.101 -0.123 0.22 0 0.437 0.016 0.65 0.043v-4.899c0 -1.628 -1.338 -2.966 -2.966 -2.966zm2.64 4.295c-0.212 0 -0.385 0.174 -0.385 0.386v3.854c0 0.212 0.173 0.386 0.385 0.386h4.626c0.212 0 0.385 -0.174 0.385 -0.386v-1.349l1.542 1.542v-4.24l-1.542 1.542v-1.349c0 -0.212 -0.173 -0.386 -0.385 -0.386zm10.45 4.542a3.945 3.945 0 0 0 -3.945 3.945 3.945 3.945 0 0 0 3.945 3.945 3.945 3.945 0 0 0 3.945 -3.945 3.945 3.945 0 0 0 -3.945 -3.945zm-1.262 2.683h2.525v2.525h-2.525z" fill="{{c}}"/></svg>`
 )
 
 // fixedWidth avvolge un oggetto dandogli una larghezza fissa.

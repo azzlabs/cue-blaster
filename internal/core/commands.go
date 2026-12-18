@@ -388,6 +388,14 @@ type StopAll struct{}
 // CutAll ferma subito tutte le cue.
 type CutAll struct{}
 
+// StopAudio ferma, ognuna con il suo fade-out, le cue attive senza visivo
+// (in sala e in cuffia): immagini e video restano in onda.
+type StopAudio struct{}
+
+// StopVisual ferma, ognuna con il suo fade-out, le cue attive con un visivo
+// (immagini, video, immagini con audio), in sala e in cuffia.
+type StopVisual struct{}
+
 // SeekCue sposta una cue in riproduzione a Position secondi dall'inizio
 // della voce (cioè dall'inizio del taglio).
 type SeekCue struct {
@@ -484,6 +492,8 @@ func (StopCue) commandName() string                 { return "stop_cue" }
 func (CutCue) commandName() string                  { return "cut_cue" }
 func (StopAll) commandName() string                 { return "stop_all" }
 func (CutAll) commandName() string                  { return "cut_all" }
+func (StopAudio) commandName() string               { return "stop_audio" }
+func (StopVisual) commandName() string              { return "stop_visual" }
 func (SeekCue) commandName() string                 { return "seek_cue" }
 func (SetMasterVolume) commandName() string         { return "set_master_volume" }
 func (SetPreviewVolume) commandName() string        { return "set_preview_volume" }

@@ -13,6 +13,7 @@ var (
 	ColorFading   = color.NRGBA{R: 0xea, G: 0xb3, B: 0x08, A: 0xff} // giallo
 	ColorPlayhead = color.NRGBA{R: 0x3b, G: 0x82, B: 0xf6, A: 0xff} // blu
 	ColorError    = color.NRGBA{R: 0xef, G: 0x44, B: 0x44, A: 0xff} // rosso
+	ColorStopKind = color.NRGBA{R: 0x02, G: 0x84, B: 0xc7, A: 0xff} // azzurro
 )
 
 // PrefLightTheme è la vecchia preferenza del tema chiaro (sostituita da

@@ -40,6 +40,13 @@ Si possono lanciare cue fuori sequenza, anche più insieme: seleziona la cue e p
 
 Gli stessi comandi sono nella barra in basso, accanto a GO: **■** ferma tutto con il fade di panico, **✕** ferma tutto subito (panico).
 
+Subito dopo ci sono due pulsanti azzurri, per fermare solo una parte di quello che va:
+
+- **riquadro con la nota**: ferma solo le cue audio. Immagini e video restano in onda;
+- **schermo con la videocamera**: ferma solo le cue con immagini o video (anche un'immagine con la sua musica).
+
+Ogni cue sfuma con il suo fade-out. Non hanno un tasto di default: puoi assegnarne uno in **Impostazioni → Scorciatoie**, un tasto MIDI in **Controllo esterno**, oppure usare OSC (`/stop/audio`, `/stop/visual`).
+
 `Esc` funziona sempre, anche mentre stai scrivendo in un campo. Uno stop annulla la concatenazione: la cue successiva non parte.
 
 ## Il pannello "In riproduzione"
@@ -65,7 +72,7 @@ Con una seconda uscita audio (una scheda USB, l'uscita cuffie del computer) puoi
 - **Avvia in cuffia** (`Alt+Invio`, menu contestuale o il pulsante nell'inspector) suona la cue selezionata solo in cuffia; di nuovo la ferma. Non sposta il playhead, non fa partire le cue concatenate e non ferma nulla in sala. Nel pannello "In riproduzione" queste voci hanno l'icona della cuffia.
 - **Ascolta inizio / fine** suonano in cuffia invece che in sala.
 - **Ascolta sala** manda in cuffia anche quello che sta suonando in sala (con un piccolo ritardo, circa 40 ms): utile se sei lontano dalle casse o in regia chiusa.
-- **Stop tutto** e lo stop secco di tutto fermano anche la cuffia.
+- **Stop tutto**, lo stop secco di tutto e i due stop azzurri (audio, immagini e video) fermano anche la cuffia.
 
 ## Se qualcosa va storto
 

@@ -161,7 +161,7 @@ func (o *outputs) newWindow(def show.VideoOutput) *outputWindow {
 	w.win.SetPadded(false)
 	w.win.Resize(fyne.NewSize(show.DefaultOutputWidth, show.DefaultOutputHeight))
 	w.win.SetCloseIntercept(w.hide)
-	// Dalla finestra di uscita passano solo GO e panico: gli altri tasti non
+	// Dalla finestra di uscita passano solo GO, pausa e stop: gli altri tasti non
 	// devono modificare lo show per errore.
 	w.win.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { o.m.keys.typed(e.Name, false, true) })
 	return w

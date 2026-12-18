@@ -23,7 +23,7 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 │ Apertura (Atto 1)    ▓▓▓▓▓░░░░ 1:12 −2:28  [▮▮] [■] [✕]  ▮▮▮▯  │ Compressore …    │
 │ Pioggia (Effetti)    ▓▓▓▓▓▓▓▓░ loop        [▮▮] [■] [✕]  ▮▮▯▯  │ Loudness −14.2   │
 ├─────────────────────────────────────────────────────────────────┴──────────────────┤
-│ [  GO  ][■][✕]  prossima: 2 · Ingresso coro         Sala ──●── 0 dB ▮▮▮  Cuffia ─●─ │ trasporto
+│ [  GO  ][■][✕] [♪■][🖥■]  prossima: 2 · Ingresso coro         Sala ──●── 0 dB ▮▮▮  Cuffia ─●─ │ trasporto
 ├────────────────────────────────────────────────────────────────────────────────────┤
 │ Dispositivo: MacBook Speakers · 48 kHz · buffer 512 · voci 2 · ritardi driver 0    │ stato
 └────────────────────────────────────────────────────────────────────────────────────┘
@@ -90,7 +90,7 @@ Sezione **Controllo esterno** (M11, dopo il taglio rapido): il trigger MIDI dell
 
 ### Barra di trasporto
 
-GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop tutto con fade** (fade di panico dello show) e **✕ stop secco di tutto** (panico, senza fade). I tre pulsanti hanno fondo traslucido e bordo nel colore dell'azione (verde, giallo, rosso), leggibili sul tema scuro e chiaro. **Volumi master** sempre visibili:
+GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop tutto con fade** (fade di panico dello show) e **✕ stop secco di tutto** (panico, senza fade). Accanto, staccati di poco, due pulsanti azzurri: **♪■ stop audio** (solo le cue senza visivo: le immagini restano in onda) e **🖥■ stop visivi** (solo le cue con immagini o video), ognuno con il fade-out della cue (vedi [04](04-cue-riproduzione.md#stop-stop-secco-e-panico)). I pulsanti hanno fondo traslucido e bordo nel colore dell'azione (verde, giallo, rosso, azzurro), leggibili sul tema scuro e chiaro. **Volumi master** sempre visibili:
 
 - **Master sala** (uscita principale): fader grande con valore in dB, meter stereo, indicatore del limiter ("LIM" con la riduzione in arancio; avviso giallo "LIM: abbassa il master"; "LIM spento"). Doppio click = torna a 0 dB.
 - **Master cuffia** (preascolto, M10): visibile quando il preascolto è attivo, in una riga sopra il master della sala con lo stesso fader, il meter e l'indicatore del limiter; in fondo alla riga l'interruttore **Ascolta sala** (sala in cuffia), evidenziato quando è acceso.
@@ -128,7 +128,7 @@ Le azioni di show control e di modifica sono **rimappabili** nella scheda **Scor
 - Le combinazioni con `Cmd/Ctrl/Alt` sono scorciatoie: funzionano anche mentre si scrive in un campo; se l'azione ha una voce di menu la combinazione sta nella voce (su macOS la gestisce il menu nativo). Gli altri tasti (anche con `Shift`) valgono solo fuori dai campi e compaiono tra parentesi nelle voci di menu.
 - Durante "Impara" le scorciatoie delle azioni sono sospese, anche nel menu nativo.
 - `Esc` in un campo applica il valore, esce dal campo ed esegue l'azione legata a `Esc`.
-- Dalla finestra di uscita valgono solo GO, pausa di tutto, stop tutto e stop secco di tutto.
+- Dalla finestra di uscita valgono solo GO, pausa di tutto, stop tutto, stop secco di tutto, stop audio e stop visivi.
 - Fisse (non rimappabili): nuovo, apri, salva, salva con nome, annulla/ripeti, taglia/copia/incolla, seleziona tutto, impostazioni e `Cmd/Ctrl+1…9`.
 
 Azioni e default:
@@ -138,6 +138,7 @@ Azioni e default:
 | `Spazio`           | GO                                             |
 | `Esc`              | Stop tutto (due volte: stop secco di tutto)           |
 | —                  | Stop secco di tutto (panico)                   |
+| —                  | Stop audio, stop visivi                        |
 | `F2`               | Rinomina la cue selezionata                    |
 | `Canc` / `⌫`       | Elimina le cue selezionate                     |
 | `⌥↑` / `⌥↓`        | Sposta le cue selezionate                      |

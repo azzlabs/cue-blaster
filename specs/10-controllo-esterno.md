@@ -28,6 +28,8 @@ Tutto passa dal nucleo a comandi, come la UI: valgono le stesse regole (modalit�
 | `/go` | — | GO sulla collezione attiva |
 | `/stop` | — | Stop tutto (fade di panico) |
 | `/panic` | — | Stop secco di tutto |
+| `/stop/audio` | — | Stop delle cue senza visivo, ognuna con il suo fade-out |
+| `/stop/visual` | — | Stop delle cue con immagini o video, ognuna con il suo fade-out |
 | `/pause` | — | Pausa di tutto (come `Shift+P`) |
 | `/playhead/next`, `/playhead/prev` | — | Sposta il playhead |
 | `/playhead` | `s` o `i` numero cue | Playhead sulla cue |
@@ -70,7 +72,7 @@ Mappati nelle impostazioni dell'app (dipendono dal controller, non dallo show), 
 
 | Comando | Tipo |
 | ------- | ---- |
-| GO, Stop tutto, Stop secco di tutto, Pausa di tutto | pulsante |
+| GO, Stop tutto, Stop secco di tutto, Stop audio, Stop visivi, Pausa di tutto | pulsante |
 | Playhead precedente / successivo | pulsante |
 | Collezione precedente / successiva | pulsante |
 | Master sala +1 / −1 dB, Master cuffia +1 / −1 dB | pulsante |

@@ -35,7 +35,7 @@ Sulla finestra di uscita:
 
 - **doppio click** alterna tutto schermo e finestra; il click destro apre lo stesso menu;
 - il puntatore del mouse si nasconde dopo 2 secondi;
-- funzionano solo `Spazio` (GO) ed `Esc` (stop tutto): gli altri tasti vengono ignorati, per non modificare lo show per errore;
+- funzionano solo `Spazio` (GO), `Esc` (stop tutto) e i tasti di pausa e degli altri stop di tutto (stop secco, stop audio, stop visivi), se li hai assegnati: gli altri tasti vengono ignorati, per non modificare lo show per errore;
 - chiuderla la nasconde e ferma le cue che vi erano in onda.
 
 Una finestra mostra **un visivo alla volta**: se parte una cue sulla stessa finestra, quella precedente si ferma e l'immagine passa per il nero (metà del fade-in della nuova per scendere, metà per salire).

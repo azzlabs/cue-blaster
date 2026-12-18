@@ -104,8 +104,12 @@ Con il **preascolto** attivo (vedi [03](03-motore-audio.md#uscite)) una cue si p
 | Stop secco cue | `Shift+S`           | Arresto immediato (rampa anti-click 5 ms)                                             |
 | Stop tutto     | `Esc`, pulsante ■ del trasporto | Tutte le voci, fade globale `panic_fade`                                              |
 | Stop secco tutto (panico) | `Esc` due volte entro 1 s, pulsante ✕ del trasporto | Arresto immediato di tutte le voci                                              |
+| Stop audio     | — (rimappabile), pulsante ♪■ del trasporto | Le cue attive **senza visivo**, ognuna con il suo `fade_out`; immagini e video restano in onda |
+| Stop visivi    | — (rimappabile), pulsante 🖥■ del trasporto | Le cue attive **con un visivo** (immagine, video, immagine + audio), ognuna con il suo `fade_out` |
 | Vai a…         | click o trascinamento sulla barra in "In riproduzione" | Sposta la cue nel punto scelto (micro-rampa); il visivo si riallinea |
 | Pausa / riprendi | `P`               | Sulla cue selezionata; `Shift+P` su tutte le voci: se sono già tutte in pausa le riprende, altrimenti mette in pausa tutto |
+
+Stop audio e stop visivi valgono in sala e in cuffia, non toccano le cue già in fade-out e annullano la concatenazione delle cue che fermano, come uno stop manuale. Una cue immagine + audio è una cue visiva: la ferma lo stop visivi, non lo stop audio. Lo sfondo delle collezioni e delle finestre non è una cue e resta.
 
 Per le cue visive tutte queste azioni valgono anche per il visivo: lo stop porta la finestra al nero con il fade-out della cue, lo stop secco e il panico doppio la portano subito al nero (poi allo sfondo della finestra), la pausa ferma il fotogramma.
 

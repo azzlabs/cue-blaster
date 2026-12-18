@@ -49,5 +49,5 @@ Tutte le azioni di riproduzione e di modifica si possono legare ai tasti che pre
 ✕ toglie la combinazione, ↻ rimette quella di default; in fondo c'è **Ripristina tutte le scorciatoie**. Le combinazioni cambiate sono in evidenza.
 
 - I tasti senza `Cmd/Ctrl` o `Alt` non funzionano mentre stai scrivendo in un campo dell'inspector, tranne `Esc`.
-- Dalla finestra di uscita funzionano solo GO, pausa di tutto, stop tutto e stop secco di tutto.
+- Dalla finestra di uscita funzionano solo GO, pausa di tutto, stop tutto, stop secco di tutto, stop audio e stop visivi.
 - Restano fisse le scorciatoie standard (nuovo, apri, salva, annulla, taglia/copia/incolla, seleziona tutto), `Cmd/Ctrl+,` per le impostazioni e `Cmd/Ctrl+1…9` per le collezioni.

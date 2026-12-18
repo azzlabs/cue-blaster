@@ -136,6 +136,8 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 		m.keys.item("pause_all"),
 		m.keys.item("stop_all"),
 		m.keys.item("cut_all"),
+		m.keys.item("stop_audio"),
+		m.keys.item("stop_visual"),
 		fyne.NewMenuItemSeparator(),
 		refs.scene,
 	)

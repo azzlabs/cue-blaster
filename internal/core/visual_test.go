@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
@@ -355,4 +356,48 @@ func TestMirrorOutputs(t *testing.T) {
 	if n := len(c.Snapshot().Show.Settings.VideoOutputs); n != 4 || !m.IsMirror() || m.Background != nil {
 		t.Fatalf("annulla: %d %+v", n, m)
 	}
+}
+
+func TestStopAudioAndVisual(t *testing.T) {
+	c, eng := newTestCore(t)
+	tones := addTones(t, c, 1)
+	imgs := addImages(t, c, 1)
+	_ = c.Execute(UpdateCues{IDs: append(tones, imgs...), Fields: CueFields{FadeOut: ptr(5.0)}})
+	eventually(t, "pronte", func() bool {
+		s := c.Snapshot()
+		return s.Status[tones[0]] == StatusReady && s.Status[imgs[0]] == StatusReady
+	})
+	_ = c.Execute(ToggleCue{ID: tones[0]})
+	_ = c.Execute(ToggleCue{ID: imgs[0]})
+	render(eng, 0.05)
+	state := func(id string) engine.VoiceState {
+		for _, a := range c.Live() {
+			if a.CueID == id {
+				return a.State
+			}
+		}
+		return 255
+	}
+
+	// Stop degli audio: la traccia sfuma con il suo fade-out, l'immagine resta.
+	if err := c.Execute(StopAudio{}); err != nil {
+		t.Fatal(err)
+	}
+	if state(tones[0]) != engine.StateFadingOut || state(imgs[0]) == engine.StateFadingOut {
+		t.Fatalf("stop audio: %v %v", state(tones[0]), state(imgs[0]))
+	}
+	if v := c.Visuals(); len(v) != 1 || v[0].Stopping {
+		t.Fatalf("il visivo resta in onda: %+v", v)
+	}
+
+	// Stop dei visivi: ora sfuma l'immagine.
+	if err := c.Execute(StopVisual{}); err != nil {
+		t.Fatal(err)
+	}
+	if state(imgs[0]) != engine.StateFadingOut {
+		t.Fatalf("stop visivi: %v", state(imgs[0]))
+	}
+	_ = c.Execute(CutAll{})
+	render(eng, 0.05)
+	eventually(t, "tutto fermo", func() bool { return len(c.Snapshot().Active) == 0 })
 }
