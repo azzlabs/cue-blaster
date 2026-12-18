@@ -3,6 +3,8 @@ package core
 import (
 	"errors"
 	"fmt"
+	"os"
+	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/engine"
@@ -40,6 +42,7 @@ type ActiveCue struct {
 	Compressor   bool    // la cue ha un compressore acceso
 	Loop         bool
 	Preview      bool // voce in cuffia (preascolto)
+	Slideshow    bool // slideshow: avanti e indietro a mano
 }
 
 const prepWorkers = 3
@@ -86,6 +89,13 @@ type player struct {
 
 	visualSeq map[string]uint64 // cue visive attive → ordine di avvio
 	seq       uint64
+	// Slideshow (M11f): immagini lette all'avvio della voce, e numero di
+	// immagini della cartella all'ultima lettura (per l'interfaccia).
+	slides     map[string][]string
+	slideCount map[string]int
+	slideShift map[string]float64   // spostamento dell'immagine a mano (con l'audio)
+	slideFade  map[string]slideFade // cambio a mano in corso
+	now        func() time.Time     // orologio delle dissolvenze a mano (finto nei test)
 
 	cache  *mediacache.Cache
 	tools  VideoTools
@@ -101,20 +111,25 @@ type player struct {
 
 func newPlayer(c *Core) *player {
 	p := &player{
-		c:         c,
-		clips:     map[string]*clipEntry{},
-		cueVoice:  map[string]engine.VoiceID{},
-		voiceCue:  map[engine.VoiceID]string{},
-		offset:    map[engine.VoiceID]float64{},
-		stopping:  map[string]bool{},
-		follows:   map[engine.VoiceID]bool{},
-		launches:  map[string]uint64{},
-		holds:     map[string]engine.VoiceID{},
-		visualSeq: map[string]uint64{},
-		videos:    map[string]*videoAudio{},
-		xsem:      make(chan struct{}, extractWorkers),
-		jobs:      make(chan prepJob, 4096),
-		quit:      make(chan struct{}),
+		c:          c,
+		clips:      map[string]*clipEntry{},
+		cueVoice:   map[string]engine.VoiceID{},
+		voiceCue:   map[engine.VoiceID]string{},
+		offset:     map[engine.VoiceID]float64{},
+		stopping:   map[string]bool{},
+		follows:    map[engine.VoiceID]bool{},
+		launches:   map[string]uint64{},
+		holds:      map[string]engine.VoiceID{},
+		visualSeq:  map[string]uint64{},
+		slides:     map[string][]string{},
+		slideCount: map[string]int{},
+		slideShift: map[string]float64{},
+		slideFade:  map[string]slideFade{},
+		now:        time.Now,
+		videos:     map[string]*videoAudio{},
+		xsem:       make(chan struct{}, extractWorkers),
+		jobs:       make(chan prepJob, 4096),
+		quit:       make(chan struct{}),
 	}
 	for range prepWorkers {
 		go p.worker()
@@ -156,6 +171,9 @@ func (c *Core) SetMixer(m Mixer) {
 	clear(p.stopping)
 	clear(p.follows)
 	clear(p.visualSeq)
+	clear(p.slides)
+	clear(p.slideShift)
+	clear(p.slideFade)
 	clear(p.clips)
 	p.prepareAllLocked()
 	c.mu.Unlock()
@@ -166,6 +184,7 @@ func (c *Core) SetMixer(m Mixer) {
 // resetLocked prepara le cue di uno show appena caricato.
 func (p *player) resetLocked() {
 	clear(p.clips)
+	clear(p.slideCount)
 	p.loud.resetLocked()
 	p.prepareAllLocked()
 }
@@ -197,6 +216,16 @@ func (p *player) trackLocked(q *show.Cue) (track, CueStatus, error) {
 			d = *q.Visual.ImageDuration
 		}
 		return track{silence: d}, StatusReady, nil
+	case q.SlideshowOnly():
+		slides, st, err := p.readSlidesLocked(q)
+		if st != StatusReady {
+			return track{}, st, err
+		}
+		d, ok := q.SlideshowDuration(len(slides))
+		if !ok {
+			d = imageForever
+		}
+		return track{silence: d}, StatusReady, nil
 	case q.Kind() == show.KindVideo:
 		return p.videoTrackLocked(q)
 	}
@@ -223,13 +252,62 @@ func visualMissing(q *show.Cue) bool {
 	if q.Visual == nil || q.Kind() == show.KindVideo { // il video è la traccia: StatusMissing
 		return false
 	}
-	_, _, ok := fileStamp(q.Visual.File)
-	return !ok
+	return !visualExists(q.Visual)
+}
+
+// visualExists dice se il file del visivo (la cartella, per uno slideshow)
+// esiste.
+func visualExists(v *show.Visual) bool {
+	if v.Kind == show.VisualSlideshow {
+		info, err := os.Stat(v.File)
+		return err == nil && info.IsDir()
+	}
+	_, _, ok := fileStamp(v.File)
+	return ok
+}
+
+// readSlidesLocked legge le immagini della cartella di uno slideshow e ne
+// aggiorna il conteggio: StatusMissing se la cartella non c'è, StatusError
+// se non contiene immagini.
+func (p *player) readSlidesLocked(q *show.Cue) ([]string, CueStatus, error) {
+	slides, err := show.SlideshowImages(q.Visual.File)
+	if err != nil {
+		delete(p.slideCount, q.ID)
+		return nil, StatusMissing, ErrMissingFile
+	}
+	p.slideCount[q.ID] = len(slides)
+	if len(slides) == 0 {
+		return nil, StatusError, ErrNoImages
+	}
+	return slides, StatusReady, nil
+}
+
+// RefreshSlides rilegge la cartella di uno slideshow (es. quando lo si
+// seleziona), per mostrarne numero di immagini e durata aggiornati.
+func (c *Core) RefreshSlides(cueID string) {
+	c.mu.Lock()
+	q, _, _ := c.show.FindCue(cueID)
+	if q == nil || !q.IsSlideshow() {
+		c.mu.Unlock()
+		return
+	}
+	before, had := c.play.slideCount[cueID]
+	c.play.prepareLocked(q)
+	after, has := c.play.slideCount[cueID]
+	c.mu.Unlock()
+	if before != after || had != has {
+		c.emit(Event{Kind: EvCueStatus})
+	}
 }
 
 // prepareLocked mette in coda la preparazione della clip di una cue.
 func (p *player) prepareLocked(q *show.Cue) {
 	t, st, err := p.trackLocked(q)
+	if st == StatusReady && q.Kind() == show.KindSlideshowAudio && visualExists(q.Visual) {
+		if _, sst, serr := p.readSlidesLocked(q); sst == StatusError {
+			st, err = sst, serr // cartella senza immagini: la cue non parte
+		}
+	}
 	if st != StatusReady {
 		p.clips[q.ID] = &clipEntry{status: st, err: err}
 		return
@@ -328,7 +406,10 @@ func (p *player) updateAnalysisLocked(cueID string, clip *engine.Clip) {
 	q.Analysis = a
 }
 
-func (p *player) forgetLocked(cueID string) { delete(p.clips, cueID) }
+func (p *player) forgetLocked(cueID string) {
+	delete(p.clips, cueID)
+	delete(p.slideCount, cueID)
+}
 
 // ---------------------------------------------------------------- comandi
 
@@ -353,6 +434,15 @@ func (p *player) startLocked(cueID string) error {
 		return ErrNoAudio
 	}
 	t, st, err := p.trackLocked(q)
+	var slides []string
+	if q.IsSlideshow() && st == StatusReady && visualExists(q.Visual) {
+		var sst CueStatus
+		if slides, sst, err = p.readSlidesLocked(q); sst == StatusError {
+			p.clips[cueID] = &clipEntry{status: StatusError, err: err}
+			p.c.emit(Event{Kind: EvCueStatus})
+			return fmt.Errorf("%s: %w", q.Name, err)
+		}
+	}
 	muted := false
 	switch st {
 	case StatusReady:
@@ -406,7 +496,7 @@ func (p *player) startLocked(cueID string) error {
 	}
 
 	params := voiceParams(q)
-	if q.ImageOnly() {
+	if q.SilentVisual() {
 		params.Loop = false // il silenzio di un'immagine dura quanto l'immagine
 	}
 	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
@@ -439,8 +529,17 @@ func (p *player) startLocked(cueID string) error {
 	}
 	if q.Visual != nil {
 		p.startVisualLocked(q)
+		if slides != nil {
+			p.slides[q.ID] = slides
+		}
+		delete(p.slideShift, q.ID) // un riavvio riparte dalla prima
+		delete(p.slideFade, q.ID)
 		if vmiss {
-			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: immagine non trovata (%s)", q.Name, q.Visual.File)})
+			what := "immagine non trovata"
+			if q.IsSlideshow() {
+				what = "cartella dello slideshow non trovata"
+			}
+			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: %s (%s)", q.Name, what, q.Visual.File)})
 		}
 		if muted {
 			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: audio del video ancora in estrazione, parte muto", q.Name)})
@@ -608,6 +707,9 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 						delete(p.launches, cueID)
 						delete(p.stopping, cueID)
 						delete(p.visualSeq, cueID)
+						delete(p.slides, cueID)
+						delete(p.slideShift, cueID)
+						delete(p.slideFade, cueID)
 					}
 					if ev.Reason == engine.EndError || ev.Reason == engine.EndRejected {
 						name := cueID
@@ -652,11 +754,17 @@ func (p *player) live() []ActiveCue {
 		if q.ImageOnly() && q.Visual.ImageDuration == nil {
 			length = 0 // finché non viene fermata
 		}
+		if q.SlideshowOnly() {
+			if _, ok := q.SlideshowDuration(len(p.slides[cueID])); !ok {
+				length = 0 // in loop: finché non viene fermato
+			}
+		}
 		out = append(out, ActiveCue{
 			CueID: cueID, CollectionID: col.ID, Collection: col.Name,
 			Number: q.Number, Name: q.Name,
 			Position: v.Position, Length: length, FilePos: p.offset[v.ID] + v.Position,
 			State: state, Peak: v.Peak, Reduction: v.Reduction, Compressor: compActive(q), Loop: q.Loop,
+			Slideshow: q.IsSlideshow() && len(p.slides[cueID]) > 0,
 		})
 	}
 	return out

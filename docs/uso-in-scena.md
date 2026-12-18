@@ -51,7 +51,7 @@ Ogni cue sfuma con il suo fade-out. Non hanno un tasto di default: puoi assegnar
 
 ## Il pannello "In riproduzione"
 
-Mostra tutte le cue che suonano, di tutte le collezioni: tempo trascorso e mancante, stato (fade, loop, pausa), meter e pulsanti pausa/stop/stop secco. Cliccando o trascinando sulla barra di avanzamento la cue salta in quel punto; passando col mouse vedi il minutaggio prima di cliccare. Con il compressore acceso c'è anche la riduzione ("rid.").
+Mostra tutte le cue che suonano, di tutte le collezioni: tempo trascorso e mancante, stato (fade, loop, pausa), meter e pulsanti pausa/stop/stop secco. Cliccando o trascinando sulla barra di avanzamento la cue salta in quel punto; passando col mouse vedi il minutaggio prima di cliccare. Con il compressore acceso c'è anche la riduzione ("rid."). Gli slideshow hanno in più **⏮** e **⏭** per passare a mano all'immagine precedente o successiva (vedi [Immagini e video](immagini-e-video.md#slideshow)).
 
 ## Volume della sala e limiter
 

@@ -142,6 +142,26 @@ Dettagli in [08](08-video.md#uscite-specchio-m11e).
 - "Duplica come specchio", "Specchio di" in Proprietà, pannello con gli specchi sotto l'originale; chiusura e eliminazione dell'originale.
 - Test: specchio che segue l'originale (cambio via nero, sfondo della collezione), cue ferme solo quando si chiude l'ultima finestra del gruppo, eliminazione dell'originale.
 
+### M11f — Slideshow
+
+Dettagli in [08](08-video.md#slideshow-m11f). In due passi, provati e salvati separatamente.
+
+#### M11f-1 — Cue slideshow (cambio via nero)
+
+- Modello: visivo `slideshow` con cartella, `slide_duration`, `slide_crossfade`, `slide_loop`; lettura della cartella (filtro immagini, ordine naturale), stato "mancante" / "nessuna immagine"; durata della cue con e senza audio.
+- Nucleo: immagine corrente, successiva e avanzamento della dissolvenza calcolati dalla posizione della voce (pausa e salti compresi), esposti nello stato dei visivi.
+- Gestore dei visivi: un solo player; il cambio d'immagine passa dal nero in `slide_crossfade` su tutti i sistemi.
+- UI: "Aggiungi slideshow…", icona e conteggio in lista, campi dell'inspector, sostituzione e ricollegamento della cartella.
+- Avanti / indietro a mano dal pannello "In riproduzione" (mettono in pausa; pausa riprende l'automatico), azioni globali per tastiera e MIDI, OSC `/slideshow/next|prev`.
+- Test: elenco della cartella (filtri, ordine, cartella vuota o mancante), indice e dissolvenza dalla posizione (loop, fine, con audio, pausa e salto), round-trip JSON, gestore con renderer finto.
+
+#### M11f-2 — Dissolvenza incrociata
+
+- Gestore dei visivi: secondo player e seconda sotto-vista per finestra (e specchio), creati alla prima cue slideshow; pre-caricamento dell'immagine successiva; dissolvenza incrociata con l'opacità delle viste su macOS, via nero con il filtro su Windows e X11 (con il pre-caricamento).
+- `internal/winctl`: seconda vista video nello stesso contenitore (macOS, Windows, X11).
+- Inspector: avviso "Su questo sistema il cambio passa dal nero" dove la dissolvenza vera non c'è.
+- Test: gestore con renderer finto (scambio dei player, pre-caricamento, specchi).
+
 ## v2 — Controllo in rete
 
 Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.

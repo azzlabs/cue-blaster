@@ -6,6 +6,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -47,6 +48,7 @@ var (
 	ErrNoPath       = errors.New("lo show non è ancora stato salvato")
 	ErrNotFound     = errors.New("elemento non trovato")
 	ErrMissingFile  = errors.New("file non trovato")
+	ErrNoImages     = errors.New("nessuna immagine nella cartella")
 	ErrNoAudio      = errors.New("uscita audio non disponibile")
 	ErrNoCollection = errors.New("nessuna collezione")
 	ErrLocked       = errors.New("modalità scena: modifiche bloccate")
@@ -156,6 +158,9 @@ type Snapshot struct {
 	// PreviewOn: preascolto acceso; PreviewActive: cue che suonano in cuffia.
 	PreviewOn     bool
 	PreviewActive map[string]bool
+	// Slides: cue slideshow → numero di immagini nella cartella (all'ultima
+	// lettura).
+	Slides map[string]int
 }
 
 // Snapshot restituisce una copia dello stato.
@@ -177,6 +182,7 @@ func (c *Core) Snapshot() Snapshot {
 		Analysis:  c.play.loud.progressLocked(),
 
 		Extracting: c.play.extractProgressLocked(),
+		Slides:     maps.Clone(c.play.slideCount),
 
 		PreviewOn:     c.prev.mixer != nil,
 		PreviewActive: c.prev.activeCopy(),
@@ -216,6 +222,8 @@ func (c *Core) Execute(cmd Command) error {
 			return ErrLocked
 		}
 		return c.openShow(x.Path, x.Recover)
+	case StepSlideshow:
+		return c.stepSlideshow(x)
 	case SeekCue:
 		if x.Preview {
 			return c.prev.seek(x.ID, x.Position)
@@ -286,6 +294,8 @@ func (c *Core) Execute(cmd Command) error {
 		return nil
 	case AddFiles:
 		return c.addFilesLocked(x)
+	case AddSlideshow:
+		return c.addSlideshowLocked(x)
 	case RemoveCues:
 		return c.doLocked(opDeleteCues{ids: x.IDs}, "")
 	case MoveCue:
@@ -593,6 +603,32 @@ func (c *Core) addFilesLocked(x AddFiles) error {
 		return &IgnoredFilesError{Files: ignored}
 	}
 	return nil
+}
+
+func (c *Core) addSlideshowLocked(x AddSlideshow) error {
+	col, _ := c.show.Collection(x.CollectionID)
+	if col == nil {
+		if len(c.show.Collections) == 0 {
+			return ErrNoCollection
+		}
+		col = c.show.Collections[0]
+	}
+	if info, err := os.Stat(x.Folder); err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: %s non è una cartella", ErrInvalid, x.Folder)
+	}
+	at := len(col.Cues)
+	if x.AfterCueID != "" {
+		if i := col.IndexOf(x.AfterCueID); i >= 0 {
+			at = i + 1
+		}
+	}
+	q := c.show.NewSlideshowCue(col.NextNumber(), filepath.Base(x.Folder), x.Folder, c.defaults.Cue)
+	g := opGroup{}
+	if o := c.ensureOutputOp(); o != nil {
+		g = append(g, o) // la prima cue visiva crea "Uscita 1"
+	}
+	g = append(g, opInsertCues{colID: col.ID, index: at, cues: []*show.Cue{q}})
+	return c.doLocked(g, "")
 }
 
 // expandPaths espande le cartelle (un livello, in ordine alfabetico) e separa

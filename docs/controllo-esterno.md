@@ -30,7 +30,7 @@ Buono a sapersi:
 
 ### Comandi globali
 
-In **Impostazioni → Controllo esterno → Comandi globali MIDI** puoi legare a un tasto GO, stop tutto, panico, stop audio, stop visivi, pausa, playhead, cambio di collezione, volume della sala e della cuffia. Per i **fader** della sala e della cuffia serve un controller continuo (CC): in fondo corsa è −∞, in cima +6 dB.
+In **Impostazioni → Controllo esterno → Comandi globali MIDI** puoi legare a un tasto GO, stop tutto, panico, stop audio, stop visivi, slideshow avanti e indietro, pausa, playhead, cambio di collezione, volume della sala e della cuffia. Per i **fader** della sala e della cuffia serve un controller continuo (CC): in fondo corsa è −∞, in cima +6 dB.
 
 Questi legami dipendono dal controller, non dallo show: valgono per tutti gli show. Se un tasto è sia un comando globale sia il trigger di una cue, vince il comando globale.
 
@@ -45,6 +45,7 @@ OSC è spento finché non lo attivi in **Impostazioni → Controllo esterno → 
 | `/go` | GO sulla collezione aperta |
 | `/stop`, `/panic` | Stop tutto, stop secco di tutto |
 | `/stop/audio`, `/stop/visual` | Ferma solo le cue audio, o solo quelle con immagini e video, ognuna con il suo fade-out |
+| `/slideshow/next`, `/slideshow/prev` | Immagine successiva / precedente dell'ultimo slideshow avviato (lo mette in pausa) |
 | `/pause` | Pausa / riprendi tutto |
 | `/playhead/next`, `/playhead/prev` | Sposta il playhead |
 | `/playhead "3"` | Playhead sulla cue numero 3 |

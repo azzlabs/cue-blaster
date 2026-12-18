@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -197,5 +198,68 @@ func TestMirrors(t *testing.T) {
 	}
 	if m := s.MirrorsOf("p"); len(m) != 1 || m[0] != "m" {
 		t.Fatalf("specchi: %v", m)
+	}
+}
+
+func TestSlideshow(t *testing.T) {
+	// Ordine naturale, senza maiuscole.
+	names := []string{"img10.png", "IMG2.png", "img1.png", "b.png", "a01.png", "a1.png"}
+	slices.SortFunc(names, naturalCompare)
+	if want := []string{"a01.png", "a1.png", "b.png", "img1.png", "IMG2.png", "img10.png"}; !slices.Equal(names, want) {
+		t.Fatalf("ordine: %v", names)
+	}
+
+	// Immagine corrente, successiva e dissolvenza dalla posizione.
+	for _, c := range []struct {
+		pos     float64
+		n       int
+		loop    bool
+		cur, nx int
+		x       float64
+	}{
+		{0, 3, true, 0, 1, 0},
+		{4.5, 3, true, 0, 1, 0.5},  // a metà della dissolvenza (5 s, 1 s)
+		{5, 3, true, 1, 2, 0},      // cambio fatto
+		{14.5, 3, true, 2, 0, 0.5}, // dall'ultima alla prima
+		{15.2, 3, true, 0, 1, 0},
+		{14.5, 3, false, 2, -1, 0}, // senza loop l'ultima resta
+		{99, 3, false, 2, -1, 0},
+		{4.5, 1, true, 0, -1, 0}, // una sola immagine: niente dissolvenze
+	} {
+		cur, nx, x := SlideAt(c.pos, c.n, 5, 1, c.loop)
+		if cur != c.cur || nx != c.nx || math.Abs(x-c.x) > 1e-9 {
+			t.Errorf("SlideAt(%v, %d, loop %v) = %d %d %v", c.pos, c.n, c.loop, cur, nx, x)
+		}
+	}
+
+	// Default e limiti dei tempi.
+	v := &Visual{Kind: VisualSlideshow}
+	if d, xf, loop := v.SlideTiming(); d != 5 || xf != 1 || !loop {
+		t.Fatalf("default: %v %v %v", d, xf, loop)
+	}
+	d, x, no := 0.2, 3.0, false
+	v.SlideDuration, v.SlideCrossfade, v.SlideLoop = &d, &x, &no
+	if d, xf, loop := v.SlideTiming(); d != MinSlideDuration || xf != MinSlideDuration/2 || loop {
+		t.Fatalf("limiti: %v %v %v", d, xf, loop)
+	}
+
+	// Round-trip con la cartella relativa allo show.
+	dir := t.TempDir()
+	s := New("S", "C")
+	q := s.NewSlideshowCue("1", "Foto", filepath.Join(dir, "foto"), CueDefaults{})
+	q.Visual.SlideDuration, q.Visual.SlideLoop = &d, &no
+	s.Collections[0].Cues = append(s.Collections[0].Cues, q)
+	path := filepath.Join(dir, "s"+Extension)
+	if err := Save(s, path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := got.Collections[0].Cues[0]
+	if g.Kind() != KindSlideshow || g.Visual.File != "foto" ||
+		*g.Visual.SlideDuration != d || *g.Visual.SlideLoop || g.Visual.SlideCrossfade != nil {
+		t.Fatalf("round-trip: %+v", g.Visual)
 	}
 }

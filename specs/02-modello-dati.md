@@ -126,14 +126,17 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 
 | Campo            | Tipo            | Default       | Descrizione                                                                               |
 | ---------------- | --------------- | ------------- | ----------------------------------------------------------------------------------------- |
-| `kind`           | enum            | dal file      | `image`, `video`                                                                          |
-| `file`           | string          |               | Stesse regole dei percorsi di `audio_file`                                                |
+| `kind`           | enum            | dal file      | `image`, `video`, `slideshow` (M11f)                                                      |
+| `file`           | string          |               | Stesse regole dei percorsi di `audio_file`; per `slideshow` è una **cartella**            |
 | `output`         | string \| null  | `null`        | ID della finestra di uscita; `null` = la prima definita                                   |
 | `image_duration` | float s \| null | `null`        | Solo immagini senza audio: durata; `null` = finché non viene fermata                      |
 | `fit`            | enum \| null    | `null`        | `contain`, `cover`, `stretch`; `null` = default della finestra                            |
 | `use_video_audio` | bool           | `true`        | Solo video: usa la traccia audio del video                                                |
 | `framing`        | Framing \| null | `null`        | Inquadratura; `null` = quella della finestra di uscita                                     |
 | `brightness`     | float \| null   | `null`        | Luminosità massima 0…1; `null` = 1. I fade lavorano sotto questo livello                   |
+| `slide_duration` | float s \| null | `null`        | Solo slideshow: tempo per immagine, dissolvenza compresa; `null` = 5 s (minimo 0,5)        |
+| `slide_crossfade` | float s \| null | `null`       | Solo slideshow: dissolvenza incrociata; `null` = 1 s; al massimo metà di `slide_duration`  |
+| `slide_loop`     | bool \| null    | `null`        | Solo slideshow: ricomincia dopo l'ultima immagine; `null` = sì                             |
 
 ### Analysis (cache)
 

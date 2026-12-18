@@ -14,11 +14,13 @@ Una cue ha fino a due media (vedi [02](02-modello-dati.md#cue)): un **audio** e 
 | —             | video   | **video**          | Quella del video (tagliata). L'audio del video, se presente, è la traccia audio della cue |
 | —             | immagine | **immagine**      | `image_duration` secondi, oppure **finché non viene fermata** (`null`)            |
 | file audio    | immagine | **immagine + audio** | Quella della traccia audio: l'immagine resta per tutta la durata, con gli stessi punti e fade |
+| —             | slideshow | **slideshow**    | `slide_count × slide_duration` se non va in loop, altrimenti **finché non viene fermata** (vedi [Slideshow](#slideshow-m11f)) |
+| file audio    | slideshow | **slideshow + audio** | Quella della traccia audio: le immagini scorrono col loro tempo sopra la musica |
 | file audio    | video   | ⏭ Fase 2           | (audio esterno su un video, es. musica su un video muto)                          |
 
 Conseguenze:
 
-- con immagini a durata fissa e concatenazione `after` si ottiene uno **slideshow**;
+- con immagini a durata fissa e concatenazione `after` si ottiene uno slideshow con cambio via nero; la cue **slideshow** (M11f) fa lo stesso da una cartella, in una sola cue, con dissolvenza incrociata;
 - volume, livellamento, compressore e meter valgono per la traccia audio della cue, qualunque sia la sua origine (file audio o audio del video);
 - il taglio rapido si applica alla cue: per una cue video taglia insieme immagine e audio.
 
@@ -115,6 +117,53 @@ Una finestra può essere **specchio** di un'altra (`mirror_of`): mostra sempre g
 - Ogni finestra ha il suo player libVLC, sincronizzato per conto suo sul clock audio (stessa regola dell'originale, scarto entro ~40 ms tra le due): il video viene decodificato una volta per finestra.
 - Nel pannello lo specchio appare sotto il suo originale ("↳ specchio di Proiettore"), con la stessa cue in onda; "Identifica" mostra anche "specchio di …".
 
+### Slideshow (M11f)
+
+Una cue **slideshow** mostra in sequenza le immagini di una **cartella**, con **dissolvenza incrociata** tra un'immagine e la successiva.
+
+**Cartella e immagini**
+
+- La cue salva solo la **cartella** (`visual.file`, stesse regole dei percorsi degli altri file). Le immagini si leggono dalla cartella **ogni volta che la cue parte** (e all'apertura dello show e quando la si seleziona, per mostrarne numero e durata): aggiungendo o togliendo file nella cartella lo slideshow cambia senza toccare lo show.
+- Si prendono i file della cartella con estensione da immagine (vedi [Formati](#formati)), **senza sottocartelle**, ignorando i file nascosti; ordine per **nome**, con i numeri in ordine naturale (`2.jpg` prima di `10.jpg`).
+- Cartella mancante: la cue è "file mancante" come le altre (si ricollega con **Ricollega file mancanti** o dall'inspector). Cartella senza immagini: la cue è in errore ("nessuna immagine nella cartella") e non parte.
+- Una sola immagine: resta ferma per tutta la cue, senza dissolvenze interne.
+
+**Tempi**
+
+| Campo | Default | Descrizione |
+| ----- | ------- | ----------- |
+| `slide_duration` | 5 s | Quanto resta ogni immagine, dissolvenza compresa (minimo 0,5 s) |
+| `slide_crossfade` | 1 s | Durata della dissolvenza incrociata; limitata alla metà di `slide_duration`; 0 = cambio secco |
+| `slide_loop` | sì | Arrivata all'ultima immagine ricomincia dalla prima |
+
+- L'immagine *i* occupa l'intervallo `[i × slide_duration, (i+1) × slide_duration)` della posizione della cue; la dissolvenza verso la successiva occupa la **fine** del suo intervallo. La posizione è quella della voce della cue nel motore (traccia audio o traccia silenziosa, come per le immagini), quindi **pausa e "Vai a…"** funzionano come per le altre cue: dopo un salto si mostra subito l'immagine giusta, senza dissolvenza.
+- **Senza audio**: con `slide_loop` la cue dura finché non viene fermata (∞ in lista); senza, dura `n × slide_duration` e poi finisce (fade-out compreso nella coda, come un'immagine a durata fissa), quindi può concatenare la successiva. Inizio e fine (taglio rapido) non si usano, come per le immagini.
+- **Con audio** (`audio_file`): la durata è quella della traccia, con i suoi punti e fade; le immagini scorrono col loro tempo dall'inizio della voce. Con `slide_loop` ricominciano se finiscono prima della musica; senza, l'ultima immagine resta fino alla fine della traccia.
+- Fade-in e fade-out della cue sono, come per gli altri visivi, dissolvenze **al nero** dell'intero slideshow; la luminosità e l'inquadratura della cue valgono per tutte le immagini, così come l'adattamento.
+- Il cambio da o verso un altro visivo sulla stessa finestra resta **via nero** (vedi sopra).
+
+**Dissolvenza incrociata: due player per finestra**
+
+- Ogni finestra di uscita (e ogni specchio) ha **due player libVLC** su due sotto-viste sovrapposte, grandi uguali e con la stessa inquadratura. Uno mostra l'immagine corrente; l'altro ha già caricata, in pausa, la successiva. Al momento della dissolvenza la vista di sopra sale da opacità 0 a 1 in `slide_crossfade`; finita la dissolvenza i ruoli si scambiano e il player libero carica l'immagine dopo.
+- **macOS**: dissolvenza incrociata vera, con l'opacità delle viste (esatta, come i fade).
+- **Windows e X11**: le finestre figlie non si fondono in trasparenza, quindi il cambio d'immagine avviene **via nero** in `slide_crossfade` (metà a scendere, metà a salire), con il filtro di luminosità di libVLC. Il pre-caricamento nel secondo player evita comunque attese al cambio. L'inspector lo segnala sotto il campo ("Su questo sistema il cambio passa dal nero").
+- Il secondo player si crea solo quando serve (prima cue slideshow sulla finestra) e resta fino alla chiusura dello show; gli altri visivi continuano a usare solo il primo.
+
+**Interfaccia**
+
+- **Aggiungi slideshow…** (menu Modifica, accanto ad "Aggiungi cartella…", e pulsante **Slideshow…** sopra la lista): si sceglie una cartella; nasce una cue slideshow chiamata come la cartella, dopo la cue selezionata, sulla prima finestra (che viene creata se non ce ne sono, come per la prima immagine). Trascinando una cartella nella lista si continua ad aggiungerne i file uno per uno.
+- In lista: icona dello slideshow e durata (∞ in loop senza audio, `n × slide_duration` senza loop).
+- Inspector, sezione **Slideshow** (titolo della sezione Visivo quando la selezione è fatta solo di slideshow): cartella con il numero di immagini, **Cambia cartella…**, **Per immagine**, **Dissolvenza**, **Ricomincia alla fine**; poi finestra, adattamento, inquadratura e luminosità come per gli altri visivi. Selezionando uno slideshow la cartella si rilegge, così numero e durata sono aggiornati. Le modifiche ai tempi valgono dal vivo per l'immagine mostrata (ricalcolata dalla posizione); la durata di uno slideshow senza loop già in onda cambia al prossimo avvio.
+- **Avanti e indietro a mano**: nel pannello "In riproduzione" la riga di uno slideshow ha i pulsanti **⏮ Indietro** e **⏭ Avanti** accanto a pausa e stop. Premuti, mettono la cue **in pausa** (lo scorrimento automatico si ferma) e passano all'immagine precedente o successiva con la stessa dissolvenza del cambio automatico. **Pausa** di nuovo riprende lo scorrimento automatico **dall'immagine mostrata**, con il suo tempo pieno.
+  - Si parte dall'immagine che si vede: durante una dissolvenza, da quella che sta arrivando se ha già superato la metà.
+  - Con "Ricomincia alla fine" si gira in tondo (avanti dall'ultima va alla prima); senza, ci si ferma alla prima e all'ultima.
+  - Senza audio il salto sposta la posizione della voce all'inizio dell'immagine scelta (come "Vai a…"): la durata della cue e la sua fine restano coerenti. In pausa la cue non finisce da sola, quindi resta finché non la si ferma o la si riprende.
+  - Con audio la musica non si sposta (resta in pausa con la cue): cambia solo l'immagine, e alla ripresa le immagini proseguono da quella scelta.
+  - Scorciatoie, MIDI e OSC: le azioni globali **Slideshow: avanti / indietro** (senza tasto di default, mappabili in Scorciatoie e nei comandi globali MIDI) e gli indirizzi OSC `/slideshow/next`, `/slideshow/prev` agiscono sull'**ultimo slideshow avviato** tra quelli in riproduzione.
+- Una cue slideshow può avere un file audio: **Aggiungi audio…** nell'intestazione dell'inspector, come per le immagini. Su una cue audio, **Slideshow…** nella sezione Immagine la rende uno slideshow + audio. Un'immagine non diventa slideshow dall'inspector: si crea una cue nuova.
+
+⏭ Fase 2: slideshow come sfondo della collezione; ordine casuale; tempo per immagine calcolato sulla durata della musica; sottocartelle; effetti di movimento (Ken Burns).
+
 ### Sfondo della collezione
 
 Ogni collezione può avere uno **sfondo**: un'immagine o un video (in loop, muto, non sincronizzato con nessun audio), su una finestra di uscita (default la prima). Si imposta dal menu contestuale della collezione (**Sfondo…**: file, finestra, togli); se lo show non ha finestre ne crea una, come la prima cue visiva.
@@ -124,7 +173,7 @@ Ogni collezione può avere uno **sfondo**: un'immagine o un video (in loop, muto
 - Nel gestore dei visivi è un visivo di fondo con priorità minima: una cue visiva che parte lo porta al nero (metà del suo fade-in) e sale; quando la cue finisce lo sfondo risale dal nero in 0,5 s. Il pannello "Uscite video" non lo conta come "in onda".
 - Su un sistema senza libVLC lo sfondo della collezione non si vede.
 
-⏭ Fase 2: inquadratura animata (spostamenti e zoom nel tempo), rotazione, correzione trapezoidale; dissolvenza incrociata tra due visivi (due player sovrapposti per finestra), livelli sovrapposti (logo sopra video), audio esterno su video.
+⏭ Fase 2: inquadratura animata (spostamenti e zoom nel tempo), rotazione, correzione trapezoidale; dissolvenza incrociata tra due cue visive diverse (i due player per finestra ci sono dalla M11f, solo per lo slideshow), livelli sovrapposti (logo sopra video), audio esterno su video.
 
 ## Pannello "Uscite video"
 
@@ -155,6 +204,8 @@ Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **p
 - **Luminosità e dissolvenze**: il gestore moltiplica l'inviluppo per la luminosità della cue. Su **macOS** il risultato è l'opacità della vista del video sopra il contenitore nero (`alphaValue`): esatta per ogni contenuto, fatta dal compositore, e il filtro di libVLC resta spento (i fotogrammi decodificati in hardware vanno diretti allo schermo). Su **Windows e X11** le finestre figlie non hanno un'opacità utilizzabile con il video e si usa il filtro `adjust` di libVLC, ma non con la sola luminosità: quella sottrae una costante alla luma, schiaccia le ombre sul nero (contorni) e lascia la crominanza piena. Si usano contrasto k e una luminosità che compensa, così che Y' = 16 + k·(Y−16) (scala attorno al nero del range video), e saturazione k; a k = 0 la luma va a 0. È esatto in decodifica software; con la decodifica hardware libVLC può usare un'altra implementazione del filtro, da verificare sul campo. `Core.Visuals()` riporta inquadratura effettiva (della cue o della finestra) e luminosità, così le modifiche dall'inspector arrivano al prossimo tick (60 Hz).
 - **Specchi**: il nucleo continua a ragionare solo sugli originali (un visivo per finestra, cue che si fermano); il gestore dei visivi riceve la mappa specchio → originale e su ogni specchio riproduce quello che va sull'originale, pre-caricamento compreso.
 - **Un visivo per finestra**: lo decide il nucleo (all'avvio di una cue visiva ferma, con il loro fade-out, le altre cue visive sulla stessa finestra; `Core.Visuals()` riporta le cue visive attive con un numero d'ordine). Il cambio via nero lo fa il gestore dei visivi: il precedente va al nero in metà del fade-in del nuovo, il nuovo sale nell'altra metà, poi conta l'inviluppo della sua voce. Una cue che si sta fermando non torna in onda.
+- **Slideshow a mano**: il nucleo tiene per ogni slideshow in onda uno spostamento (secondi aggiunti alla posizione della voce per scegliere l'immagine, usato solo con l'audio) e, durante un cambio a mano, l'immagine di partenza con l'istante del cambio: la dissolvenza a mano va sull'orologio del sistema, perché la voce è in pausa. Il gestore dei visivi riceve come sempre corrente, successiva e avanzamento.
+- **Slideshow (M11f)**: il nucleo legge la cartella (`show.SlideshowImages`) all'avvio della cue e tiene l'elenco nella voce; `Core.Visuals()` riporta per uno slideshow l'immagine corrente, la successiva e l'avanzamento della dissolvenza (0…1), calcolati dalla posizione della voce: il gestore dei visivi non ha un suo orologio, così pausa e salti restano coerenti con l'audio. Il gestore tiene per ogni uscita una coppia di player (`A`/`B`): quello "sopra" fa la dissolvenza, quello "sotto" resta pieno; il renderer di un'immagine non deve sincronizzarsi con nulla. Il secondo player e la sua sotto-vista (`winctl.VideoView` con una seconda vista video nello stesso contenitore) nascono alla prima cue slideshow sulla finestra.
 - **Tutto schermo "da proiettore"**: non si usa il tutto schermo nativo (su macOS crea uno Space, anima e con "Spazi separati" disattivato oscura gli altri schermi, compreso quello dell'operatore). La finestra diventa senza bordi, grande quanto lo schermo e, su macOS, sopra barra dei menu e Dock (`winctl.SetFullscreen`); su X11 si aggiunge `_NET_WM_STATE_FULLSCREEN`.
 - **Stato delle finestre**: schermo, geometria, bordi e tutto schermo si salvano nello show (`SetVideoOutputWindow`) ma non entrano nella cronologia e si possono cambiare anche in modalità scena. La geometria si salva solo quando la finestra viene spostata o ridimensionata (controllo ogni secondo), non quando l'app la posiziona all'apertura. Nome, adattamento, sfondo e "apri con lo show" sono modifiche normali, annullabili.
 - **Cue video**: la traccia è l'audio estratto (o il silenzio, vedi sopra); l'analisi (durata, loudness, forma d'onda) si basa su dimensione e data del **video**, così rigenerare la cache non rende vecchie le misure. Senza libVLC una cue video è "non disponibile" (`StatusUnavailable`), a meno che il suo audio sia già nella cache: allora suona, a finestra nera, come le immagini.

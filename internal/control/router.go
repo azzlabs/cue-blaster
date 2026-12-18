@@ -31,7 +31,7 @@ type Host interface {
 // Comandi globali mappabili su MIDI (vedi specs/10-controllo-esterno.md#comandi-globali-midi).
 // Gli id dei pulsanti sono quelli delle scorciatoie da tastiera.
 var GlobalActions = []string{
-	"go", "stop_all", "cut_all", "stop_audio", "stop_visual", "pause_all",
+	"go", "stop_all", "cut_all", "stop_audio", "stop_visual", "pause_all", "slide_prev", "slide_next",
 	"playhead_up", "playhead_down", "collection_prev", "collection_next",
 	"master_up", "master_down", "preview_up", "preview_down", "preview_room",
 	FaderMaster, FaderPreview,
@@ -284,6 +284,10 @@ func (r *Router) osc(m OSCMessage) (string, error) {
 		return action("stop_audio")
 	case len(parts) == 2 && parts[0] == "stop" && parts[1] == "visual":
 		return action("stop_visual")
+	case len(parts) == 2 && parts[0] == "slideshow" && parts[1] == "next":
+		return action("slide_next")
+	case len(parts) == 2 && parts[0] == "slideshow" && parts[1] == "prev":
+		return action("slide_prev")
 	case len(parts) == 1 && parts[0] == "panic":
 		return action("cut_all")
 	case len(parts) == 1 && parts[0] == "pause":

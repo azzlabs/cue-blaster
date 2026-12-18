@@ -9,11 +9,13 @@ Immagini e video sono cue come le altre: stanno nelle collezioni, partono con GO
 | **Immagine**       | Aggiungi un file PNG, JPEG, WebP, BMP o GIF                    | La **durata** scelta nell'inspector, o finché non la fermi (∞) |
 | **Immagine + audio** | Su una cue audio: **Aggiungi immagine…** nell'inspector. Su una cue immagine: **Aggiungi audio…** | Quanto la traccia audio                       |
 | **Video**          | Aggiungi un file MP4, MOV, MKV, WebM, AVI, MPG, MTS, WMV, OGV   | Quanto il video (con inizio e fine del taglio rapido)          |
+| **Slideshow**      | **Slideshow…** sopra la lista (o **Modifica → Aggiungi slideshow…**) e scegli una cartella | Finché non lo fermi, oppure numero di immagini × tempo per immagine |
+| **Slideshow + audio** | Su uno slideshow: **Aggiungi audio…**. Su una cue audio: **Slideshow…** nella sezione Immagine | Quanto la traccia audio                  |
 
-Nella lista un'icona distingue immagini, immagini con audio e video.
+Nella lista un'icona distingue immagini, immagini con audio, video e slideshow.
 
 - **Fade**: il fade-in sale dal nero, il fade-out scende al nero, con gli stessi tempi dell'audio. Pausa, stop e panico valgono anche per l'immagine.
-- **Slideshow**: immagini con una durata e **Avvia la successiva a fine cue**.
+- **Slideshow**: vedi [sotto](#slideshow). In alternativa, più cue immagine con una durata e **Avvia la successiva a fine cue**.
 - **Audio dei video**: viene estratto in background quando aggiungi il video (la cue mostra "Estrazione audio …%", di solito pochi secondi). Da lì in poi è una traccia come le altre: volume, livellamento, compressore, taglio e forma d'onda. Per un video da tenere muto togli **Usa l'audio del video**. Se avvii un video prima che l'estrazione sia finita parte muto, con un avviso.
 - **Adattamento**: *contain* mostra tutta l'immagine con bande nere, *cover* riempie la finestra tagliando i bordi, *stretch* la deforma. Di default vale quello della finestra.
 - **Posizione e zoom**: spostano e ridimensionano il visivo nella finestra, dopo l'adattamento. La posizione è in % della finestra (X verso destra, Y verso il basso, da −100 a 100), lo zoom va da 10 a 1000 %. Sopra il 100 % le parti fuori dalla finestra si tagliano; sotto, attorno al visivo resta il nero. Finché non li cambi vale l'inquadratura della finestra; **Usa quella della finestra** ci torna.
@@ -22,6 +24,21 @@ Nella lista un'icona distingue immagini, immagini con audio e video.
 Posizione, zoom e luminosità si vedono **subito** sul visivo in onda: regolali guardando l'uscita. Sui campi di posizione e zoom funziona anche la **rotella** del mouse (o il trackpad): 1 % per scatto, 10 % tenendo premuto `Maiuscole`; sul cursore della luminosità 5 % per scatto. Come le altre modifiche si annullano con `Cmd/Ctrl+Z`.
 
 Il consiglio per i video: **H.264 in MP4** è il formato più leggero da decodificare; il ProRes va bene ma pesa molto sul disco.
+
+## Slideshow
+
+Una cue slideshow mostra una dopo l'altra le immagini di una **cartella**, con una dissolvenza tra l'una e l'altra.
+
+- Le immagini si rileggono dalla cartella **ogni volta che lo slideshow parte**: per aggiornare le foto basta aggiungerle o toglierle dalla cartella, senza toccare lo show. Vanno in ordine di nome, con i numeri in ordine naturale (`2.jpg` prima di `10.jpg`). Sottocartelle e file nascosti si ignorano.
+- Nell'inspector, sezione **Slideshow**: la cartella con il numero di immagini, **Cambia cartella…**, **Per immagine** (quanto resta ogni immagine, dissolvenza compresa; default 5 s), **Dissolvenza** (default 1 s, al massimo metà del tempo per immagine; 0 = cambio secco) e **Ricomincia alla fine**.
+- Con **Ricomincia alla fine** lo slideshow gira finché non lo fermi (∞ in lista). Senza, finisce dopo l'ultima immagine e può far partire la cue successiva.
+- Con una **traccia audio** la cue dura quanto la musica e le immagini scorrono col loro tempo: se finiscono prima ricominciano, oppure (senza "Ricomincia alla fine") resta l'ultima.
+- Pausa e "Vai a…" funzionano come per le altre cue: dopo un salto compare subito l'immagine giusta.
+- **A mano**: nel pannello "In riproduzione" la riga dello slideshow ha **⏮** e **⏭**. Mettono lo slideshow in pausa e passano all'immagine precedente o successiva, con la dissolvenza. Premi **pausa** per far ripartire lo scorrimento automatico dall'immagine che vedi. Con "Ricomincia alla fine" si gira in tondo, senza ci si ferma alla prima e all'ultima. In pausa uno slideshow non finisce da solo; con la musica, anche la musica resta in pausa (e non si sposta: cambia solo l'immagine).
+- Gli stessi comandi, sull'ultimo slideshow avviato, si possono legare a un tasto (**Impostazioni → Scorciatoie**, "Slideshow: immagine precedente / successiva"), a un tasto MIDI o arrivare via OSC (`/slideshow/prev`, `/slideshow/next`).
+- Fade-in e fade-out della cue, adattamento, posizione, zoom e luminosità valgono per tutto lo slideshow.
+- Per ora il cambio d'immagine passa dal **nero** (metà della dissolvenza a scendere, metà a salire). La dissolvenza incrociata vera arriverà con un prossimo aggiornamento.
+- Una cartella spostata si ritrova con **Ricollega file mancanti**; una cartella senza immagini segna la cue in errore e non la fa partire.
 
 ## Finestre di uscita
 

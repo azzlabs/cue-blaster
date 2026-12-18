@@ -84,7 +84,8 @@ func newCueList(m *MainWindow) *cueList {
 	l.title = widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	addFile := widget.NewButtonWithIcon(i18n.T("cues.add_file"), theme.FileAudioIcon(), m.addFilesDialog)
 	addFolder := widget.NewButtonWithIcon(i18n.T("cues.add_folder"), theme.FolderOpenIcon(), m.addFolderDialog)
-	header := container.NewBorder(nil, nil, nil, container.NewHBox(addFile, addFolder), l.title)
+	addSlides := widget.NewButtonWithIcon(i18n.T("cues.add_slideshow"), slideshowIcon, m.addSlideshowDialog)
+	header := container.NewBorder(nil, nil, nil, container.NewHBox(addFile, addFolder, addSlides), l.title)
 
 	l.list = widget.NewList(
 		func() int {
@@ -234,14 +235,21 @@ func (r *cueRow) bind(q *show.Cue) {
 	case show.KindVideo:
 		r.kind.SetResource(theme.MediaVideoIcon())
 		r.kind.Show()
+	case show.KindSlideshow, show.KindSlideshowAudio:
+		r.kind.SetResource(slideshowIcon)
+		r.kind.Show()
 	default:
 		r.kind.SetResource(theme.MediaMusicIcon())
 		r.kind.Show()
 	}
-	switch d, ok := q.Duration(); {
+	d, ok := q.Duration()
+	if q.SlideshowOnly() {
+		d, ok = q.SlideshowDuration(r.l.m.snap.Slides[q.ID])
+	}
+	switch {
 	case ok:
 		r.duration.SetText(formatTime(d))
-	case q.ImageOnly():
+	case q.ImageOnly() || (q.SlideshowOnly() && r.l.m.snap.Slides[q.ID] > 0):
 		r.duration.SetText("∞")
 	default:
 		r.duration.SetText("—")

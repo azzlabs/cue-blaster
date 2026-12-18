@@ -91,6 +91,14 @@ type AddFiles struct {
 	Paths        []string `json:"paths"`
 }
 
+// AddSlideshow aggiunge una cue slideshow sulla cartella Folder (vedi
+// specs/08-video.md#slideshow-m11f), dopo la cue AfterCueID (vuoto = in fondo).
+type AddSlideshow struct {
+	CollectionID string `json:"collection_id"`
+	AfterCueID   string `json:"after_cue_id"`
+	Folder       string `json:"folder"`
+}
+
 // RemoveCues elimina delle cue (quelle attive vengono fermate subito).
 type RemoveCues struct {
 	IDs []string `json:"ids"`
@@ -180,6 +188,12 @@ type CueFields struct {
 	ClearFraming bool     `json:"clear_framing,omitempty"`
 	// Brightness è la luminosità massima del visivo (0…1).
 	Brightness *float64 `json:"brightness,omitempty"`
+	// Slideshow (M11f): SlideshowFolder rende il visivo uno slideshow della
+	// cartella (o ne cambia la cartella); gli altri ne cambiano i tempi.
+	SlideshowFolder *string  `json:"slideshow_folder,omitempty"`
+	SlideDuration   *float64 `json:"slide_duration,omitempty"`
+	SlideCrossfade  *float64 `json:"slide_crossfade,omitempty"`
+	SlideLoop       *bool    `json:"slide_loop,omitempty"`
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
@@ -404,6 +418,14 @@ type SeekCue struct {
 	Preview  bool    `json:"preview,omitempty"` // la voce in cuffia
 }
 
+// StepSlideshow passa di Delta immagini (−1 indietro, +1 avanti) lo slideshow
+// ID in riproduzione ("" = l'ultimo avviato) e lo mette in pausa; la pausa
+// riprende lo scorrimento automatico da lì (vedi specs/08-video.md#slideshow-m11f).
+type StepSlideshow struct {
+	ID    string `json:"id,omitempty"`
+	Delta int    `json:"delta"`
+}
+
 // StartCue avvia una cue senza toccare il playhead; se è già attiva la
 // riavvia come il GO (OSC /cue/{n}/start).
 type StartCue struct {
@@ -472,6 +494,7 @@ func (SetCollectionBackground) commandName() string { return "set_collection_bac
 func (RemoveCollection) commandName() string        { return "remove_collection" }
 func (MoveCollection) commandName() string          { return "move_collection" }
 func (AddFiles) commandName() string                { return "add_files" }
+func (AddSlideshow) commandName() string            { return "add_slideshow" }
 func (RemoveCues) commandName() string              { return "remove_cues" }
 func (MoveCue) commandName() string                 { return "move_cue" }
 func (MoveCues) commandName() string                { return "move_cues" }
@@ -503,6 +526,7 @@ func (TogglePreviewCue) commandName() string        { return "toggle_preview_cue
 func (SaveCompressorPreset) commandName() string    { return "save_compressor_preset" }
 func (SaveEQPreset) commandName() string            { return "save_eq_preset" }
 func (RemovePreset) commandName() string            { return "remove_preset" }
+func (StepSlideshow) commandName() string           { return "step_slideshow" }
 func (StartCue) commandName() string                { return "start_cue" }
 func (TriggerCues) commandName() string             { return "trigger_cues" }
 func (SetOutputDevice) commandName() string         { return "set_output_device" }

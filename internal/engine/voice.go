@@ -335,6 +335,9 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 				v.finish(EndError, v.stream.failure())
 			case actPause:
 				v.paused = true
+				if v.pending != nil { // salto arrivato durante la rampa della pausa
+					v.swapStream()
+				}
 			case actSwap:
 				v.swapStream()
 				v.swapped = true

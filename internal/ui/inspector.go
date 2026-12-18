@@ -446,7 +446,7 @@ func (p *inspectorPanel) refresh() {
 		} else {
 			p.replace.Show()
 		}
-		if q.Kind() == show.KindImageAudio {
+		if k := q.Kind(); k == show.KindImageAudio || k == show.KindSlideshowAudio {
 			p.removeAud.Show()
 		} else {
 			p.removeAud.Hide()
@@ -561,7 +561,11 @@ func (p *inspectorPanel) infoText(q *show.Cue) string {
 		parts = append(parts, i18n.T("inspector.format_value", a.SampleRate, a.Channels))
 		parts = append(parts, i18n.T("inspector.file_duration", formatTimeMS(a.Duration)))
 	}
-	if d, ok := q.Duration(); ok {
+	d, ok := q.Duration()
+	if q.SlideshowOnly() {
+		d, ok = q.SlideshowDuration(p.m.snap.Slides[q.ID])
+	}
+	if ok {
 		parts = append(parts, i18n.T("inspector.cue_duration", formatTimeMS(d)))
 	}
 	if q.Visual != nil {

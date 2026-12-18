@@ -444,6 +444,9 @@ func (e *Engine) apply(c command) {
 			v.swapStream()
 			return
 		}
+		if v.declickDo == actPause {
+			return // si scambia a pausa fatta: la voce resta in pausa
+		}
 		v.declickDo = actSwap
 		v.declick.Set(0, v.rampFrames(cutRampSeconds))
 	}

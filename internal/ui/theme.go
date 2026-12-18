@@ -121,3 +121,10 @@ var headphonesIcon = theme.NewThemedResource(fyne.NewStaticResource("headphones.
 		`<path fill="none" stroke="#000" stroke-width="2" d="M4 15v-3a8 8 0 0 1 16 0v3"/>`+
 		`<rect fill="#000" x="3" y="13" width="5" height="8" rx="1.5"/>`+
 		`<rect fill="#000" x="16" y="13" width="5" height="8" rx="1.5"/></svg>`)))
+
+// slideshowIcon è l'icona delle cue slideshow: due immagini sovrapposte
+// (tema chiaro e scuro: il colore lo dà theme.NewThemedResource).
+var slideshowIcon = theme.NewThemedResource(fyne.NewStaticResource("slideshow.svg", []byte(
+	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
+		`<path fill="#000" d="M7 3h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1v-2h1V5H7v1H5V5a2 2 0 0 1 2-2z"/>`+
+		`<path fill="#000" d="M4 7h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h12V9zm1.5 8 3-4 2.2 2.7 1.6-2 2.2 3.3z"/></svg>`)))

@@ -204,6 +204,29 @@ func (m *MainWindow) addFolderDialog() {
 	d.Show()
 }
 
+// addSlideshowDialog sceglie una cartella e ne fa una cue slideshow (vedi
+// specs/08-video.md#slideshow-m11f).
+func (m *MainWindow) addSlideshowDialog() {
+	m.slideshowFolderDialog(func(dir string) {
+		if m.colID != "" {
+			m.exec(core.AddSlideshow{CollectionID: m.colID, AfterCueID: m.selCueID, Folder: dir})
+		}
+	})
+}
+
+// slideshowFolderDialog chiede la cartella di uno slideshow.
+func (m *MainWindow) slideshowFolderDialog(done func(dir string)) {
+	d := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
+		if err != nil || u == nil {
+			return
+		}
+		m.rememberDir(filepath.Dir(u.Path()))
+		done(u.Path())
+	}, m.win)
+	m.prepareFileDialog(d)
+	d.Show()
+}
+
 // ---------------------------------------------------------------- preferenze
 
 // prepareFileDialog apre il dialogo grande (quasi tutta la finestra: quello

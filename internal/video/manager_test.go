@@ -422,3 +422,37 @@ func TestMirrorOutput(t *testing.T) {
 		t.Fatalf("fine: %q", r2.file)
 	}
 }
+
+// Slideshow (M11f-1): il cambio d'immagine passa dal nero a metà della
+// dissolvenza, con un solo player.
+func TestSlideshowThroughBlack(t *testing.T) {
+	m, r, vis := setup()
+	t0 := time.Now()
+	st := core.VisualState{Brightness: 0.8, CueID: "s", OutputID: "out", Kind: show.VisualSlideshow,
+		File: "a.png", NextFile: "b.png", Envelope: 1, Seq: 1}
+	*vis = []core.VisualState{st}
+	m.Tick(t0)
+	if r.file != "a.png" || math.Abs(float64(r.bright)-0.8) > 1e-6 {
+		t.Fatalf("prima: %v %v", r.file, r.bright)
+	}
+	(*vis)[0].Cross = 0.25 // a metà della discesa
+	m.Tick(t0.Add(100 * time.Millisecond))
+	if r.file != "a.png" || math.Abs(float64(r.bright)-0.4) > 1e-6 {
+		t.Fatalf("discesa: %v %v", r.file, r.bright)
+	}
+	(*vis)[0].Cross = 0.75 // a metà della salita, già sulla successiva
+	m.Tick(t0.Add(200 * time.Millisecond))
+	if r.file != "b.png" || math.Abs(float64(r.bright)-0.4) > 1e-6 || m.OnAir()["out"] != "s" {
+		t.Fatalf("salita: %v %v", r.file, r.bright)
+	}
+	// Dissolvenza finita: il nucleo dice che la corrente è b.
+	(*vis)[0].File, (*vis)[0].NextFile, (*vis)[0].Cross = "b.png", "c.png", 0
+	n := len(r.log)
+	m.Tick(t0.Add(300 * time.Millisecond))
+	if r.file != "b.png" || math.Abs(float64(r.bright)-0.8) > 1e-6 {
+		t.Fatalf("piena: %v %v", r.file, r.bright)
+	}
+	if strings.Contains(strings.Join(r.log[n:], ";"), "load") {
+		t.Fatalf("niente ricaricamenti: %v", r.log[n:])
+	}
+}

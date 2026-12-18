@@ -1,6 +1,8 @@
 package show
 
 import (
+	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,8 +12,9 @@ import (
 
 // Valori di Visual.Kind.
 const (
-	VisualImage = "image"
-	VisualVideo = "video"
+	VisualImage     = "image"
+	VisualVideo     = "video"
+	VisualSlideshow = "slideshow" // M11f: le immagini di una cartella
 )
 
 // Adattamento dei visivi alla finestra (VideoOutput.Fit, Visual.Fit).
@@ -30,6 +33,9 @@ const (
 	KindImage      = "image"
 	KindVideo      = "video"
 	KindImageAudio = "image_audio"
+	// Slideshow (M11f), senza e con file audio.
+	KindSlideshow      = "slideshow"
+	KindSlideshowAudio = "slideshow_audio"
 )
 
 // Default della geometria di una finestra di uscita in modalità finestra.
@@ -107,6 +113,10 @@ func (q *Cue) Kind() string {
 		return KindAudio
 	case q.Visual.Kind == VisualVideo:
 		return KindVideo
+	case q.Visual.Kind == VisualSlideshow && q.HasAudioFile():
+		return KindSlideshowAudio
+	case q.Visual.Kind == VisualSlideshow:
+		return KindSlideshow
 	case q.HasAudioFile():
 		return KindImageAudio
 	default:
@@ -117,6 +127,17 @@ func (q *Cue) Kind() string {
 // ImageOnly dice se la cue è un'immagine senza audio: la sua durata è
 // image_duration o infinita.
 func (q *Cue) ImageOnly() bool { return q.Kind() == KindImage }
+
+// SlideshowOnly dice se la cue è uno slideshow senza audio.
+func (q *Cue) SlideshowOnly() bool { return q.Kind() == KindSlideshow }
+
+// IsSlideshow dice se il visivo della cue è uno slideshow (con o senza audio).
+func (q *Cue) IsSlideshow() bool { return q.Visual != nil && q.Visual.Kind == VisualSlideshow }
+
+// SilentVisual dice se la cue è un visivo senza traccia audio propria
+// (immagine o slideshow senza audio): nel motore suona un silenzio, senza
+// loop, volume né taglio.
+func (q *Cue) SilentVisual() bool { k := q.Kind(); return k == KindImage || k == KindSlideshow }
 
 // VideoOutput trova una finestra di uscita per id.
 func (s *Show) VideoOutput(id string) (*VideoOutput, int) {
@@ -304,4 +325,143 @@ func BrightnessOf(q *Cue) float64 {
 		return *q.Visual.Brightness
 	}
 	return 1
+}
+
+// ---------------------------------------------------------------- slideshow (M11f)
+
+// Tempi dello slideshow (vedi specs/08-video.md#slideshow-m11f).
+const (
+	DefaultSlideDuration  = 5.0
+	MinSlideDuration      = 0.5
+	DefaultSlideCrossfade = 1.0
+)
+
+// NewSlideshowCue crea una cue slideshow sulla cartella dir con i default
+// dello show e d.
+func (s *Show) NewSlideshowCue(number, name, dir string, d CueDefaults) *Cue {
+	q := s.newCue(number, name, d)
+	q.Loop = false
+	q.Visual = &Visual{Kind: VisualSlideshow, File: dir}
+	if d.Fit != nil && slices.Contains(Fits, *d.Fit) {
+		f := *d.Fit
+		q.Visual.Fit = &f
+	}
+	return q
+}
+
+// SlideTiming restituisce tempo per immagine, dissolvenza incrociata (al
+// massimo metà del tempo) e ricomincio alla fine, con i default.
+func (v *Visual) SlideTiming() (dur, xf float64, loop bool) {
+	dur, xf, loop = DefaultSlideDuration, DefaultSlideCrossfade, true
+	if v.SlideDuration != nil && *v.SlideDuration > 0 {
+		dur = max(*v.SlideDuration, MinSlideDuration)
+	}
+	if v.SlideCrossfade != nil && *v.SlideCrossfade >= 0 {
+		xf = *v.SlideCrossfade
+	}
+	if v.SlideLoop != nil {
+		loop = *v.SlideLoop
+	}
+	return dur, min(xf, dur/2), loop
+}
+
+// SlideshowDuration è la durata di uno slideshow senza audio di n immagini:
+// false se va in loop (finché non viene fermato) o se non ha immagini.
+func (q *Cue) SlideshowDuration(n int) (float64, bool) {
+	if !q.SlideshowOnly() || n <= 0 {
+		return 0, false
+	}
+	dur, _, loop := q.Visual.SlideTiming()
+	if loop {
+		return 0, false
+	}
+	return float64(n) * dur, true
+}
+
+// SlideAt dice quale immagine mostra uno slideshow di n immagini alla
+// posizione pos (secondi dall'inizio della voce): cur, la successiva (-1 se
+// non ce n'è) e l'avanzamento della dissolvenza verso di lei (0…1, 0 = nessuna
+// dissolvenza). La dissolvenza occupa la fine dell'intervallo di cur.
+func SlideAt(pos float64, n int, dur, xf float64, loop bool) (cur, next int, x float64) {
+	if n <= 0 || dur <= 0 {
+		return -1, -1, 0
+	}
+	if pos < 0 || math.IsNaN(pos) {
+		pos = 0
+	}
+	k := int(math.Floor(pos / dur))
+	t := pos - float64(k)*dur
+	switch {
+	case loop:
+		cur, next = k%n, (k+1)%n
+	case k >= n-1:
+		return n - 1, -1, 0 // l'ultima resta
+	default:
+		cur, next = k, k+1
+	}
+	if n == 1 {
+		return cur, -1, 0
+	}
+	if xf > 0 && t > dur-xf {
+		x = min((t-(dur-xf))/xf, 1)
+	}
+	return cur, next, x
+}
+
+// SlideshowImages restituisce le immagini della cartella dir (senza
+// sottocartelle né file nascosti), in ordine naturale di nome.
+func SlideshowImages(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		n := e.Name()
+		if e.IsDir() || strings.HasPrefix(n, ".") || VisualKindOf(n) != VisualImage {
+			continue
+		}
+		names = append(names, n)
+	}
+	slices.SortFunc(names, naturalCompare)
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = filepath.Join(dir, n)
+	}
+	return out, nil
+}
+
+// naturalCompare confronta due nomi senza distinguere maiuscole e minuscole,
+// con le sequenze di cifre confrontate come numeri ("2" prima di "10").
+func naturalCompare(a, b string) int {
+	a, b = strings.ToLower(a), strings.ToLower(b)
+	digit := func(c byte) bool { return c >= '0' && c <= '9' }
+	i, j := 0, 0
+	for i < len(a) && j < len(b) {
+		if digit(a[i]) && digit(b[j]) {
+			si, sj := i, j
+			for i < len(a) && digit(a[i]) {
+				i++
+			}
+			for j < len(b) && digit(b[j]) {
+				j++
+			}
+			x, y := strings.TrimLeft(a[si:i], "0"), strings.TrimLeft(b[sj:j], "0")
+			if len(x) != len(y) {
+				return len(x) - len(y)
+			}
+			if c := strings.Compare(x, y); c != 0 {
+				return c
+			}
+			continue
+		}
+		if a[i] != b[j] {
+			return int(a[i]) - int(b[j])
+		}
+		i, j = i+1, j+1
+	}
+	if c := (len(a) - i) - (len(b) - j); c != 0 {
+		return c
+	}
+	return strings.Compare(a, b)
 }

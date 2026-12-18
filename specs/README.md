@@ -79,7 +79,7 @@ Caratteristiche principali:
 | 14  | Motore video      | **libVLC 3**, un player per finestra di uscita, che disegna nell'handle nativo della finestra Fyne. libVLC non suona audio.                      |
 | 15  | Audio dei video   | Estratto in cache (tramite libVLC) e suonato dal **nostro motore**: fade, compressore, livellamento, master e limiter valgono anche per i video. Video sincronizzato sul clock audio. |
 | 16  | Immagine + audio  | **Una cue, due media**: una cue può avere un file audio e un visivo; l'immagine dura quanto la traccia. Immagine da sola: durata fissa o finché non viene fermata. |
-| 17  | Transizioni       | **Un visivo per finestra**; cambio con dissolvenza **al nero**. Dissolvenza incrociata e livelli in ⏭ Fase 2.                                   |
+| 17  | Transizioni       | **Un visivo per finestra**; cambio con dissolvenza **al nero**. Eccezione dalla M11f: la cue **slideshow** fa la dissolvenza incrociata tra le sue immagini con due player per finestra (vera su macOS, via nero su Windows e X11). Dissolvenza incrociata tra cue diverse e livelli in ⏭ Fase 2. |
 | 18  | Collegamento libVLC | **Caricamento a runtime** (purego, binding minimali propri): senza libVLC l'app funziona solo audio, con le funzioni video disattivate. |
 | 19  | v2: rete          | Un **master** e **un solo slave**, entrambi con pieni poteri; il master è l'unica fonte di verità e applica tutto in ordine di arrivo.        |
 | 20  | v2: media slave   | I file aggiunti sullo slave vengono **caricati sul master**. Lo slave riceve metadati, miniature e forme d'onda; la preview audio legge i file dal master a richiesta. |

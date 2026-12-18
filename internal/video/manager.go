@@ -482,9 +482,26 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 		}
 	}
 
+	// Slideshow (M11f-1): il cambio d'immagine passa dal nero, metà
+	// dissolvenza a scendere e metà a salire.
+	slide := 1.0
+	if want.Kind == show.VisualSlideshow {
+		file := want.File
+		if want.NextFile != "" && want.Cross > 0 {
+			if want.Cross < 0.5 {
+				slide = 1 - 2*want.Cross
+			} else {
+				file, slide = want.NextFile, 2*want.Cross-1
+			}
+		}
+		if file != o.file {
+			m.swapImage(o, file)
+		}
+	}
+
 	// Visivo in onda: luminosità = inviluppo × luminosità della cue;
 	// l'inquadratura segue le modifiche dall'inspector.
-	lvl := want.Brightness
+	lvl := want.Brightness * slide
 	b := want.Envelope * lvl
 	if o.phase == phaseIn {
 		if x := ramp(now, o.t0, o.dur); x < 1 {
@@ -701,6 +718,25 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	o.bright = bright
 	if err := o.r.Play(); err != nil {
 		slog.Error("visivo", "file", v.File, "err", err)
+	}
+}
+
+// swapImage cambia l'immagine di uno slideshow in onda, senza toccare fase e
+// stato della cue; la luminosità la reimposta il tick.
+func (m *Manager) swapImage(o *output, file string) {
+	o.file = file
+	o.bright = -1 // forza l'impostazione
+	if o.r == nil {
+		return
+	}
+	if err := o.r.Load(file, true, 0, false); err != nil {
+		slog.Error("slideshow", "file", file, "err", err)
+		return
+	}
+	o.r.SetFit(o.fit, o.w, o.h)
+	m.applyBright(o, 0)
+	if err := o.r.Play(); err != nil {
+		slog.Error("slideshow", "file", file, "err", err)
 	}
 }
 

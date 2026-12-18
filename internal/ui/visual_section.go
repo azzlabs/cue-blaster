@@ -41,6 +41,15 @@ type visualSection struct {
 	bright           *wheelSlider
 	brightEntry      *fieldEntry
 	brightDrag       time.Time
+
+	// Slideshow (vedi specs/08-video.md#slideshow-m11f).
+	addSlides    *widget.Button
+	slideBox     *fyne.Container
+	slideDur     *fieldEntry
+	slideXf      *fieldEntry
+	slideLoop    *widget.Check
+	slideRefresh string // ultima cue di cui si è riletta la cartella
+	slideshows   bool   // la selezione è fatta solo di slideshow
 }
 
 func newVisualSection(p *inspectorPanel) *visualSection {
@@ -53,7 +62,16 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 	s.file.Wrapping = fyne.TextWrapBreak
 	s.file.SizeName = theme.SizeNameCaptionText
 	s.replace = widget.NewButtonWithIcon(i18n.T("visual.replace"), theme.FileImageIcon(), func() {
+		if s.slideshows {
+			ids := p.ids
+			m.slideshowFolderDialog(func(dir string) { p.update(ids, core.CueFields{SlideshowFolder: &dir}) })
+			return
+		}
 		m.visualFileDialog(p.ids)
+	})
+	s.addSlides = widget.NewButtonWithIcon(i18n.T("visual.add_slideshow"), slideshowIcon, func() {
+		ids := p.ids
+		m.slideshowFolderDialog(func(dir string) { p.update(ids, core.CueFields{SlideshowFolder: &dir}) })
 	})
 	s.replace.Importance = widget.LowImportance
 	s.remove = widget.NewButtonWithIcon(i18n.T("visual.remove"), theme.ContentClearIcon(), func() {
@@ -153,6 +171,35 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 	s.durBox = container.NewVBox(widget.NewForm(widget.NewFormItem(i18n.T("visual.duration"), s.duration)),
 		hint(i18n.T("visual.duration_hint")))
 
+	seconds := func(set func(v float64) core.CueFields) *fieldEntry {
+		e := newFieldEntry(false, func(ids []string, text string) bool {
+			v, err := parseSeconds(text)
+			if err != nil {
+				m.showWarning(i18n.T("warn.bad_number", text))
+				return false
+			}
+			return p.update(ids, set(v))
+		})
+		e.onEscape = m.escapeFromField
+		return e
+	}
+	s.slideDur = seconds(func(v float64) core.CueFields { return core.CueFields{SlideDuration: &v} })
+	s.slideXf = seconds(func(v float64) core.CueFields { return core.CueFields{SlideCrossfade: &v} })
+	s.slideLoop = widget.NewCheck(i18n.T("visual.slide_loop"), func(on bool) {
+		if p.syncing {
+			return
+		}
+		p.update(p.ids, core.CueFields{SlideLoop: &on})
+	})
+	s.slideBox = container.NewVBox(
+		widget.NewForm(
+			widget.NewFormItem(i18n.T("visual.slide_duration"), s.slideDur),
+			widget.NewFormItem(i18n.T("visual.slide_crossfade"), s.slideXf),
+		),
+		s.slideLoop,
+		hint(i18n.T("visual.slide_hint")),
+	)
+
 	s.details = container.NewVBox(
 		s.file,
 		container.NewHBox(s.replace, s.remove),
@@ -168,19 +215,23 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 			container.NewBorder(nil, nil, nil, fixedWidth(72, s.brightEntry), s.bright))),
 		s.vAudio,
 		s.durBox,
+		s.slideBox,
 	)
-	s.title = collapsibleSection(p.m, "visual", i18n.T("inspector.visual"), s.details, s.add)
+	s.title = collapsibleSection(p.m, "visual", i18n.T("inspector.visual"), s.details,
+		container.NewHBox(s.add, s.addSlides))
 	s.root = s.title.obj
 	return s
 }
 
 func (s *visualSection) inputs() []fyne.Disableable {
-	return []fyne.Disableable{s.add, s.replace, s.remove, s.output, s.fit, s.vAudio, s.resetFraming, s.bright}
+	return []fyne.Disableable{s.add, s.addSlides, s.replace, s.remove, s.output, s.fit, s.vAudio, s.resetFraming, s.bright,
+		s.slideLoop}
 }
 
 // entries sono i campi di testo della sezione.
 func (s *visualSection) entries() []*fieldEntry {
-	return []*fieldEntry{s.duration, &s.posX.fieldEntry, &s.posY.fieldEntry, &s.zoom.fieldEntry, s.brightEntry}
+	return []*fieldEntry{s.duration, &s.posX.fieldEntry, &s.posY.fieldEntry, &s.zoom.fieldEntry, s.brightEntry,
+		s.slideDur, s.slideXf}
 }
 
 func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
@@ -193,8 +244,10 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	}
 	if len(withVisual) < len(cues) {
 		s.add.Show()
+		s.addSlides.Show()
 	} else {
 		s.add.Hide()
+		s.addSlides.Hide()
 	}
 	if len(withVisual) == 0 {
 		s.title.setTitle(i18n.T("inspector.visual"))
@@ -204,14 +257,26 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	s.details.Show()
 	videos := slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return q.Visual.Kind == show.VisualVideo })
 	images := slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return q.Visual.Kind == show.VisualImage })
+	slides := slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return q.IsSlideshow() })
+	s.slideshows = slides && !videos && !images && len(withVisual) == len(cues)
 	switch {
-	case videos && images:
+	case s.slideshows:
+		s.title.setTitle(i18n.T("inspector.slideshow"))
+	case videos && (images || slides):
 		s.title.setTitle(i18n.T("inspector.visual_mixed"))
 	case videos:
 		s.title.setTitle(i18n.T("inspector.video"))
 	default:
 		s.title.setTitle(i18n.T("inspector.visual"))
 	}
+	if s.slideshows {
+		s.replace.SetText(i18n.T("visual.replace_folder"))
+		s.replace.SetIcon(theme.FolderOpenIcon())
+	} else {
+		s.replace.SetText(i18n.T("visual.replace"))
+		s.replace.SetIcon(theme.FileImageIcon())
+	}
+	s.refreshSlides(withVisual, ids)
 	if videos && !images {
 		bindCheck(s.vAudio, withVisual, func(q *show.Cue) bool { return q.Visual.UseVideoAudio })
 		s.vAudio.Show()
@@ -221,7 +286,18 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 
 	if len(withVisual) == 1 {
 		q := withVisual[0]
-		s.file.SetText(q.Visual.File)
+		text := q.Visual.File
+		if q.IsSlideshow() && s.p.m.snap.Status[q.ID] != core.StatusMissing {
+			switch n := s.p.m.snap.Slides[q.ID]; n {
+			case 0:
+				text += "\n" + i18n.T("visual.slide_none")
+			case 1:
+				text += "\n" + i18n.T("visual.slide_count_one")
+			default:
+				text += "\n" + i18n.T("visual.slide_count", n)
+			}
+		}
+		s.file.SetText(text)
 		s.file.Importance = widget.MediumImportance
 		if s.p.m.snap.Status[q.ID] == core.StatusMissing {
 			s.file.Importance = widget.DangerImportance
@@ -301,6 +377,39 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	default:
 		s.duration.bind(ids, formatNumber(d, 3), forever)
 	}
+}
+
+// refreshSlides mostra i tempi dello slideshow (solo se la selezione è fatta
+// di slideshow) e, quando si seleziona uno slideshow, ne rilegge la cartella.
+func (s *visualSection) refreshSlides(cues []*show.Cue, ids []string) {
+	if len(cues) == 1 && cues[0].IsSlideshow() && s.slideRefresh != cues[0].ID {
+		id, c := cues[0].ID, s.p.m.core
+		go c.RefreshSlides(id)
+	}
+	s.slideRefresh = ""
+	if len(cues) == 1 {
+		s.slideRefresh = cues[0].ID
+	}
+	if !s.slideshows {
+		s.slideBox.Hide()
+		return
+	}
+	s.slideBox.Show()
+	mixed := i18n.T("inspector.mixed")
+	timing := func(get func(d, xf float64, loop bool) float64) (float64, bool) {
+		return common(cues, func(q *show.Cue) float64 { return get(q.Visual.SlideTiming()) })
+	}
+	if d, same := timing(func(d, _ float64, _ bool) float64 { return d }); same {
+		s.slideDur.bind(ids, formatNumber(d, 3), "")
+	} else {
+		s.slideDur.bind(ids, "", mixed)
+	}
+	if x, same := timing(func(_, xf float64, _ bool) float64 { return xf }); same {
+		s.slideXf.bind(ids, formatNumber(x, 3), "")
+	} else {
+		s.slideXf.bind(ids, "", mixed)
+	}
+	bindCheck(s.slideLoop, cues, func(q *show.Cue) bool { _, _, loop := q.Visual.SlideTiming(); return loop })
 }
 
 // refreshFraming mostra inquadratura effettiva (della cue o della finestra)

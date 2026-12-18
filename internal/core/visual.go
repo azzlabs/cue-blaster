@@ -33,6 +33,15 @@ func validateVisual(f CueFields) error {
 	if b := f.Brightness; b != nil && !(*b >= 0 && *b <= 1) {
 		return bad("la luminosità va da 0 a 100 %")
 	}
+	if f.SlideshowFolder != nil && *f.SlideshowFolder == "" {
+		return bad("manca la cartella dello slideshow")
+	}
+	if d := f.SlideDuration; d != nil && !(*d >= show.MinSlideDuration && !math.IsInf(*d, 0)) {
+		return bad(fmt.Sprintf("il tempo per immagine deve essere almeno %g s", show.MinSlideDuration))
+	}
+	if d := f.SlideCrossfade; d != nil && !(*d >= 0 && !math.IsInf(*d, 0)) {
+		return bad("la dissolvenza non può essere negativa")
+	}
 	return nil
 }
 
@@ -72,7 +81,12 @@ func (f CueFields) framingEdited() bool {
 // traccia della cue (da ripreparare).
 func (f CueFields) visualMediaEdited() bool {
 	return f.VisualFile != nil || f.ClearVisual || f.Visual != nil || f.ImageDuration != nil || f.ClearImageDuration ||
-		f.UseVideoAudio != nil
+		f.UseVideoAudio != nil || f.SlideshowFolder != nil || f.SlideDuration != nil || f.SlideLoop != nil
+}
+
+// slideEdited dice se la modifica tocca i tempi dello slideshow.
+func (f CueFields) slideEdited() bool {
+	return f.SlideDuration != nil || f.SlideCrossfade != nil || f.SlideLoop != nil
 }
 
 // checkMedia controlla che dopo la modifica la cue abbia ancora almeno un
@@ -89,6 +103,8 @@ func checkMedia(q *show.Cue, f CueFields) error {
 	switch {
 	case f.ClearVisual:
 		kind = ""
+	case f.SlideshowFolder != nil:
+		kind = show.VisualSlideshow
 	case f.VisualFile != nil:
 		kind = show.VisualKindOf(*f.VisualFile)
 	case f.Visual != nil:
@@ -108,7 +124,7 @@ func checkMedia(q *show.Cue, f CueFields) error {
 // singoli campi su una cue che non ne ha una propria).
 func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing) {
 	if !f.visualMediaEdited() && f.VisualOutput == nil && f.VisualFit == nil && f.UseVideoAudio == nil &&
-		!f.framingEdited() && f.Brightness == nil {
+		!f.framingEdited() && f.Brightness == nil && !f.slideEdited() {
 		return
 	}
 	if q.Visual != nil {
@@ -130,6 +146,12 @@ func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing)
 			q.Visual = &show.Visual{UseVideoAudio: true}
 		}
 		q.Visual.File, q.Visual.Kind = *f.VisualFile, show.VisualKindOf(*f.VisualFile)
+	}
+	if f.SlideshowFolder != nil {
+		if q.Visual == nil {
+			q.Visual = &show.Visual{UseVideoAudio: true}
+		}
+		q.Visual.File, q.Visual.Kind = *f.SlideshowFolder, show.VisualSlideshow
 	}
 	v := q.Visual
 	if v == nil {
@@ -166,6 +188,18 @@ func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing)
 		b := show.ClampBrightness(*f.Brightness)
 		v.Brightness = &b
 	}
+	if f.SlideDuration != nil {
+		d := *f.SlideDuration
+		v.SlideDuration = &d
+	}
+	if f.SlideCrossfade != nil {
+		d := *f.SlideCrossfade
+		v.SlideCrossfade = &d
+	}
+	if f.SlideLoop != nil {
+		l := *f.SlideLoop
+		v.SlideLoop = &l
+	}
 	if f.UseVideoAudio != nil && *f.UseVideoAudio != v.UseVideoAudio {
 		v.UseVideoAudio = *f.UseVideoAudio
 		q.Analysis = nil // la traccia cambia: misure e forma d'onda vanno rifatte
@@ -182,8 +216,13 @@ type VisualState struct {
 	CueID    string
 	Name     string
 	OutputID string
-	Kind     string // show.VisualImage / show.VisualVideo
+	Kind     string // show.VisualImage / show.VisualVideo / show.VisualSlideshow
+	// File è il file da mostrare: per uno slideshow l'immagine corrente, con
+	// la successiva in NextFile ("" se non ce n'è) e in Cross l'avanzamento
+	// della dissolvenza verso di lei (0…1, 0 = nessuna).
 	File     string
+	NextFile string
+	Cross    float64
 	Fit      string
 	// Envelope è la posizione nella dissolvenza della cue (0 nero, 1 pieno).
 	Envelope float64
@@ -233,12 +272,16 @@ func (p *player) visualsLocked() []VisualState {
 		if o == nil {
 			continue
 		}
-		out = append(out, VisualState{
+		st := VisualState{
 			CueID: cueID, Name: q.Name, OutputID: o.ID, Kind: q.Visual.Kind, File: q.Visual.File,
 			Fit: p.c.show.FitOf(q), Envelope: v.Envelope, FilePos: p.offset[v.ID] + v.Position,
 			Paused: v.State == engine.StatePaused, Stopping: p.stopping[cueID],
 			FadeIn: q.FadeIn, Seq: seq, Framing: p.c.show.FramingOf(q), Brightness: show.BrightnessOf(q),
-		})
+		}
+		if q.IsSlideshow() && !p.slideStateLocked(q, &st, v.Position) {
+			continue
+		}
+		out = append(out, st)
 	}
 	return out
 }

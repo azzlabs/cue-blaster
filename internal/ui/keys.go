@@ -171,6 +171,8 @@ func (m *MainWindow) initKeys() {
 	add(play, "cut_all", func() { m.exec(core.CutAll{}) }, true)
 	add(play, "stop_audio", func() { m.exec(core.StopAudio{}) }, true)
 	add(play, "stop_visual", func() { m.exec(core.StopVisual{}) }, true)
+	add(play, "slide_prev", func() { m.exec(core.StepSlideshow{Delta: -1}) }, true)
+	add(play, "slide_next", func() { m.exec(core.StepSlideshow{Delta: 1}) }, true)
 	add(play, "master_up", func() { m.stepMaster(+1) }, false, kb(fyne.KeyUp, cmd))
 	add(play, "master_down", func() { m.stepMaster(-1) }, false, kb(fyne.KeyDown, cmd))
 	add(play, "preview_toggle", m.togglePreviewSelected, false, kb(fyne.KeyReturn, alt), kb(fyne.KeyEnter, alt))

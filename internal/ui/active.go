@@ -50,10 +50,14 @@ func (p *activePanel) object() fyne.CanvasObject { return p.root }
 
 func (p *activePanel) refresh() {}
 
-// rowKey distingue la voce in sala e quella in cuffia della stessa cue.
+// rowKey distingue la voce in sala e quella in cuffia della stessa cue (e
+// uno slideshow con i pulsanti a mano da uno senza, es. cartella mancante).
 func rowKey(a core.ActiveCue) string {
-	if a.Preview {
+	switch {
+	case a.Preview:
 		return a.CueID + "|cuffia"
+	case a.Slideshow:
+		return a.CueID + "|slide"
 	}
 	return a.CueID
 }
@@ -76,8 +80,18 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 	stop := widget.NewButtonWithIcon("", theme.MediaStopIcon(), func() { p.m.exec(core.StopCue{ID: id, Preview: pv}) })
 	cut := widget.NewButtonWithIcon("", theme.CancelIcon(), func() { p.m.exec(core.CutCue{ID: id, Preview: pv}) })
 	r.pause.Importance, stop.Importance, cut.Importance = widget.LowImportance, widget.LowImportance, widget.LowImportance
-	right := container.NewHBox(fixedWidth(120, r.state), r.pause, stop, cut, r.grBox,
-		container.NewVBox(layout.NewSpacer(), r.meter, layout.NewSpacer()))
+	buttons := []fyne.CanvasObject{fixedWidth(120, r.state)}
+	if a.Slideshow && !pv {
+		// Avanti e indietro a mano: mettono in pausa; la pausa riprende
+		// lo scorrimento automatico (vedi specs/08-video.md#slideshow-m11f).
+		prev := widget.NewButtonWithIcon("", theme.MediaSkipPreviousIcon(), func() { p.m.exec(core.StepSlideshow{ID: id, Delta: -1}) })
+		next := widget.NewButtonWithIcon("", theme.MediaSkipNextIcon(), func() { p.m.exec(core.StepSlideshow{ID: id, Delta: 1}) })
+		prev.Importance, next.Importance = widget.LowImportance, widget.LowImportance
+		buttons = append(buttons, prev, next)
+	}
+	buttons = append(buttons, r.pause, stop, cut)
+	right := container.NewHBox(append(buttons, r.grBox,
+		container.NewVBox(layout.NewSpacer(), r.meter, layout.NewSpacer()))...)
 	var left fyne.CanvasObject
 	if pv {
 		left = widget.NewIcon(headphonesIcon)

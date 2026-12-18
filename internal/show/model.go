@@ -213,6 +213,11 @@ type Visual struct {
 	// luminosità massima 0…1 (nil = 1).
 	Framing    *Framing `json:"framing"`
 	Brightness *float64 `json:"brightness"`
+	// Slideshow (M11f): tempo per immagine, dissolvenza incrociata e
+	// ricomincio alla fine (nil = default, vedi SlideTiming).
+	SlideDuration  *float64 `json:"slide_duration,omitempty"`
+	SlideCrossfade *float64 `json:"slide_crossfade,omitempty"`
+	SlideLoop      *bool    `json:"slide_loop,omitempty"`
 }
 
 // Compressor sono i parametri del compressore di una cue (M6).

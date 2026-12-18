@@ -365,6 +365,28 @@ func TestSeek(t *testing.T) {
 	}
 }
 
+// Un salto che arriva durante la rampa della pausa non la annulla: la voce
+// resta in pausa sul nuovo punto e riparte da lì.
+func TestSeekDuringPauseRamp(t *testing.T) {
+	e := newTestEngine(t)
+	id := start(t, e, prepare(t, e, 2500, index, 0, -1), VoiceParams{})
+	render(e, 50)
+	e.Pause(id)
+	if err := e.Seek(id, 1.5); err != nil {
+		t.Fatal(err)
+	}
+	render(e, 100)
+	v := e.Voices()[0]
+	if v.State != StatePaused || v.Position < 1.5 || v.Position > 1.51 {
+		t.Fatalf("in pausa sul nuovo punto: %+v", v)
+	}
+	e.Resume(id)
+	out := render(e, 50)
+	if !near(out[30], 1530, 3) {
+		t.Fatalf("ripresa dal nuovo punto: frame 30 = %v", out[30])
+	}
+}
+
 func TestSetGainRamps(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 1000, constant(1), 0, -1), VoiceParams{})

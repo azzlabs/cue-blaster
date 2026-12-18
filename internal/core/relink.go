@@ -53,7 +53,7 @@ func (c *Core) missingLocked() map[mediaRef]string {
 				}
 			}
 			if q.Visual != nil && q.Visual.File != "" {
-				if _, _, ok := fileStamp(q.Visual.File); !ok {
+				if !visualExists(q.Visual) {
 					out[mediaRef{id: q.ID, visual: true}] = q.Visual.File
 				}
 			}
@@ -78,18 +78,26 @@ func (c *Core) relinkMissing(folder string) error {
 	}
 	c.mu.Lock()
 	missing := c.missingLocked()
-	c.mu.Unlock()
 	if len(missing) == 0 {
+		c.mu.Unlock()
 		c.emit(Event{Kind: EvInfo, Message: "nessun file mancante"})
 		return nil
 	}
 
-	// La scansione del disco avviene senza il lock del nucleo.
-	wanted := map[string]bool{}
-	for _, p := range missing {
-		wanted[strings.ToLower(baseName(p))] = true
+	// La scansione del disco avviene senza il lock del nucleo. Le cartelle
+	// degli slideshow si cercano tra le cartelle, gli altri tra i file.
+	wanted, wantedDirs := map[string]bool{}, map[string]bool{}
+	dirRef := map[mediaRef]bool{}
+	for ref, p := range missing {
+		if q, _, _ := c.show.FindCue(ref.id); ref.visual && q != nil && q.IsSlideshow() {
+			dirRef[ref] = true
+			wantedDirs[strings.ToLower(baseName(p))] = true
+		} else {
+			wanted[strings.ToLower(baseName(p))] = true
+		}
 	}
-	found, truncated := scanFolder(folder, wanted)
+	c.mu.Unlock()
+	found, foundDirs, truncated := scanFolder(folder, wanted, wantedDirs)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -99,7 +107,11 @@ func (c *Core) relinkMissing(folder string) error {
 		if q == nil || mediaPath(q, ref.visual) != old {
 			continue // cambiata nel frattempo
 		}
-		path := bestMatch(old, found[strings.ToLower(baseName(old))])
+		cands := found[strings.ToLower(baseName(old))]
+		if dirRef[ref] {
+			cands = foundDirs[strings.ToLower(baseName(old))]
+		}
+		path := bestMatch(old, cands)
 		if path == "" {
 			continue
 		}
@@ -150,9 +162,9 @@ func baseName(p string) string {
 }
 
 // scanFolder cerca nella cartella (ricorsivamente, saltando quelle nascoste)
-// i file con i nomi indicati (in minuscolo).
-func scanFolder(root string, wanted map[string]bool) (found map[string][]string, truncated bool) {
-	found = map[string][]string{}
+// i file e le cartelle con i nomi indicati (in minuscolo).
+func scanFolder(root string, wanted, wantedDirs map[string]bool) (found, foundDirs map[string][]string, truncated bool) {
+	found, foundDirs = map[string][]string{}, map[string][]string{}
 	n := 0
 	errStop := errors.New("stop")
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -167,6 +179,9 @@ func scanFolder(root string, wanted map[string]bool) (found map[string][]string,
 			if path != root && strings.HasPrefix(d.Name(), ".") {
 				return filepath.SkipDir
 			}
+			if k := strings.ToLower(d.Name()); path != root && wantedDirs[k] {
+				foundDirs[k] = append(foundDirs[k], path)
+			}
 			return nil
 		}
 		if k := strings.ToLower(d.Name()); wanted[k] {
@@ -174,7 +189,7 @@ func scanFolder(root string, wanted map[string]bool) (found map[string][]string,
 		}
 		return nil
 	})
-	return found, truncated
+	return found, foundDirs, truncated
 }
 
 // bestMatch sceglie tra i candidati quello che condivide con il vecchio

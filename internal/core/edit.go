@@ -319,6 +319,7 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"vfile", f.VisualFile != nil || f.ClearVisual || f.Visual != nil}, {"vout", f.VisualOutput != nil},
 		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
 		{"vaudio", f.UseVideoAudio != nil},
+		{"sdur", f.SlideDuration != nil}, {"sxf", f.SlideCrossfade != nil}, {"sloop", f.SlideLoop != nil},
 		{"vx", f.VisualX != nil}, {"vy", f.VisualY != nil}, {"vzoom", f.VisualZoom != nil}, {"vbright", f.Brightness != nil},
 		{"xothers", f.StopOthers != nil}, {"xonother", f.StopOnOtherStart != nil},
 		{"trig", f.MIDITrigger != nil || f.ClearTrigger}, {"tmode", f.TriggerMode != nil},
@@ -346,7 +347,8 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	f := x.Fields
 	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
 		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration &&
-		f.UseVideoAudio == nil && f.StopOthers == nil && f.StopOnOtherStart == nil && !f.ClearFraming {
+		f.UseVideoAudio == nil && f.StopOthers == nil && f.StopOnOtherStart == nil && !f.ClearFraming &&
+		f.SlideshowFolder == nil && f.SlideLoop == nil {
 		key = fieldsKey(x.IDs, f)
 	}
 	return c.doLocked(g, key)
