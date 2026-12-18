@@ -1,6 +1,6 @@
 # 10 — Controllo esterno (MIDI e OSC)
 
-Milestone **M11** (vedi [07](07-roadmap.md#m11--midi-e-osc)). Cue Blaster riceve comandi da controller MIDI (pad, tastiere, superfici di controllo) e da messaggi OSC (TouchOSC, Companion, altri software di regia). Solo **ricezione**: nessuna risposta verso l'esterno (⏭ Fase 2: feedback OSC e LED dei controller MIDI).
+Milestone **M11** (vedi [07](07-roadmap.md#m11--midi-e-osc)). Cue Blaster riceve comandi da controller MIDI (pad, tastiere, superfici di controllo) e da messaggi OSC (TouchOSC, Companion, altri software di regia). Comandi e trigger sono in **ricezione**; dalla M11g c'è anche un'**uscita MIDI** usata dalle [cue MIDI](#cue-midi-m11g). Nessuna risposta ai controller (⏭ Fase 2: feedback OSC e LED dei controller MIDI).
 
 Tutto passa dal nucleo a comandi, come la UI: valgono le stesse regole (modalità scena compresa) e gli stessi comandi. Il pacchetto è `internal/control` (`control → core`).
 
@@ -96,6 +96,48 @@ Scheda **Controllo esterno** nella finestra delle impostazioni dell'app:
 
 Nella barra di stato, quando MIDI o OSC sono attivi, un indicatore `MIDI` / `OSC` si accende brevemente a ogni messaggio ricevuto; `OSC` è rosso se il server non è partito (porta occupata).
 
+## Cue MIDI (M11g)
+
+Una **cue MIDI** non ha audio né visivo: quando parte manda **un messaggio MIDI** sull'**uscita MIDI** scelta nelle impostazioni dell'app. Serve a comandare altri apparecchi o programmi dallo stesso GO: richiamare una scena del mixer digitale (Program Change), muovere un controllo (Control Change), far partire una clip o un effetto in un'altra app (Note On).
+
+### Messaggio
+
+| Campo | Valori | Note |
+| ----- | ------ | ---- |
+| Tipo | **Note On**, **Note Off**, **Control Change**, **Program Change** | |
+| Canale | 1–16 | |
+| Numero | 0–127 | Nota (60 = C3), numero del controller o del programma. Come per i trigger i numeri sono quelli del protocollo (0–127): chi mostra i programmi da 1 a 128 va un numero avanti |
+| Valore | 0–127 | Velocity per le note (default 127), valore per il CC; non c'è per il Program Change |
+| Note Off dopo | secondi \| vuoto | Solo Note On: se impostato, la cue manda il Note Off della stessa nota dopo questo tempo; vuoto = solo Note On |
+
+- In lista e nell'inspector il messaggio si descrive come i trigger: `Nota 60 (C3) · vel. 127 · can. 1`, `CC 7 = 100 · can. 2`, `PC 5 · can. 1`, `Note Off 60 (C3) · can. 1`.
+- Un messaggio per cue: per mandarne più di uno insieme si usano più cue MIDI legate da `with` (partono nello stesso istante, nell'ordine della lista).
+
+### Comportamento
+
+- La cue è **istantanea**: il messaggio parte all'avvio (GO, click, trigger, OSC, concatenazione) e la cue finisce subito, quindi `after` fa partire la successiva immediatamente e `with` con ritardo funziona come per le altre cue.
+- Con **Note Off dopo** la cue resta attiva per quel tempo (in "In riproduzione", con la barra di avanzamento) e alla fine manda il Note Off. Se viene fermata prima (stop, stop secco, stop tutto, panico, esclusività) il Note Off parte **subito**: nessuna nota resta appesa. In pausa il tempo si ferma (il Note Off aspetta la ripresa).
+- Un avvio della cue già attiva la riavvia come le altre: manda di nuovo il messaggio (e, se c'era una nota in sospeso, prima il suo Note Off).
+- Nessun fade, volume, taglio, loop, compressore, EQ né livellamento: le sezioni dell'inspector che non servono non compaiono. Valgono numero, nome, colore, note, concatenazione, esclusività e trigger.
+- Stop audio e stop visivi non la toccano (non è né l'una né l'altra cosa); stop tutto e panico sì.
+- **Senza uscita MIDI** (non scelta, o dispositivo scollegato) la cue parte lo stesso, così la concatenazione prosegue, e compare un avviso "uscita MIDI non disponibile: ‹messaggio› non inviato". Nella lista le cue MIDI non hanno uno stato di errore: l'uscita è dell'app, non della cue.
+- Modalità scena: le cue MIDI partono come le altre; l'inspector è bloccato.
+- Avvio in cuffia: non c'è (nessun audio).
+
+### Uscita MIDI
+
+- Nelle impostazioni dell'app (scheda **Controllo esterno → MIDI**): **Uscita per le cue MIDI**, con "Nessuna" e le uscite MIDI del sistema (interfacce USB, bus IAC su macOS, loopMIDI su Windows). Si salva il **nome** della porta, non la posizione nell'elenco.
+- L'elenco si rilegge come quello degli ingressi (ogni 3 s): se l'uscita scelta non c'è all'avvio o viene scollegata, si riapre da sola quando ricompare; nel frattempo le cue MIDI danno l'avviso sopra. Accanto al menu: lo stato ("collegata" / "non trovata").
+- L'uscita è indipendente dagli ingressi: si può mandare e ricevere sulla stessa interfaccia. Attenzione ai giri: un messaggio mandato su un'uscita che rientra dagli ingressi (es. un bus IAC in loopback) può far scattare un trigger o un comando globale.
+- ⏭ Fase 2: uscita per singola cue, porta virtuale propria, MIDI Show Control e SysEx.
+
+### Interfaccia
+
+- **Aggiungi cue MIDI** (menu Modifica e pulsante **MIDI** sopra la lista): nasce una cue "MIDI" dopo quella selezionata con Note On 60 (C3), velocity 127, canale 1, senza Note Off. A differenza delle altre cue nasce con "Si ferma quando parte un'altra cue" **spento** (e senza fade): il suo Note Off non deve partire prima del tempo perché è partita un'altra cue.
+- In lista: icona MIDI, il messaggio al posto della durata (es. `PC 5 · can. 1`), niente volume né LUFS.
+- Inspector, sezione **MIDI**: Tipo, Canale, Nota / Controller / Programma (con il nome della nota accanto per le note), Velocity / Valore, Note Off dopo (s), e il pulsante **Prova**, che manda il messaggio (e il suo Note Off dopo il tempo indicato) senza avviare la cue. I campi numerici si regolano anche con la rotella. Le modifiche sono annullabili come le altre.
+- Con più cue MIDI selezionate i campi diversi appaiono vuoti; una selezione che mescola cue MIDI e cue audio o visive mostra solo i campi comuni.
+
 ## Implementazione
 
 - `internal/control`: `ParseMIDI`, `ParseOSC`, `Router` (comandi globali, trigger, indirizzi OSC, Impara, monitor), `MIDIInputs` (binding rtmidi incluso in gomidi, `drivers/rtmididrv/imported/rtmidi`: il driver gomidi non serve) e `OSCServer`.
@@ -103,7 +145,11 @@ Nella barra di stato, quando MIDI o OSC sono attivi, un indicatore `MIDI` / `OSC
 - Nucleo: `TriggerCues{IDs, Release}` (un lancio per pressione) e `StartCue` (OSC `/cue/{n}/start`).
 - I messaggi MIDI arrivano dal thread del driver: si copiano in una coda (512) letta da una goroutine; se la coda è piena il messaggio si perde, il driver non aspetta mai.
 
+- **Cue MIDI**: nel nucleo una cue MIDI suona una **traccia silenziosa** lunga quanto il Note Off (o pochi ms senza), come le immagini: avvio, stop, panico, pausa, concatenazione ed esclusività funzionano senza logica a parte. All'avvio il nucleo manda il messaggio con l'interfaccia `core.MIDIOut` (impostata dall'app; `nil` nei test o senza uscita) e tiene il Note Off in sospeso fino alla fine della voce, qualunque ne sia il motivo. L'uscita è in `internal/control` (`MIDIOutput`, rtmidi come gli ingressi).
+
 ## Test
+
+- Cue MIDI: messaggio inviato all'avvio (byte giusti per i quattro tipi), Note Off alla fine naturale e allo stop anticipato, riavvio con nota in sospeso, avviso senza uscita, concatenazione `after` e `with`, round-trip JSON. Uscita con porte finte: scelta per nome, riapertura quando ricompare.
 
 - Decodifica OSC: messaggi, bundle annidati, argomenti, padding, messaggi troncati.
 - Instradamento: indirizzi → comandi del nucleo, ricerca per numero e collezione (posizione, nome con `_`), argomenti mancanti o sbagliati.

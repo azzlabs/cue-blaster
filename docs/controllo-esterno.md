@@ -34,6 +34,21 @@ In **Impostazioni → Controllo esterno → Comandi globali MIDI** puoi legare a
 
 Questi legami dipendono dal controller, non dallo show: valgono per tutti gli show. Se un tasto è sia un comando globale sia il trigger di una cue, vince il comando globale.
 
+### Cue MIDI: mandare MIDI
+
+Una **cue MIDI** non suona e non mostra nulla: quando parte manda un messaggio MIDI. Serve per comandare dallo stesso GO altri apparecchi o programmi: richiamare una scena sul mixer digitale, muovere un controllo, far partire una clip in un'altra app.
+
+1. In **Impostazioni → Controllo esterno → MIDI** scegli l'**Uscita per le cue MIDI** (un'interfaccia USB, il bus IAC su macOS, loopMIDI su Windows). Accanto vedi se è collegata; se la scolleghi, si riapre da sola quando ritorna.
+2. Aggiungi la cue con il pulsante **MIDI** sopra la lista (o **Modifica → Aggiungi cue MIDI**): nasce dopo la cue selezionata.
+3. Nella sezione **MIDI** dell'inspector scegli il messaggio: **Note On**, **Note Off**, **Control Change** o **Program Change**, il canale (1–16), il numero (nota, controller o programma, 0–127) e il valore (velocity o valore del controller). Sui numeri funziona anche la rotella. **Prova** manda il messaggio senza avviare la cue.
+
+- La cue è istantanea: manda il messaggio e finisce. Con **Avvia la successiva** la cue dopo parte subito; per mandare più messaggi insieme usa più cue MIDI legate con **Avvia insieme alla successiva**.
+- Per un Note On puoi impostare **Note Off dopo**: la cue resta in "In riproduzione" per quel tempo e poi chiude la nota. Se la fermi prima (stop, stop tutto, panico) il Note Off parte subito: nessuna nota resta appesa.
+- I numeri sono quelli del protocollo, da 0: se il tuo mixer chiama le scene da 1, la scena 5 è il Program Change 4.
+- Nella lista, al posto della durata, vedi il messaggio (es. `PC 5 · can. 1`).
+- Se l'uscita non c'è, la cue parte lo stesso (le cue concatenate proseguono) e compare un avviso: il messaggio non è stato mandato.
+- Attenzione ai giri: se l'uscita rientra negli ingressi (es. un bus IAC usato in entrambe le direzioni), il messaggio può far scattare un trigger o un comando globale.
+
 ## OSC
 
 OSC è spento finché non lo attivi in **Impostazioni → Controllo esterno → OSC**. La scheda mostra l'indirizzo a cui mandare i messaggi (ad esempio `192.168.1.20:7720`).

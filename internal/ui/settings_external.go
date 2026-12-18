@@ -26,6 +26,7 @@ func (s *settingsWindow) external() fyne.CanvasObject {
 	return container.NewVBox(
 		newSectionHeader(i18n.T("ext.midi")).obj,
 		s.midiPorts(x),
+		s.midiOutput(x),
 		newSectionHeader(i18n.T("ext.globals")).obj,
 		hint(i18n.T("ext.globals_hint")),
 		s.midiGlobals(x),
@@ -75,6 +76,58 @@ func (s *settingsWindow) midiPorts(x *external) fyne.CanvasObject {
 	rebuild()
 	s.poll = append(s.poll, rebuild)
 	return container.NewVBox(enable, list, status, hint(i18n.T("ext.midi_hint")))
+}
+
+// midiOutput è la scelta dell'uscita delle cue MIDI (vedi
+// specs/10-controllo-esterno.md#uscita-midi), per nome.
+func (s *settingsWindow) midiOutput(x *external) fyne.CanvasObject {
+	none := i18n.T("ext.midi_out_none")
+	sel := widget.NewSelect(nil, nil)
+	status := widget.NewLabel("")
+	var last []string
+	rebuild := func() {
+		want := s.p.String(prefMIDIOutput)
+		ports, _ := x.out.Ports()
+		opts := append([]string{none}, ports...)
+		if want != "" && !slices.Contains(ports, want) {
+			opts = append(opts, want) // scelta ma non collegata: resta visibile
+		}
+		switch {
+		case want == "":
+			status.SetText("")
+		case x.out.Connected():
+			status.SetText(i18n.T("ext.midi_out_ok"))
+			status.Importance = widget.SuccessImportance
+		default:
+			status.SetText(i18n.T("ext.midi_out_missing"))
+			status.Importance = widget.WarningImportance
+		}
+		status.Refresh()
+		if slices.Equal(opts, last) {
+			return
+		}
+		last = opts
+		sel.OnChanged = nil
+		sel.Options = opts
+		if want == "" {
+			sel.SetSelected(none)
+		} else {
+			sel.SetSelected(want)
+		}
+		sel.OnChanged = func(v string) {
+			if v == none {
+				v = ""
+			}
+			s.p.SetString(prefMIDIOutput, v)
+			x.applyMIDI()
+		}
+		sel.Refresh()
+	}
+	rebuild()
+	s.poll = append(s.poll, rebuild)
+	return container.NewVBox(
+		widget.NewForm(widget.NewFormItem(i18n.T("ext.midi_out"), container.NewBorder(nil, nil, nil, status, sel))),
+		hint(i18n.T("ext.midi_out_hint")))
 }
 
 func (s *settingsWindow) midiGlobals(x *external) fyne.CanvasObject {

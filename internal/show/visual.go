@@ -109,6 +109,8 @@ func (q *Cue) HasAudioTrack() bool {
 // Kind restituisce il tipo della cue.
 func (q *Cue) Kind() string {
 	switch {
+	case q.MIDIOut != nil:
+		return KindMIDI
 	case q.Visual == nil:
 		return KindAudio
 	case q.Visual.Kind == VisualVideo:

@@ -73,6 +73,8 @@ type inspectorPanel struct {
 	levelInfo *widget.Label
 	comp      *compSection
 	visual    *visualSection
+	midi      *midiSection
+	fades     fyne.CanvasObject // fade-in, fade-out e curva (non per le cue MIDI)
 	volForm   fyne.CanvasObject
 	audioOnly []fyne.CanvasObject // nascosti se nessuna cue selezionata ha audio
 	removeAud *widget.Button
@@ -213,6 +215,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		widget.NewFormItem(i18n.T("inspector.fade_out"), p.fadeOut),
 		widget.NewFormItem(i18n.T("inspector.curve"), p.curve),
 	)
+	p.fades = common
 	checks := container.NewVBox(p.atEnd, p.loop,
 		widget.NewForm(widget.NewFormItem(i18n.T("inspector.chain"), p.follow)),
 		p.overForm, p.delayForm,
@@ -243,6 +246,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.comp = newCompSection(p)
 	p.eq = newEQSection(p)
 	p.visual = newVisualSection(p)
+	p.midi = newMIDISection(p)
 
 	// --- taglio rapido (cue singola)
 	p.wave = newWaveView()
@@ -315,10 +319,12 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	}
 	p.entries = append(p.entries, p.comp.entries...)
 	p.entries = append(p.entries, p.visual.entries()...)
+	p.entries = append(p.entries, p.midi.entries()...)
 	p.replace, p.listen = replace, []*widget.Button{listenStart, listenEnd}
 	p.inputs = []fyne.Disableable{p.volSlider, p.curve, p.atEnd, p.loop, p.follow, p.stopOther, p.stopOnOth, replace, level, clearLevel,
 		p.comp.enabled, p.comp.preset, p.comp.relevel, p.comp.remove, p.removeAud}
 	p.inputs = append(p.inputs, p.visual.inputs()...)
+	p.inputs = append(p.inputs, p.midi.inputs()...)
 	p.inputs = append(p.inputs, p.trig.inputs()...)
 	p.inputs = append(p.inputs, p.eq.inputs()...)
 	for _, e := range p.entries {
@@ -328,6 +334,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.audioOnly = []fyne.CanvasObject{p.volForm, p.loop, loud, p.eq.root, p.comp.root}
 	p.body = container.NewVBox(
 		p.single,
+		p.midi.root,
 		collapsibleSection(m, "playback", i18n.T("inspector.playback"), p.volForm, common, checks).obj,
 		p.visual.root,
 		loud,
@@ -441,7 +448,7 @@ func (p *inspectorPanel) refresh() {
 		} else {
 			p.trim.Hide()
 		}
-		if q.Kind() == show.KindVideo { // in v1 un video non ha anche un file audio
+		if q.Kind() == show.KindVideo || q.IsMIDI() { // in v1 un video non ha anche un file audio
 			p.replace.Hide()
 		} else {
 			p.replace.Show()
@@ -527,7 +534,14 @@ func (p *inspectorPanel) refresh() {
 	p.comp.refresh(cues, ids)
 	p.eq.refresh(cues, ids)
 	p.visual.refresh(cues, ids)
+	p.midi.refresh(cues, ids)
 	p.trig.refresh(cues, ids)
+	// Le cue MIDI non hanno fade né visivo: con una cue MIDI nella selezione
+	// restano solo i campi comuni.
+	anyMIDI := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.IsMIDI() })
+	showIf(p.fades, !anyMIDI)
+	showIf(p.atEnd, !anyMIDI)
+	showIf(p.visual.root, !anyMIDI)
 	hasAudio := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.HasAudioTrack() })
 	for _, o := range p.audioOnly {
 		if hasAudio {

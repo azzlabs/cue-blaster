@@ -162,6 +162,16 @@ Dettagli in [08](08-video.md#slideshow-m11f). In due passi, provati e salvati se
 - Inspector: avviso "Su questo sistema il cambio passa dal nero" dove la dissolvenza vera non c'è.
 - Test: gestore con renderer finto (scambio dei player, pre-caricamento, specchi).
 
+### M11g — Cue MIDI
+
+Dettagli in [10](10-controllo-esterno.md#cue-midi-m11g).
+
+- Modello: `midi_out` sulla cue (Note On, Note Off, CC, Program Change; canale, numero, valore, Note Off dopo); tipo di cue `midi`.
+- `internal/control`: uscita MIDI con rtmidi, scelta per nome, rilettura dei dispositivi; impostazione dell'app e stato nella scheda Controllo esterno.
+- Nucleo: traccia silenziosa, messaggio all'avvio, Note Off alla fine o allo stop; avviso senza uscita.
+- UI: "Aggiungi cue MIDI" e pulsante sopra la lista, icona e messaggio in lista, sezione MIDI dell'inspector con Prova.
+- Test: byte dei messaggi, Note Off in tutti i casi di fine, concatenazione, uscita con porte finte, round-trip JSON.
+
 ## v2 — Controllo in rete
 
 Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.

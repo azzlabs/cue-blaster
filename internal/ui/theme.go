@@ -128,3 +128,12 @@ var slideshowIcon = theme.NewThemedResource(fyne.NewStaticResource("slideshow.sv
 	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
 		`<path fill="#000" d="M7 3h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-1v-2h1V5H7v1H5V5a2 2 0 0 1 2-2z"/>`+
 		`<path fill="#000" d="M4 7h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v10h12V9zm1.5 8 3-4 2.2 2.7 1.6-2 2.2 3.3z"/></svg>`)))
+
+// midiIcon è l'icona delle cue MIDI: una presa DIN a 5 poli.
+var midiIcon = theme.NewThemedResource(fyne.NewStaticResource("midi.svg", []byte(
+	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
+		`<path fill="#000" fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/>`+
+		`<rect fill="#000" x="10.5" y="4.5" width="3" height="2" rx=".5"/>`+
+		`<circle fill="#000" cx="7" cy="12" r="1.4"/><circle fill="#000" cx="17" cy="12" r="1.4"/>`+
+		`<circle fill="#000" cx="8.5" cy="15.6" r="1.4"/><circle fill="#000" cx="15.5" cy="15.6" r="1.4"/>`+
+		`<circle fill="#000" cx="12" cy="17" r="1.4"/></svg>`)))

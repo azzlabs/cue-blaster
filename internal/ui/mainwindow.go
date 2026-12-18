@@ -527,6 +527,14 @@ func (m *MainWindow) addPaths(paths []string) {
 	m.exec(core.AddFiles{CollectionID: m.colID, AfterCueID: m.selCueID, Paths: paths})
 }
 
+// addMIDICue aggiunge una cue MIDI dopo la selezionata (vedi
+// specs/10-controllo-esterno.md#cue-midi-m11g).
+func (m *MainWindow) addMIDICue() {
+	if m.colID != "" {
+		m.exec(core.AddMIDICue{CollectionID: m.colID, AfterCueID: m.selCueID})
+	}
+}
+
 func (m *MainWindow) setMaster(db float64) {
 	m.exec(core.SetMasterVolume{DB: db})
 }

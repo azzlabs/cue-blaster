@@ -116,6 +116,7 @@ type Cue struct {
 	Name          string   `json:"name"`
 	AudioFile     *string  `json:"audio_file"`
 	Visual        *Visual  `json:"visual"`
+	MIDIOut       *MIDIOut `json:"midi_out,omitempty"` // cue MIDI (M11g)
 	Notes         string   `json:"notes"`
 	Color         string   `json:"color"`
 	VolumeDB      float64  `json:"volume_db"`

@@ -22,6 +22,7 @@ const (
 	prefMIDIEnabled  = "control.midi.enabled"
 	prefMIDIExcluded = "control.midi.excluded" // JSON: nomi degli ingressi esclusi
 	prefMIDIBindings = "control.midi.bindings" // JSON: azione → messaggio
+	prefMIDIOutput   = "control.midi.output"   // nome dell'uscita delle cue MIDI ("" = nessuna)
 	prefOSCEnabled   = "control.osc.enabled"
 	prefOSCPort      = "control.osc.port"
 	prefOSCLocal     = "control.osc.local_only"
@@ -32,6 +33,7 @@ type external struct {
 	m      *MainWindow
 	router *control.Router
 	midi   *control.MIDIInputs
+	out    *control.MIDIOutput // uscita delle cue MIDI (M11g)
 	osc    *control.OSCServer
 	oscErr error
 
@@ -89,6 +91,8 @@ func (m *MainWindow) startExternal() {
 	x.router = control.NewRouter(m.core, extHost{m})
 	x.router.SetBindings(m.midiBindings())
 	x.midi = control.NewMIDIInputs(x.router.HandleMIDI)
+	x.out = control.NewMIDIOutput()
+	m.core.SetMIDIOut(x.out)
 	x.midiLabel = widget.NewLabel("MIDI")
 	x.oscLabel = widget.NewLabel("OSC")
 	for _, l := range []*widget.Label{x.midiLabel, x.oscLabel} {
@@ -103,6 +107,8 @@ func (m *MainWindow) startExternal() {
 }
 
 func (x *external) close() {
+	x.m.core.SetMIDIOut(nil)
+	x.out.Close()
 	x.midi.Close()
 	if x.osc != nil {
 		x.osc.Close()
@@ -132,6 +138,7 @@ func (x *external) applyMIDI() {
 	p := x.m.app.Preferences()
 	on := p.BoolWithFallback(prefMIDIEnabled, true)
 	x.midi.Configure(on, x.excluded())
+	x.out.Configure(on, p.String(prefMIDIOutput))
 	showIf(x.midiLabel, on)
 }
 

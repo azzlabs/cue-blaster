@@ -85,7 +85,8 @@ func newCueList(m *MainWindow) *cueList {
 	addFile := widget.NewButtonWithIcon(i18n.T("cues.add_file"), theme.FileAudioIcon(), m.addFilesDialog)
 	addFolder := widget.NewButtonWithIcon(i18n.T("cues.add_folder"), theme.FolderOpenIcon(), m.addFolderDialog)
 	addSlides := widget.NewButtonWithIcon(i18n.T("cues.add_slideshow"), slideshowIcon, m.addSlideshowDialog)
-	header := container.NewBorder(nil, nil, nil, container.NewHBox(addFile, addFolder, addSlides), l.title)
+	addMIDI := widget.NewButtonWithIcon(i18n.T("cues.add_midi"), midiIcon, m.addMIDICue)
+	header := container.NewBorder(nil, nil, nil, container.NewHBox(addFile, addFolder, addSlides, addMIDI), l.title)
 
 	l.list = widget.NewList(
 		func() int {
@@ -238,6 +239,9 @@ func (r *cueRow) bind(q *show.Cue) {
 	case show.KindSlideshow, show.KindSlideshowAudio:
 		r.kind.SetResource(slideshowIcon)
 		r.kind.Show()
+	case show.KindMIDI:
+		r.kind.SetResource(midiIcon)
+		r.kind.Show()
 	default:
 		r.kind.SetResource(theme.MediaMusicIcon())
 		r.kind.Show()
@@ -247,6 +251,8 @@ func (r *cueRow) bind(q *show.Cue) {
 		d, ok = q.SlideshowDuration(r.l.m.snap.Slides[q.ID])
 	}
 	switch {
+	case q.IsMIDI(): // il messaggio al posto della durata
+		r.duration.SetText(q.MIDIOut.Describe())
 	case ok:
 		r.duration.SetText(formatTime(d))
 	case q.ImageOnly() || (q.SlideshowOnly() && r.l.m.snap.Slides[q.ID] > 0):
@@ -255,6 +261,9 @@ func (r *cueRow) bind(q *show.Cue) {
 		r.duration.SetText("—")
 	}
 	r.volume.SetText(formatVolume(q.VolumeDB)) // il livellamento è nell'inspector
+	if q.IsMIDI() {
+		r.volume.SetText("")
+	}
 	r.lufs.SetText(effectiveLUFS(q, r.l.m.snap.Analyzing[q.ID]))
 	r.fadeIn.SetText(formatSeconds(q.FadeIn))
 	r.fadeOut.SetText(formatSeconds(q.FadeOut))

@@ -92,6 +92,9 @@ func (f CueFields) slideEdited() bool {
 // checkMedia controlla che dopo la modifica la cue abbia ancora almeno un
 // media.
 func checkMedia(q *show.Cue, f CueFields) error {
+	if q.IsMIDI() {
+		return nil // vedi checkMIDI
+	}
 	audio := q.HasAudioFile()
 	if f.AudioFile != nil {
 		audio = *f.AudioFile != ""

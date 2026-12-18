@@ -143,6 +143,9 @@ func validateFields(f CueFields) error {
 	if err := validateEQ(f); err != nil {
 		return err
 	}
+	if err := validateMIDI(f); err != nil {
+		return err
+	}
 	if f.MIDITrigger != nil && !f.MIDITrigger.Valid() {
 		return bad("trigger MIDI")
 	}
@@ -194,6 +197,9 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		n := strings.TrimSpace(*f.Number)
 		inv.Number = swapField(&q.Number, &n)
 	}
+	if err := checkMIDI(q, f); err != nil {
+		return nil, err
+	}
 	if err := checkMedia(q, f); err != nil {
 		return nil, err
 	}
@@ -214,6 +220,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		}
 	}
 	applyVisual(q, f, &inv, c.show.FramingOf(q))
+	applyMIDI(q, f, &inv)
 	if f.VolumeDB != nil {
 		v := max(*f.VolumeDB, show.MinVolumeDB)
 		inv.VolumeDB = swapField(&q.VolumeDB, &v)
@@ -319,6 +326,8 @@ func fieldsKey(ids []string, f CueFields) string {
 		{"vfile", f.VisualFile != nil || f.ClearVisual || f.Visual != nil}, {"vout", f.VisualOutput != nil},
 		{"vfit", f.VisualFit != nil}, {"idur", f.ImageDuration != nil || f.ClearImageDuration},
 		{"vaudio", f.UseVideoAudio != nil},
+		{"mch", f.MIDIChannel != nil}, {"mnum", f.MIDINumber != nil}, {"mval", f.MIDIValue != nil},
+		{"moff", f.MIDINoteOffAfter != nil},
 		{"sdur", f.SlideDuration != nil}, {"sxf", f.SlideCrossfade != nil}, {"sloop", f.SlideLoop != nil},
 		{"vx", f.VisualX != nil}, {"vy", f.VisualY != nil}, {"vzoom", f.VisualZoom != nil}, {"vbright", f.Brightness != nil},
 		{"xothers", f.StopOthers != nil}, {"xonother", f.StopOnOtherStart != nil},
@@ -348,7 +357,7 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
 		f.VisualFile == nil && !f.ClearVisual && f.VisualOutput == nil && f.VisualFit == nil && !f.ClearImageDuration &&
 		f.UseVideoAudio == nil && f.StopOthers == nil && f.StopOnOtherStart == nil && !f.ClearFraming &&
-		f.SlideshowFolder == nil && f.SlideLoop == nil {
+		f.SlideshowFolder == nil && f.SlideLoop == nil && f.MIDIType == nil && !f.ClearMIDINoteOff && f.MIDIOut == nil {
 		key = fieldsKey(x.IDs, f)
 	}
 	return c.doLocked(g, key)

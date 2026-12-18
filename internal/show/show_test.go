@@ -2,6 +2,7 @@ package show
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -261,5 +262,56 @@ func TestSlideshow(t *testing.T) {
 	if g.Kind() != KindSlideshow || g.Visual.File != "foto" ||
 		*g.Visual.SlideDuration != d || *g.Visual.SlideLoop || g.Visual.SlideCrossfade != nil {
 		t.Fatalf("round-trip: %+v", g.Visual)
+	}
+}
+
+func TestMIDIOut(t *testing.T) {
+	for _, c := range []struct {
+		m     MIDIOut
+		bytes string
+		desc  string
+	}{
+		{MIDIOut{Type: MIDIOutNoteOn, Channel: 1, Number: 60, Value: 127}, "90 3c 7f", "Nota 60 (C3) · vel. 127 · can. 1"},
+		{MIDIOut{Type: MIDIOutNoteOff, Channel: 16, Number: 61, Value: 0}, "8f 3d 00", "Note Off 61 (C#3) · can. 16"},
+		{MIDIOut{Type: MIDIOutCC, Channel: 2, Number: 7, Value: 100}, "b1 07 64", "CC 7 = 100 · can. 2"},
+		{MIDIOut{Type: MIDIOutProgram, Channel: 1, Number: 5, Value: 99}, "c0 05", "PC 5 · can. 1"},
+	} {
+		if got := fmt.Sprintf("% x", c.m.Bytes()); got != c.bytes {
+			t.Errorf("%+v: byte % s", c.m, got)
+		}
+		if got := c.m.Describe(); got != c.desc {
+			t.Errorf("%+v: %q", c.m, got)
+		}
+	}
+	if off := (MIDIOut{Type: MIDIOutNoteOn, Channel: 3, Number: 64, Value: 90}).NoteOff(); fmt.Sprintf("% x", off) != "82 40 00" {
+		t.Fatalf("Note Off: % x", off)
+	}
+	if (MIDIOut{Type: MIDIOutCC}).NoteOff() != nil {
+		t.Fatal("Note Off solo per le note")
+	}
+
+	// Round-trip, con i valori fuori dai limiti riportati dentro.
+	dir := t.TempDir()
+	s := New("S", "C")
+	q := s.NewMIDICue("1", "Scena", CueDefaults{})
+	d := 0.5
+	q.MIDIOut.NoteOffAfter = &d
+	bad := s.NewMIDICue("2", "Fuori", CueDefaults{})
+	*bad.MIDIOut = MIDIOut{Type: "boh", Channel: 40, Number: 300, Value: -3, NoteOffAfter: &d}
+	s.Collections[0].Cues = append(s.Collections[0].Cues, q, bad)
+	path := filepath.Join(dir, "s"+Extension)
+	if err := Save(s, path); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, b := got.Collections[0].Cues[0], got.Collections[0].Cues[1]
+	if g.Kind() != KindMIDI || *g.MIDIOut.NoteOffAfter != 0.5 || g.MIDIOut.Number != 60 {
+		t.Fatalf("round-trip: %+v", g.MIDIOut)
+	}
+	if b.MIDIOut.Type != MIDIOutNoteOn || b.MIDIOut.Channel != 16 || b.MIDIOut.Number != 127 || b.MIDIOut.Value != 0 {
+		t.Fatalf("limiti: %+v", b.MIDIOut)
 	}
 }

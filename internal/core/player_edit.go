@@ -36,7 +36,8 @@ func (p *player) voiceStatus(cueID string) (engine.VoiceStatus, bool) {
 // fine, se finisce prima della posizione corrente, fa uscire la voce. Il
 // resto vale dal prossimo avvio, con la clip rifatta in background.
 func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
-	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() {
+	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() || f.midiEdited() ||
+		(q.IsMIDI() && (f.Follow != nil || f.FollowDelay != nil)) { // la traccia MIDI dipende dal ritardo di "with"
 		p.prepareLocked(q)
 	}
 	p.c.prev.cueEditedLocked(q, f)

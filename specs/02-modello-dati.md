@@ -94,7 +94,8 @@ Il playhead **non** si salva nel file: alla riapertura è sulla prima cue.
 | `number`          | string           | progressivo  | Numero mostrato in lista (stringa: ammette "1", "1.5", "A3")                                    |
 | `name`            | string           | nome file    |                                                                                                 |
 | `audio_file`      | string \| null   |              | File audio. Percorso **relativo alla cartella dello show** quando possibile, altrimenti assoluto |
-| `visual`          | Visual \| null   | `null`       | Immagine o video (vedi sotto e [08](08-video.md)). Almeno uno tra `audio_file` e `visual` è presente |
+| `visual`          | Visual \| null   | `null`       | Immagine o video (vedi sotto e [08](08-video.md)). Almeno uno tra `audio_file`, `visual` e `midi_out` è presente |
+| `midi_out`        | MIDIOut \| assente | assente    | Cue MIDI (M11g): il messaggio da mandare; esclude audio e visivo. Vedi [10](10-controllo-esterno.md#cue-midi-m11g) |
 | `notes`           | string           | `""`         | Note per l'operatore                                                                            |
 | `color`           | string           | `""`         |                                                                                                 |
 | `volume_db`       | float            | `0`          | Guadagno manuale, da −∞ (`null`/−120) a +12 dB                                                  |
@@ -137,6 +138,16 @@ La **traccia audio** della cue è `audio_file` oppure, per una cue video, l'audi
 | `slide_duration` | float s \| null | `null`        | Solo slideshow: tempo per immagine, dissolvenza compresa; `null` = 5 s (minimo 0,5)        |
 | `slide_crossfade` | float s \| null | `null`       | Solo slideshow: dissolvenza incrociata; `null` = 1 s; al massimo metà di `slide_duration`  |
 | `slide_loop`     | bool \| null    | `null`        | Solo slideshow: ricomincia dopo l'ultima immagine; `null` = sì                             |
+
+### MIDIOut
+
+| Campo            | Tipo            | Default | Descrizione                                                                |
+| ---------------- | --------------- | ------- | -------------------------------------------------------------------------- |
+| `type`           | enum            |         | `note_on`, `note_off`, `cc`, `program`                                     |
+| `channel`        | int             | `1`     | 1–16                                                                       |
+| `number`         | int             | `60`    | Nota, controller o programma (0–127)                                       |
+| `value`          | int             | `127`   | Velocity o valore del CC (0–127); ignorato per `program`                   |
+| `note_off_after` | float s \| null | `null`  | Solo `note_on`: secondi dopo cui mandare il Note Off; `null` = mai         |
 
 ### Analysis (cache)
 

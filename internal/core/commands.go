@@ -99,6 +99,18 @@ type AddSlideshow struct {
 	Folder       string `json:"folder"`
 }
 
+// AddMIDICue aggiunge una cue MIDI con il messaggio predefinito (vedi
+// specs/10-controllo-esterno.md#cue-midi-m11g), dopo AfterCueID (vuoto = in fondo).
+type AddMIDICue struct {
+	CollectionID string `json:"collection_id"`
+	AfterCueID   string `json:"after_cue_id"`
+}
+
+// TestMIDICue manda il messaggio di una cue MIDI senza avviarla (Prova).
+type TestMIDICue struct {
+	ID string `json:"id"`
+}
+
 // RemoveCues elimina delle cue (quelle attive vengono fermate subito).
 type RemoveCues struct {
 	IDs []string `json:"ids"`
@@ -194,6 +206,15 @@ type CueFields struct {
 	SlideDuration   *float64 `json:"slide_duration,omitempty"`
 	SlideCrossfade  *float64 `json:"slide_crossfade,omitempty"`
 	SlideLoop       *bool    `json:"slide_loop,omitempty"`
+	// Cue MIDI (M11g): i campi del messaggio; MIDIOut lo sostituisce intero
+	// (annulla), ClearMIDINoteOff toglie il Note Off.
+	MIDIType         *string       `json:"midi_type,omitempty"`
+	MIDIChannel      *int          `json:"midi_channel,omitempty"`
+	MIDINumber       *int          `json:"midi_number,omitempty"`
+	MIDIValue        *int          `json:"midi_value,omitempty"`
+	MIDINoteOffAfter *float64      `json:"midi_note_off_after,omitempty"`
+	ClearMIDINoteOff bool          `json:"clear_midi_note_off,omitempty"`
+	MIDIOut          *show.MIDIOut `json:"midi_out,omitempty"`
 }
 
 // UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
@@ -495,6 +516,8 @@ func (RemoveCollection) commandName() string        { return "remove_collection"
 func (MoveCollection) commandName() string          { return "move_collection" }
 func (AddFiles) commandName() string                { return "add_files" }
 func (AddSlideshow) commandName() string            { return "add_slideshow" }
+func (AddMIDICue) commandName() string              { return "add_midi_cue" }
+func (TestMIDICue) commandName() string             { return "test_midi_cue" }
 func (RemoveCues) commandName() string              { return "remove_cues" }
 func (MoveCue) commandName() string                 { return "move_cue" }
 func (MoveCues) commandName() string                { return "move_cues" }

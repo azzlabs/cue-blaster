@@ -110,6 +110,7 @@ func (c *Core) goLocked(colID string) error {
 func (p *player) restartLocked(cueID string) error {
 	old, active := p.cueVoice[cueID]
 	if active {
+		p.flushNoteOffLocked(old) // la nota in sospeso si chiude prima del nuovo messaggio
 		p.mixer.Stop(old, -1)
 		delete(p.follows, old)
 		delete(p.cueVoice, cueID) // resta in voiceCue fino all'evento di fine

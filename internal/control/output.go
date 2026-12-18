@@ -1,0 +1,207 @@
+package control
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+
+	"gitlab.com/gomidi/midi/v2/drivers/rtmididrv/imported/rtmidi"
+)
+
+// Uscita MIDI per le cue MIDI (vedi specs/10-controllo-esterno.md#cue-midi-m11g).
+
+// ErrNoMIDIOutput: nessuna uscita MIDI scelta, o quella scelta non c'è.
+var ErrNoMIDIOutput = errors.New("uscita MIDI non disponibile")
+
+// outPort è un'uscita aperta; outDriver elenca e apre le uscite (rtmidi, o
+// finte nei test).
+type outPort interface {
+	Send(b []byte) error
+	Close()
+}
+
+type outDriver interface {
+	List() ([]string, error)
+	Open(index int) (outPort, error)
+}
+
+// MIDIOutput tiene aperta l'uscita scelta per nome e rilegge le uscite ogni
+// 3 s: se quella scelta compare (o ricompare) dopo, si apre da sola.
+type MIDIOutput struct {
+	drv outDriver
+
+	mu      sync.Mutex
+	enabled bool
+	want    string   // nome dell'uscita scelta ("" = nessuna)
+	names   []string // uscite presenti all'ultima lettura
+	port    outPort  // aperta (nil = no)
+	open    string   // nome dell'uscita aperta
+	err     error
+	quit    chan struct{}
+	kick    chan struct{}
+}
+
+// NewMIDIOutput crea l'uscita (spenta, nessuna porta scelta).
+func NewMIDIOutput() *MIDIOutput { return newMIDIOutput(rtmidiOut{}, midiRescan) }
+
+func newMIDIOutput(drv outDriver, every time.Duration) *MIDIOutput {
+	mo := &MIDIOutput{drv: drv, quit: make(chan struct{}), kick: make(chan struct{}, 1)}
+	go mo.loop(every)
+	return mo
+}
+
+// Configure accende o spegne il MIDI e sceglie l'uscita per nome ("" =
+// nessuna).
+func (mo *MIDIOutput) Configure(enabled bool, name string) {
+	mo.mu.Lock()
+	mo.enabled, mo.want = enabled, name
+	mo.mu.Unlock()
+	select {
+	case mo.kick <- struct{}{}:
+	default:
+	}
+}
+
+// Ports restituisce le uscite trovate all'ultima lettura.
+func (mo *MIDIOutput) Ports() ([]string, error) {
+	mo.mu.Lock()
+	defer mo.mu.Unlock()
+	return slices.Clone(mo.names), mo.err
+}
+
+// Connected dice se l'uscita scelta è aperta.
+func (mo *MIDIOutput) Connected() bool {
+	mo.mu.Lock()
+	defer mo.mu.Unlock()
+	return mo.port != nil
+}
+
+// Send manda un messaggio sull'uscita scelta.
+func (mo *MIDIOutput) Send(b []byte) error {
+	mo.mu.Lock()
+	defer mo.mu.Unlock()
+	if mo.port == nil {
+		return ErrNoMIDIOutput
+	}
+	if err := mo.port.Send(b); err != nil {
+		return fmt.Errorf("%w: %v", ErrNoMIDIOutput, err)
+	}
+	return nil
+}
+
+// Close chiude l'uscita.
+func (mo *MIDIOutput) Close() {
+	close(mo.quit)
+	mo.mu.Lock()
+	mo.closeLocked()
+	mo.mu.Unlock()
+}
+
+func (mo *MIDIOutput) loop(every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-mo.quit:
+			return
+		case <-mo.kick:
+			mo.scan(true)
+		case <-t.C:
+			mo.scan(false)
+		}
+	}
+}
+
+// scan rilegge le uscite e (ri)apre quella scelta se l'elenco è cambiato,
+// se è cambiata la scelta (force) o se non è aperta.
+func (mo *MIDIOutput) scan(force bool) {
+	mo.mu.Lock()
+	enabled := mo.enabled
+	if !enabled {
+		mo.closeLocked()
+		mo.names, mo.err = nil, nil
+	}
+	mo.mu.Unlock()
+	if !enabled {
+		return
+	}
+	names, err := mo.drv.List()
+	mo.mu.Lock()
+	defer mo.mu.Unlock()
+	mo.err = err
+	if err != nil {
+		return
+	}
+	changed := !slices.Equal(names, mo.names)
+	mo.names = names
+	if !force && !changed && (mo.port != nil) == (mo.want != "" && slices.Contains(names, mo.want)) && mo.open == mo.want {
+		return
+	}
+	mo.closeLocked()
+	i := slices.Index(names, mo.want)
+	if mo.want == "" || i < 0 || !mo.enabled {
+		return
+	}
+	p, err := mo.drv.Open(i)
+	if err != nil {
+		slog.Warn("MIDI: uscita non aperta", "port", mo.want, "err", err)
+		return
+	}
+	mo.port, mo.open = p, mo.want
+	slog.Info("MIDI: uscita aperta", "port", mo.want)
+}
+
+func (mo *MIDIOutput) closeLocked() {
+	if mo.port != nil {
+		mo.port.Close()
+		mo.port, mo.open = nil, ""
+	}
+}
+
+// ---------------------------------------------------------------- rtmidi
+
+type rtmidiOut struct{}
+
+func (rtmidiOut) List() ([]string, error) {
+	if err := midiAvailable(); err != nil {
+		return nil, err
+	}
+	out, err := rtmidi.NewMIDIOutDefault()
+	if err != nil {
+		return nil, err
+	}
+	defer out.Close()
+	n, err := out.PortCount()
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, n)
+	for i := range n {
+		name, err := out.PortName(i)
+		if err != nil {
+			name = fmt.Sprintf("MIDI %d", i+1)
+		}
+		names = append(names, name)
+	}
+	return names, nil
+}
+
+func (rtmidiOut) Open(index int) (outPort, error) {
+	out, err := rtmidi.NewMIDIOutDefault()
+	if err != nil {
+		return nil, err
+	}
+	if err := out.OpenPort(index, "Cue Blaster"); err != nil {
+		_ = out.Close()
+		return nil, err
+	}
+	return rtPort{out}, nil
+}
+
+type rtPort struct{ out rtmidi.MIDIOut }
+
+func (p rtPort) Send(b []byte) error { return p.out.SendMessage(b) }
+func (p rtPort) Close()              { _ = p.out.Close() }

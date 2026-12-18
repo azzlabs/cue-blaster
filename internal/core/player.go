@@ -93,9 +93,10 @@ type player struct {
 	// immagini della cartella all'ultima lettura (per l'interfaccia).
 	slides     map[string][]string
 	slideCount map[string]int
-	slideShift map[string]float64   // spostamento dell'immagine a mano (con l'audio)
-	slideFade  map[string]slideFade // cambio a mano in corso
-	now        func() time.Time     // orologio delle dissolvenze a mano (finto nei test)
+	noteOffs   map[engine.VoiceID]pendingNoteOff // Note Off delle cue MIDI in sospeso
+	slideShift map[string]float64                // spostamento dell'immagine a mano (con l'audio)
+	slideFade  map[string]slideFade              // cambio a mano in corso
+	now        func() time.Time                  // orologio delle dissolvenze a mano (finto nei test)
 
 	cache  *mediacache.Cache
 	tools  VideoTools
@@ -124,6 +125,7 @@ func newPlayer(c *Core) *player {
 		slides:     map[string][]string{},
 		slideCount: map[string]int{},
 		slideShift: map[string]float64{},
+		noteOffs:   map[engine.VoiceID]pendingNoteOff{},
 		slideFade:  map[string]slideFade{},
 		now:        time.Now,
 		videos:     map[string]*videoAudio{},
@@ -165,6 +167,7 @@ func (c *Core) SetMixer(m Mixer) {
 	}
 	p.stopWatch = make(chan struct{})
 	go p.watch(m, p.stopWatch)
+	p.flushAllNoteOffsLocked() // le voci del motore precedente non finiranno con un evento
 	clear(p.cueVoice)
 	clear(p.voiceCue)
 	clear(p.offset)
@@ -210,6 +213,8 @@ func (p *player) trackLocked(q *show.Cue) (track, CueStatus, error) {
 	switch {
 	case q.HasAudioFile():
 		return track{path: *q.AudioFile}, StatusReady, nil
+	case q.IsMIDI():
+		return track{silence: midiTrackLength(q)}, StatusReady, nil
 	case q.ImageOnly():
 		d := imageForever
 		if q.Visual.ImageDuration != nil {
@@ -496,10 +501,15 @@ func (p *player) startLocked(cueID string) error {
 	}
 
 	params := voiceParams(q)
-	if q.SilentVisual() {
+	if q.SilentVisual() || q.IsMIDI() {
 		params.Loop = false // il silenzio di un'immagine dura quanto l'immagine
 	}
 	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
+	noteOffMark := -1
+	if q.IsMIDI() {
+		params.FadeIn, params.FadeOut, params.FadeOutAtEnd = 0, 0, false
+		params.Marks, noteOffMark = midiMarks(q, params.Marks)
+	}
 	if p.launch == 0 {
 		p.launchSeq++
 		p.launch = p.launchSeq
@@ -511,6 +521,9 @@ func (p *player) startLocked(cueID string) error {
 		return err
 	}
 	p.launches[q.ID] = p.launch
+	if q.IsMIDI() {
+		p.startMIDILocked(q, vid, noteOffMark)
+	}
 	for _, id := range others {
 		p.stopCueLocked(id)
 	}
@@ -601,6 +614,7 @@ func (p *player) playLocked(q *show.Cue, clip *engine.Clip, offset float64, para
 
 func (p *player) stopCueLocked(cueID string) {
 	if vid, ok := p.cueVoice[cueID]; ok {
+		p.flushNoteOffLocked(vid) // il Note Off non aspetta la dissolvenza
 		p.mixer.Stop(vid, -1)
 		delete(p.follows, vid) // uno stop manuale annulla la concatenazione
 		p.stopping[cueID] = true
@@ -647,8 +661,9 @@ func (p *player) stopAllLocked(cut bool) {
 	} else {
 		p.mixer.StopAll(p.c.show.Settings.PanicFade)
 	}
-	for id := range p.cueVoice {
+	for id, vid := range p.cueVoice {
 		p.stopping[id] = true
+		p.flushNoteOffLocked(vid) // il Note Off non aspetta il fade di panico
 	}
 	clear(p.follows) // il panico annulla sempre la concatenazione
 	p.c.emit(Event{Kind: EvPlayback})
@@ -660,7 +675,7 @@ func (p *player) stopAllLocked(cut bool) {
 func (p *player) stopKindLocked(visual bool) {
 	match := func(id string) bool {
 		q, _, _ := p.c.show.FindCue(id)
-		return q != nil && (q.Visual != nil) == visual
+		return q != nil && !q.IsMIDI() && (q.Visual != nil) == visual // le cue MIDI non sono né l'una né l'altra cosa
 	}
 	for id := range p.cueVoice {
 		if !p.stopping[id] && match(id) {
@@ -691,10 +706,14 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 				return
 			}
 			var warn string
-			if ev.Kind == engine.EventMark {
+			switch {
+			case ev.Kind == engine.EventMark && p.noteOffMark(ev.Voice, ev.Mark):
+				p.flushNoteOffLocked(ev.Voice) // Note Off prima della fine (traccia allungata da "with")
+			case ev.Kind == engine.EventMark:
 				warn = p.followLocked(ev.Voice)
 			}
 			if ev.Kind == engine.EventEnded {
+				p.flushNoteOffLocked(ev.Voice)
 				if ev.Reason == engine.EndNatural {
 					warn = p.followLocked(ev.Voice)
 				}

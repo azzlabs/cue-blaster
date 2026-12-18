@@ -55,10 +55,8 @@ func (m MIDIMessage) Matches(t show.MIDITrigger) bool {
 	return t.Type == m.Type && t.Number == m.Number && (t.Channel == 0 || t.Channel == m.Channel)
 }
 
-var noteNames = [12]string{"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
-
 // NoteName restituisce il nome della nota (60 = C3).
-func NoteName(n int) string { return fmt.Sprintf("%s%d", noteNames[n%12], n/12-2) }
+func NoteName(n int) string { return show.NoteName(n) }
 
 // Describe descrive un trigger per l'interfaccia: "Nota 60 (C3) · can. 1".
 func Describe(t show.MIDITrigger) string {

@@ -40,6 +40,7 @@ Caratteristiche principali:
 | **Concatenazione** (follow) | L'avvio automatico della cue successiva quando la cue corrente finisce (o poco prima, con sovrapposizione), oppure insieme a lei (`with`). |
 | **Catena**                 | Una sequenza di cue consecutive legate dalla concatenazione: in lista si vede come un blocco.                                    |
 | **Trigger**                | Un messaggio MIDI legato a una cue, che la avvia da un controller esterno (M11).                                                  |
+| **Cue MIDI**               | Una cue senza audio né visivo che, quando parte, manda un messaggio MIDI sull'uscita MIDI dell'app (M11g).                         |
 | **Taglio rapido** (trim)   | Scelta del **punto di inizio** e del **punto di fine** della cue: posizioni (in secondi) da cui parte e a cui si ferma, senza modificare il file. |
 | **Uscita principale**      | Il dispositivo audio che va all'impianto (sala), con il suo **volume master**.                                                    |
 | **Preascolto** (cue output) | Un'uscita separata (tipicamente cuffie dell'operatore) per ascoltare una cue senza mandarla in sala, con il suo volume master. Dalla M10. |
@@ -91,7 +92,7 @@ Caratteristiche principali:
 | 26  | v2: web e HTTPS   | Interfaccia web in **HTTPS di default** (certificato autogenerato); **HTTP** attivabile dalle impostazioni di rete.                        |
 | 27  | Gruppi di cue     | `with` (la successiva parte insieme, con ritardo) più **catene** visive in lista; nessuna cue contenitore (⏭ Fase 2). Le cue dello stesso lancio non si fermano tra loro per l'esclusività. |
 | 28  | Preascolto        | Secondo dispositivo con il suo motore: ascolti di prova, **avvio in cuffia** e **sala in cuffia** (copia del mix con correzione della deriva). Dispositivo nelle impostazioni dell'app. |
-| 29  | Controllo esterno | **MIDI** (gomidi + rtmidi via cgo) e **OSC** (UDP, decodifica propria), solo in ricezione. Trigger MIDI per cue con comportamento per cue (riavvia / ferma / tieni premuto); comandi globali mappati nell'app. Hotkey da tastiera per cue in ⏭ Fase 2. |
+| 29  | Controllo esterno | **MIDI** (gomidi + rtmidi via cgo) e **OSC** (UDP, decodifica propria), in ricezione; dalla M11g un'**uscita MIDI** per le cue MIDI (un messaggio per cue, istantanea, uscita scelta nelle impostazioni dell'app). Trigger MIDI per cue con comportamento per cue (riavvia / ferma / tieni premuto); comandi globali mappati nell'app. Hotkey da tastiera per cue in ⏭ Fase 2. |
 
 ## Decisioni aperte
 

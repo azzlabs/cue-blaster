@@ -66,6 +66,7 @@ type Core struct {
 	play      *player
 	prev      *previewPlayer // voci in cuffia
 	prevAudio PreviewAudio   // nil senza preascolto (test)
+	midi      MIDIOut        // uscita delle cue MIDI (nil = nessuna)
 	hist      history
 	playheads map[string]playhead // per collezione (non salvati nel file)
 	locked    bool                // modalità scena
@@ -296,6 +297,10 @@ func (c *Core) Execute(cmd Command) error {
 		return c.addFilesLocked(x)
 	case AddSlideshow:
 		return c.addSlideshowLocked(x)
+	case AddMIDICue:
+		return c.addMIDICueLocked(x)
+	case TestMIDICue:
+		return c.testMIDILocked(x.ID)
 	case RemoveCues:
 		return c.doLocked(opDeleteCues{ids: x.IDs}, "")
 	case MoveCue:
@@ -411,7 +416,7 @@ func isEdit(cmd Command) bool {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection, SetCollectionBackground,
 		AddFiles, RemoveCues, MoveCue, MoveCues, UpdateCues, PasteCues, SetCuePointHere, Undo, Redo,
 		LevelCues, UpdateShowSettings, RelinkMissing, SaveCompressorPreset, SaveEQPreset, RemovePreset, AddVideoOutput, UpdateVideoOutput, RemoveVideoOutput,
-		DuplicateVideoOutput:
+		DuplicateVideoOutput, AddSlideshow, AddMIDICue:
 		return true
 	}
 	return false

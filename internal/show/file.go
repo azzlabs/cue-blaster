@@ -108,6 +108,9 @@ func (s *Show) normalize() {
 			if q.FadeCurve == "" {
 				q.FadeCurve = "equal_power"
 			}
+			if q.MIDIOut != nil {
+				q.MIDIOut.Normalize()
+			}
 			if v := q.Visual; v != nil {
 				if v.Kind == "" {
 					v.Kind = VisualKindOf(v.File)

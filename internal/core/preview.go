@@ -128,6 +128,9 @@ func (p *previewPlayer) toggleLocked(cueID string) error {
 	if q == nil {
 		return ErrNotFound
 	}
+	if q.IsMIDI() {
+		return fmt.Errorf("%w: una cue MIDI non si ascolta in cuffia", ErrInvalid)
+	}
 	return p.playLocked(q, q.Start, q.EndSeconds(), voiceParams(q))
 }
 
