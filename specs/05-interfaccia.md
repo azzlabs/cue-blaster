@@ -97,6 +97,10 @@ GO grande, con il nome della prossima cue; due pulsanti a sola icona: **■ stop
 
 Il volume master si regola anche da tastiera e da **Audio → Volume master**. Le modifiche si salvano nello show.
 
+### Rotella sui cursori
+
+I cursori dei volumi (master sala e cuffia, volume della cue), le bande dell'EQ e la luminosità del visivo si regolano anche con la **rotella** del mouse (o il trackpad) passandoci sopra: 1 dB per scatto per i volumi, 0,5 dB per l'EQ, 5 % per la luminosità. Il valore si aggancia alla griglia del passo; i mezzi scatti del trackpad si sommano. Fuori dai cursori la rotella scorre il pannello come sempre; un cursore disattivato la ignora.
+
 ## Guida
 
 **Aiuto → Guida di Cue Blaster** (`F1`, rimappabile) apre una finestra con le guide di `docs/`, incorporate nel binario (pacchetto `docs`, `go:embed`): l'app non dipende dalla cartella sul disco. La guida alla compilazione (`compilazione.md`) è per chi sviluppa e non compare; le righe che la citano si tolgono.

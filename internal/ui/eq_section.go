@@ -26,7 +26,7 @@ type eqSection struct {
 	presetLb []string
 	more     *widget.Button
 	graph    *curvePlot
-	sliders  [show.EQBandCount]*widget.Slider
+	sliders  [show.EQBandCount]*wheelSlider
 	values   [show.EQBandCount]*widget.Label
 	relevel  *widget.Button
 	remove   *widget.Button
@@ -72,9 +72,8 @@ func newEQSection(p *inspectorPanel) *eqSection {
 	cols := make([]fyne.CanvasObject, show.EQBandCount)
 	for i := range s.sliders {
 		band := i
-		sl := widget.NewSlider(-dsp.EQMaxDB, dsp.EQMaxDB)
+		sl := newWheelSlider(-dsp.EQMaxDB, dsp.EQMaxDB, 0.5, 0.5)
 		sl.Orientation = widget.Vertical
-		sl.Step = 0.5
 		val := widget.NewLabelWithStyle("0", fyne.TextAlignCenter, fyne.TextStyle{})
 		val.SizeName = theme.SizeNameCaptionText
 		sl.OnChanged = func(v float64) {

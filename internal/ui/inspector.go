@@ -53,7 +53,7 @@ type inspectorPanel struct {
 	notesBx *fyne.Container
 
 	// comuni
-	volSlider *widget.Slider
+	volSlider *wheelSlider
 	volEntry  *fieldEntry
 	volDrag   time.Time
 	syncing   bool
@@ -129,8 +129,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.single = container.NewVBox(head, p.file, p.info, container.NewHBox(replace, p.removeAud))
 
 	// --- volume e fade (comuni)
-	p.volSlider = widget.NewSlider(cueVolMinDB, cueVolMaxDB)
-	p.volSlider.Step = 0.5
+	p.volSlider = newWheelSlider(cueVolMinDB, cueVolMaxDB, 0.5, 1)
 	p.volSlider.OnChanged = func(v float64) {
 		if p.syncing {
 			return

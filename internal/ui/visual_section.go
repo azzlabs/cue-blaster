@@ -38,7 +38,7 @@ type visualSection struct {
 	posX, posY, zoom *wheelEntry
 	resetFraming     *widget.Button
 	framingHint      fyne.CanvasObject
-	bright           *widget.Slider
+	bright           *wheelSlider
 	brightEntry      *fieldEntry
 	brightDrag       time.Time
 }
@@ -137,8 +137,7 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 	})
 	s.resetFraming.Importance = widget.LowImportance
 	s.framingHint = hint(i18n.T("visual.framing_from_output"))
-	s.bright = widget.NewSlider(0, 100)
-	s.bright.Step = 1
+	s.bright = newWheelSlider(0, 100, 1, 5)
 	s.bright.OnChanged = func(v float64) {
 		if p.syncing {
 			return

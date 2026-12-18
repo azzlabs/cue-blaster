@@ -19,7 +19,7 @@ Nella lista un'icona distingue immagini, immagini con audio e video.
 - **Posizione e zoom**: spostano e ridimensionano il visivo nella finestra, dopo l'adattamento. La posizione è in % della finestra (X verso destra, Y verso il basso, da −100 a 100), lo zoom va da 10 a 1000 %. Sopra il 100 % le parti fuori dalla finestra si tagliano; sotto, attorno al visivo resta il nero. Finché non li cambi vale l'inquadratura della finestra; **Usa quella della finestra** ci torna.
 - **Luminosità**: il livello massimo del visivo (100 % = pieno). Fade, pausa e cambio via nero lavorano sotto questo livello: una cue al 60 % sale fino al 60 % e scende da lì.
 
-Posizione, zoom e luminosità si vedono **subito** sul visivo in onda: regolali guardando l'uscita. Sui campi di posizione e zoom funziona anche la **rotella** del mouse (o il trackpad): 1 % per scatto, 10 % tenendo premuto `Maiuscole`. Come le altre modifiche si annullano con `Cmd/Ctrl+Z`.
+Posizione, zoom e luminosità si vedono **subito** sul visivo in onda: regolali guardando l'uscita. Sui campi di posizione e zoom funziona anche la **rotella** del mouse (o il trackpad): 1 % per scatto, 10 % tenendo premuto `Maiuscole`; sul cursore della luminosità 5 % per scatto. Come le altre modifiche si annullano con `Cmd/Ctrl+Z`.
 
 Il consiglio per i video: **H.264 in MP4** è il formato più leggero da decodificare; il ProRes va bene ma pesa molto sul disco.
 

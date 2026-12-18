@@ -22,7 +22,7 @@ type transportBar struct {
 	m           *MainWindow
 	next        *widget.Label
 	scene       *widget.Label
-	slider      *widget.Slider
+	slider      *wheelSlider
 	masterLabel *widget.Label
 	meter       *Meter
 	limiter     *limiterIndicator
@@ -32,7 +32,7 @@ type transportBar struct {
 
 	// Cuffia (preascolto): visibile solo quando è acceso.
 	prevBox      *fyne.Container
-	prevSlider   *widget.Slider
+	prevSlider   *wheelSlider
 	prevLabel    *widget.Label
 	prevMeter    *Meter
 	prevLimiter  *limiterIndicator
@@ -74,8 +74,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 	gap := canvas.NewRectangle(color.Transparent)
 	gap.SetMinSize(fyne.NewSize(8, 0))
 
-	t.slider = widget.NewSlider(masterMinDB, masterMaxDB)
-	t.slider.Step = 0.5
+	t.slider = newWheelSlider(masterMinDB, masterMaxDB, 0.5, 1)
 	t.masterLabel = widget.NewLabel(formatDB(0))
 	t.slider.OnChanged = func(v float64) {
 		if t.syncing {
@@ -93,8 +92,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 	t.meter = NewMeter()
 	t.limiter = newLimiterIndicator()
 
-	t.prevSlider = widget.NewSlider(masterMinDB, masterMaxDB)
-	t.prevSlider.Step = 0.5
+	t.prevSlider = newWheelSlider(masterMinDB, masterMaxDB, 0.5, 1)
 	t.prevLabel = widget.NewLabel(formatDB(0))
 	t.prevSlider.OnChanged = func(v float64) {
 		if t.syncing {

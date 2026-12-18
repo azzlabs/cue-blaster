@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"hash/crc32"
 	"image/color"
+	"math"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -222,4 +223,53 @@ func (t roomyTheme) Size(n fyne.ThemeSizeName) float32 {
 		return t.base().Size(n) * 1.5
 	}
 	return t.base().Size(n) // sizeNameSection compreso: la dà appTheme
+}
+
+// wheelSlider è uno slider che si regola anche con la rotella (o il
+// trackpad) passandoci sopra: wheel per scatto, sulla griglia di wheel.
+// Come per wheelEntry, solo questi slider intercettano la rotella: altrove il
+// contenitore continua a scorrere.
+type wheelSlider struct {
+	widget.Slider
+	wheel float64
+	acc   float32
+}
+
+func newWheelSlider(lo, hi, step, wheel float64) *wheelSlider {
+	s := &wheelSlider{wheel: wheel}
+	s.Min, s.Max, s.Step, s.Orientation = lo, hi, step, widget.Horizontal
+	s.ExtendBaseWidget(s)
+	return s
+}
+
+// Scrolled implementa fyne.Scrollable.
+func (s *wheelSlider) Scrolled(ev *fyne.ScrollEvent) {
+	if s.Disabled() {
+		s.acc = 0
+		return
+	}
+	d := ev.Scrolled.DY
+	if d == 0 {
+		d = ev.Scrolled.DX // Maiuscole + rotella scorre in orizzontale
+	}
+	s.acc += d
+	n := int(s.acc / wheelNotch)
+	if n == 0 {
+		return
+	}
+	s.acc -= float32(n) * wheelNotch
+	s.SetValue(wheelStep(s.Value, n, s.wheel, s.Min, s.Max))
+}
+
+// wheelStep sposta v di n scatti da step, agganciandolo alla griglia di step
+// senza tornare indietro (da −12,5 un passo da 1 su va a −12, non a −11,5
+// arrotondato a −12 e poi fermo).
+func wheelStep(v float64, n int, step, lo, hi float64) float64 {
+	const eps = 1e-9
+	if n > 0 {
+		v = (math.Floor(v/step+eps) + float64(n)) * step
+	} else {
+		v = (math.Ceil(v/step-eps) + float64(n)) * step
+	}
+	return min(max(v, lo), hi)
 }

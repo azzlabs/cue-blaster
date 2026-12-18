@@ -55,7 +55,7 @@ Mostra tutte le cue che suonano, di tutte le collezioni: tempo trascorso e manca
 
 ## Volume della sala e limiter
 
-Il cursore **Sala** è il volume generale (anche `Cmd/Ctrl+↑/↓`, ±1 dB). Accanto c'è il meter dell'uscita: il rettangolo a destra si accende in rosso se il segnale tocca il massimo.
+Il cursore **Sala** è il volume generale (anche `Cmd/Ctrl+↑/↓`, ±1 dB, o la rotella del mouse sopra il cursore, 1 dB per scatto). Accanto c'è il meter dell'uscita: il rettangolo a destra si accende in rosso se il segnale tocca il massimo.
 
 Il **limiter** (acceso di default) impedisce che la somma di più cue superi −1 dBFS e distorca. L'indicatore **LIM** mostra quanto sta lavorando:
 
@@ -68,7 +68,7 @@ Si spegne in **Show → Impostazioni dello show…**, ad esempio se a valle c'è
 
 Con una seconda uscita audio (una scheda USB, l'uscita cuffie del computer) puoi ascoltare le cue senza mandarle in sala. Si attiva in **Impostazioni → Audio → Preascolto in cuffia**, scegliendo un dispositivo diverso da quello della sala; resta attivo anche alle aperture successive.
 
-- Nella barra in basso compare la riga **Cuffia**, con il suo volume (anche `Cmd/Ctrl+Shift+↑/↓`) e il suo meter.
+- Nella barra in basso compare la riga **Cuffia**, con il suo volume (anche `Cmd/Ctrl+Shift+↑/↓` o la rotella) e il suo meter.
 - **Avvia in cuffia** (`Alt+Invio`, menu contestuale o il pulsante nell'inspector) suona la cue selezionata solo in cuffia; di nuovo la ferma. Non sposta il playhead, non fa partire le cue concatenate e non ferma nulla in sala. Nel pannello "In riproduzione" queste voci hanno l'icona della cuffia.
 - **Ascolta inizio / fine** suonano in cuffia invece che in sala.
 - **Ascolta sala** manda in cuffia anche quello che sta suonando in sala (con un piccolo ritardo, circa 40 ms): utile se sei lontano dalle casse o in regia chiusa.

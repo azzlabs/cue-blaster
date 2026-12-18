@@ -40,3 +40,35 @@ func TestWheelEntry(t *testing.T) {
 		t.Fatalf("valori diversi: %q %v", e.Text, got[n:])
 	}
 }
+
+// Gli slider dei volumi si regolano con la rotella, agganciati alla griglia
+// del passo, nei limiti; disattivati la ignorano.
+func TestWheelSlider(t *testing.T) {
+	test.NewTempApp(t)
+	s := newWheelSlider(-60, 6, 0.5, 1)
+	s.SetValue(-12.5)
+	var got []float64
+	s.OnChanged = func(v float64) { got = append(got, v) }
+	w := test.NewWindow(container.NewVScroll(container.NewVBox(s)))
+	w.Resize(fyne.NewSize(200, 200))
+	scroll := func(dy float32) { test.Scroll(w.Canvas(), fyne.NewPos(20, 10), 0, dy) }
+	scroll(wheelNotch)
+	if s.Value != -12 {
+		t.Fatalf("da −12,5 un passo su: %v", s.Value)
+	}
+	scroll(-wheelNotch / 2)
+	scroll(-wheelNotch / 2)
+	scroll(-wheelNotch)
+	if s.Value != -14 || len(got) != 3 {
+		t.Fatalf("due passi giù: %v %v", s.Value, got)
+	}
+	scroll(100 * wheelNotch)
+	if s.Value != 6 {
+		t.Fatalf("limite: %v", s.Value)
+	}
+	s.Disable()
+	scroll(-wheelNotch)
+	if s.Value != 6 {
+		t.Fatal("disattivato")
+	}
+}
