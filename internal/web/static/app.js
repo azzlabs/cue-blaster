@@ -296,7 +296,39 @@
 
   // ------------------------------------------------------------ comandi
 
+  // Pressione lunga su una cue: ci mette il playhead (il tocco breve resta
+  // avvio/stop). Annullata se il dito si sposta (scorrimento della lista).
+  var press = null;        // {id, x, y, timer}
+  var pressFired = false;  // ignora il click che segue la pressione lunga
+  function cancelPress() {
+    if (!press) { return; }
+    clearTimeout(press.timer);
+    $("#cues .cue.pressing").removeClass("pressing");
+    press = null;
+  }
+  $("#cues").on("pointerdown", ".cue", function (e) {
+    cancelPress();
+    pressFired = false;
+    if (!connected || (e.button && e.button !== 0) || $(e.target).closest(".slide").length) { return; }
+    var $li = $(this).addClass("pressing");
+    var id = $li.attr("data-id");
+    press = { id: id, x: e.clientX, y: e.clientY, timer: setTimeout(function () {
+      press = null;
+      pressFired = true;
+      $li.removeClass("pressing");
+      if (navigator.vibrate) { navigator.vibrate(15); }
+      if (colId) { send({ type: "playhead", collection: colId, id: id }); }
+    }, 500) };
+  });
+  $("#cues").on("pointermove", ".cue", function (e) {
+    if (press && Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > 10) { cancelPress(); }
+  });
+  $("#cues").on("pointerup pointercancel pointerleave", ".cue", cancelPress);
+  $("#cues").on("scroll", cancelPress);
+  $("#cues").on("contextmenu", ".cue", function (e) { e.preventDefault(); });
+
   $("#cues").on("click", ".cue", function (e) {
+    if (pressFired) { pressFired = false; return; }
     if ($(e.target).closest(".slide").length) { return; }
     send({ type: "toggle", id: $(this).attr("data-id") });
   });
@@ -311,6 +343,8 @@
   });
 
   $("#go").on("click", function () { if (colId) { send({ type: "go", collection: colId }); } });
+  $("#ph-prev").on("click", function () { if (colId) { send({ type: "move_playhead", collection: colId, delta: -1 }); } });
+  $("#ph-next").on("click", function () { if (colId) { send({ type: "move_playhead", collection: colId, delta: 1 }); } });
   $("#stop-all").on("click", function () { send({ type: "action", name: "stop_all" }); });
   $("#pause-all").on("click", function () { send({ type: "action", name: "pause_all" }); });
   $("#stop-audio").on("click", function () { send({ type: "action", name: "stop_audio" }); });

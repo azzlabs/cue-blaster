@@ -20,10 +20,11 @@ Nella barra di stato, in basso a destra, **WEB 2** indica quanti dispositivi son
 - **In alto**: nome dello show e scelta della collezione. All'inizio la pagina propone la collezione aperta nell'app; poi ogni dispositivo ricorda la sua. Il pallino verde indica che la pagina è collegata.
 - **Lista delle cue**:
   - un tocco avvia la cue, un altro la ferma (come un clic nella lista dell'app);
+  - tenendo premuta una cue per mezzo secondo ci sposti il playhead, senza avviarla;
   - le cue attive mostrano la barra di avanzamento e il tempo rimanente;
   - il bordo blu è il playhead;
   - sugli slideshow in onda compaiono ⏮ ⏸ ⏭: avanti e indietro mettono in pausa, ⏸ riprende l'autoplay.
-- **GO** lancia la cue sotto il playhead della collezione mostrata nella pagina; sotto il pulsante c'è il suo nome.
+- **GO** lancia la cue sotto il playhead della collezione mostrata nella pagina; sotto il pulsante c'è il suo nome. **▲** e **▼** ai lati spostano il playhead sulla cue precedente o successiva; dopo l'ultima il GO indica "Fine della lista".
 - **STOP TUTTO** ferma tutto con la dissolvenza di panico. Toccato due volte di seguito diventa uno stop secco, se lo hai attivato in Impostazioni → In scena.
 - **⏸** mette in pausa tutto, o riprende.
 - **Visivi** e **Audio** sono i due stop azzurri della barra dell'app: fermano solo le cue con immagini e video, o solo quelle audio.

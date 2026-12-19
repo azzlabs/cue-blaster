@@ -155,6 +155,8 @@ Un WebSocket su `/web/ws`, aperto dopo l'accesso e controllato con lo stesso coo
 | `go {collection}`         | GO sul playhead della collezione scelta nella pagina                                          |
 | `toggle {id}`             | avvia/ferma la cue (interruttore), come un clic nella lista                                   |
 | `slide {id, delta}`       | immagine precedente/successiva dello slideshow (lo mette in pausa, come nel pannello "In riproduzione") |
+| `playhead {collection, id}` | mette il playhead della collezione sulla cue (`id` vuoto = dopo l'ultima)                  |
+| `move_playhead {collection, delta}` | sposta il playhead di una cue (`delta` ±1, fino a "dopo l'ultima")               |
 | `pause {id}`              | pausa/riprendi della cue (riprende anche l'autoplay dello slideshow)                          |
 | `action {name}`           | `stop_all`, `cut_all`, `pause_all`, `stop_audio`, `stop_visual`: le stesse azioni di tastiera, MIDI e OSC (il doppio "stop tutto" diventa stop secco anche dal web) |
 | `master_volume {db}`      | volume master; rifiutato se nella scheda Rete il volume dal web è spento                     |
@@ -168,11 +170,12 @@ Il server non passa mai alla pagina percorsi dei file, né altro oltre a quanto 
 - **Lista delle cue**:
   - per ogni cue numero, nome, durata e una striscia del suo colore;
   - tocco = avvia/ferma (interruttore);
+  - pressione lunga (0,5 s) = playhead su quella cue;
   - le cue attive mostrano la barra di avanzamento e il tempo rimanente;
   - il playhead è evidenziato;
   - sugli slideshow attivi, i pulsanti ⏮ ⏸ ⏭.
 - **Pannello di trasporto**:
-  - pulsante **GO** grande con il numero e il nome della prossima cue;
+  - pulsante **GO** grande con il numero e il nome della prossima cue, affiancato da ▲ ▼ che spostano il playhead di una cue;
   - **STOP TUTTO** (doppio tocco = stop secco, secondo le impostazioni dell'app);
   - **STOP SECCO** a parte, più piccolo, che chiede una conferma con un secondo tocco entro 2 s;
   - **pausa/riprendi tutto**;

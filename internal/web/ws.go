@@ -369,6 +369,13 @@ func (s *Server) run(cmd wireCmd) error {
 		err = s.core.Execute(core.ToggleCue{ID: cmd.ID})
 	case "pause":
 		err = s.core.Execute(core.PauseCue{ID: cmd.ID})
+	case "playhead":
+		err = s.core.Execute(core.SetPlayhead{CollectionID: cmd.Collection, CueID: cmd.ID})
+	case "move_playhead":
+		if cmd.Delta != 1 && cmd.Delta != -1 {
+			return errUnknown
+		}
+		err = s.core.Execute(core.MovePlayhead{CollectionID: cmd.Collection, Delta: cmd.Delta})
 	case "slide":
 		if cmd.Delta != 1 && cmd.Delta != -1 {
 			return errUnknown
@@ -411,6 +418,8 @@ func cmdLabel(t string) string {
 		return "Pausa"
 	case "slide":
 		return "Slideshow"
+	case "playhead", "move_playhead":
+		return "Playhead"
 	}
 	return t
 }

@@ -255,6 +255,19 @@ func TestWebSocket(t *testing.T) {
 	write(t, conn, wireCmd{Type: "toggle", ID: id})
 	eventually(t, "attiva", func() bool { return e.c.Snapshot().Active[id] })
 
+	// Playhead: su una cue, dopo l'ultima, indietro di una; delta fuori misura rifiutato.
+	ph := func() string { return e.c.Snapshot().Playheads[col.ID] }
+	write(t, conn, wireCmd{Type: "playhead", Collection: col.ID})
+	eventually(t, "playhead in fondo", func() bool { return ph() == "" })
+	write(t, conn, wireCmd{Type: "move_playhead", Collection: col.ID, Delta: -1})
+	eventually(t, "playhead indietro", func() bool { return ph() == id })
+	write(t, conn, wireCmd{Type: "move_playhead", Collection: col.ID, Delta: 5})
+	read(t, conn, "error")
+	write(t, conn, wireCmd{Type: "playhead", Collection: col.ID, ID: "nope"})
+	if m := read(t, conn, "error"); !strings.Contains(m["message"].(string), "Playhead") {
+		t.Fatalf("errore playhead: %v", m)
+	}
+
 	// Azioni globali dall'elenco, le altre no.
 	write(t, conn, wireCmd{Type: "action", Name: "stop_audio"})
 	write(t, conn, wireCmd{Type: "action", Name: "quit"})
