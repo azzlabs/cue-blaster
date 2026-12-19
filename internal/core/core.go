@@ -197,6 +197,14 @@ func (c *Core) Live() []ActiveCue {
 	return append(c.play.live(), c.prev.live()...)
 }
 
+// Room restituisce il volume master della sala e la modalità scena, senza
+// copiare lo show (per lo stato live dell'interfaccia web).
+func (c *Core) Room() (masterDB float64, scene bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.show.Settings.Outputs.Main.VolumeDB, c.locked
+}
+
 // Execute esegue un comando.
 func (c *Core) Execute(cmd Command) error {
 	switch x := cmd.(type) {

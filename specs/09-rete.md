@@ -1,6 +1,6 @@
 # 09 — Controllo in rete (v2)
 
-Funzionalità della **v2** (milestone M12–M16, vedi [07](07-roadmap.md#v2--controllo-in-rete)). Alcune scelte della v1 servono già a prepararle: sono elencate in fondo, in [Preparazione nella v1](#preparazione-nella-v1).
+Funzionalità della **v2** (milestone M12–M15, più l'interfaccia web anticipata in M11h; vedi [07](07-roadmap.md#v2--controllo-in-rete)). Alcune scelte della v1 servono già a prepararle: sono elencate in fondo, in [Preparazione nella v1](#preparazione-nella-v1).
 
 ## Ruoli
 
@@ -27,8 +27,8 @@ Funzionalità della **v2** (milestone M12–M16, vedi [07](07-roadmap.md#v2--con
 2. Lo slave lo inserisce. Il master risponde con un **token** di abbinamento e l'impronta del suo certificato.
 3. Lo slave salva token e impronta: alle connessioni successive non serve il PIN. Dal master si possono **revocare** gli abbinamenti.
 
-- Tutto il traffico di controllo e dei file è cifrato con **TLS**, con un certificato autogenerato dal master al primo avvio. Lo slave si fida del certificato verificandone l'impronta ricevuta durante l'abbinamento (TOFU).
-- L'interfaccia web ha un **PIN separato** ("solo comandi"): con quel PIN non si modifica lo show.
+- Tutto il traffico di controllo e dei file è cifrato con **TLS**, con il certificato autogenerato dell'interfaccia web (M11h). Lo slave si fida del certificato verificandone l'impronta ricevuta durante l'abbinamento (TOFU).
+- L'interfaccia web ha un **PIN separato** ("solo comandi", dalla M11h): con quel PIN non si modifica lo show.
 - Tentativi di PIN errati limitati (5 al minuto per indirizzo).
 
 ## Protocollo
@@ -41,7 +41,7 @@ Una sola porta TCP (default `7710`) per controllo, file e web; una porta UDP (de
 | Stato live      | stesso WebSocket           | Posizioni delle voci, meter, stato delle uscite: pacchetti compatti a 30 Hz                        |
 | File            | HTTPS (`/files/…`)         | Upload a blocchi riprendibile; download con richieste di intervallo (range); miniature e forme d'onda |
 | Streaming audio | UDP cifrato                | PCM (o Opus) con numero di sequenza e timestamp                                                    |
-| Web             | HTTPS (`/web/…`)           | Pagina statica + lo stesso WebSocket, con un sottoinsieme dei messaggi                             |
+| Web             | HTTPS (`/web/…`)           | Pagina statica + WebSocket `/web/ws` (M11h), che in M12 diventa un sottoinsieme dei messaggi      |
 
 ### Messaggi
 
@@ -103,22 +103,115 @@ Per ascoltare sullo slave cosa succede sul master (es. regia in un'altra stanza)
 - Obiettivo: latenza totale < 50 ms su LAN cablata. La latenza misurata è mostrata accanto al pulsante dello streaming.
 - Lo streaming si attiva a richiesta dallo slave: il master non spedisce nulla finché nessuno ascolta.
 
-## Interfaccia web
+## Interfaccia web (M11h)
 
-Pagina per tablet e telefoni, servita dal master. Per l'avvio delle cue e i comandi semplici, non per la modifica dello show.
+Pagina per tablet e telefoni, servita dall'app. Serve ad avviare le cue e a dare i comandi semplici, non a modificare lo show. È anticipata rispetto al resto della v2: nella M11h ha un server suo, senza master/slave. In M12 server, certificato e sessioni diventano parte del server di rete (vedi [Protocollo](#protocollo)).
 
-- **HTML, CSS e jQuery**, file statici incorporati nel binario (`go:embed`). jQuery incluso nel pacchetto, non da CDN: deve funzionare in una LAN senza internet.
-- Accesso con il **PIN web** separato; sessione con cookie.
-- Comunicazione: lo stesso WebSocket del protocollo, limitato a: snapshot in sola lettura, comandi di riproduzione, stato live a 10 Hz.
-- Funzioni:
-  - scelta della collezione;
-  - lista delle cue con numero, nome, durata e stato; tocco = avvia/ferma (interruttore), con avanzamento sulle cue attive;
-  - pulsante **GO** grande con la prossima cue, playhead;
-  - **STOP TUTTO** (doppio tocco = stop secco), pausa/riprendi tutto;
-  - volume master della sala (disattivabile dal master: "il web non può cambiare i volumi").
-- Layout responsive: una colonna sul telefono, lista + pannello GO affiancati sul tablet in orizzontale. Pulsanti grandi, tema scuro.
-- **HTTPS di default**, con il certificato autogenerato del master: i browser mostrano un avviso da accettare una volta per dispositivo. La finestra **Rete** mostra l'URL della pagina e un **QR code**, più l'impronta del certificato da confrontare.
-- **HTTP** attivabile dalle impostazioni di rete ("Interfaccia web senza cifratura"), per le reti locali fidate: il PIN viaggia in chiaro, la UI lo segnala. In quel caso il web usa una porta separata (default `7712`), mentre controllo slave e file restano sempre in TLS.
+### Server e sicurezza
+
+- Package `internal/web`, con `net/http` e i file statici incorporati (`go:embed`): HTML, CSS, JS e **jQuery incluso nel pacchetto**, non da CDN, perché deve funzionare in una LAN senza internet.
+- **HTTPS di default** sulla porta `7710`, con un **certificato autogenerato** al primo avvio:
+  - ECDSA P-256, validità 10 anni;
+  - nomi: `localhost`, il nome del computer e gli indirizzi IP locali;
+  - salvato nella cartella delle impostazioni dell'app (`web-cert.pem`, `web-key.pem`);
+  - rigenerato se gli indirizzi locali non sono più tra i suoi nomi.
+
+  I browser mostrano un avviso da accettare una volta per dispositivo. La scheda Rete mostra l'**impronta SHA-256** del certificato, da confrontare.
+- **HTTP** attivabile ("Interfaccia web senza cifratura"), per le reti locali fidate. In quel caso la pagina usa la porta separata `7712` e l'HTTPS si spegne. La scheda Rete avvisa che il PIN viaggia in chiaro.
+- **PIN web** di 6 cifre:
+  - generato al primo avvio, salvato nelle impostazioni dell'app, rigenerabile dalla scheda Rete;
+  - con il PIN si comanda, ma non si modifica lo show;
+  - tentativi errati limitati a 5 al minuto per indirizzo; dopo il quinto la pagina mostra "Riprova tra N s".
+- **Sessione** con cookie (`HttpOnly`, `SameSite=Strict`, `Secure` in HTTPS):
+  - il token è casuale (32 byte) e dura 30 giorni dall'ultimo uso;
+  - i token sono salvati solo come hash nelle impostazioni, così il telefono resta collegato anche dopo un riavvio dell'app;
+  - rigenerare il PIN chiude tutte le sessioni.
+- Porta occupata: errore nella scheda Rete e indicatore `WEB` rosso. Il resto dell'app funziona.
+
+### Protocollo della pagina
+
+Un WebSocket su `/web/ws`, aperto dopo l'accesso e controllato con lo stesso cookie. I messaggi sono JSON con un campo `type`.
+
+**Dal server alla pagina**:
+
+- `snapshot`, alla connessione e a ogni cambio dello show, raggruppato ogni 200 ms al massimo. Contiene:
+  - nome dello show e collezioni;
+  - per ogni cue: id, numero, nome, durata, tipo, se è uno slideshow e il colore;
+  - playhead di ogni collezione;
+  - la collezione attiva nell'app;
+  - permessi (`volume`).
+- `live`, a 10 Hz. Contiene:
+  - cue attive, con posizione, durata, in pausa, in fade;
+  - volume master in dB (letto dal nucleo senza copiare lo show: il volume non genera eventi);
+  - meter della sala (picco in dB dall'invio precedente);
+  - modalità scena;
+  - numero di client collegati.
+- `error`: un comando rifiutato (es. una cue eliminata nel frattempo), mostrato come avviso nella pagina.
+
+**Dalla pagina al server**, solo da questo elenco chiuso:
+
+| Comando                   | Effetto                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `go {collection}`         | GO sul playhead della collezione scelta nella pagina                                          |
+| `toggle {id}`             | avvia/ferma la cue (interruttore), come un clic nella lista                                   |
+| `slide {id, delta}`       | immagine precedente/successiva dello slideshow (lo mette in pausa, come nel pannello "In riproduzione") |
+| `pause {id}`              | pausa/riprendi della cue (riprende anche l'autoplay dello slideshow)                          |
+| `action {name}`           | `stop_all`, `cut_all`, `pause_all`, `stop_audio`, `stop_visual`: le stesse azioni di tastiera, MIDI e OSC (il doppio "stop tutto" diventa stop secco anche dal web) |
+| `master_volume {db}`      | volume master; rifiutato se nella scheda Rete il volume dal web è spento                     |
+
+Il server non passa mai alla pagina percorsi dei file, né altro oltre a quanto elencato sopra.
+
+### La pagina
+
+- **Accesso**: campo PIN a tastierino numerico e "Entra".
+- **Barra in alto**: nome dello show, scelta della collezione (all'inizio quella attiva nell'app; poi la scelta resta della pagina, salvata nel browser), pallino di connessione, indicatore della modalità scena.
+- **Lista delle cue**:
+  - per ogni cue numero, nome, durata e una striscia del suo colore;
+  - tocco = avvia/ferma (interruttore);
+  - le cue attive mostrano la barra di avanzamento e il tempo rimanente;
+  - il playhead è evidenziato;
+  - sugli slideshow attivi, i pulsanti ⏮ ⏸ ⏭.
+- **Pannello di trasporto**:
+  - pulsante **GO** grande con il numero e il nome della prossima cue;
+  - **STOP TUTTO** (doppio tocco = stop secco, secondo le impostazioni dell'app);
+  - **STOP SECCO** a parte, più piccolo, che chiede una conferma con un secondo tocco entro 2 s;
+  - **pausa/riprendi tutto**;
+  - **stop audio** e **stop visivi**, con le stesse icone e tinte azzurre della barra di trasporto;
+  - **volume master** con cursore e ±1 dB, nascosto se il volume dal web è spento;
+  - **meter della sala**.
+- **Layout responsive**:
+  - telefono: una colonna, trasporto fisso in basso;
+  - tablet in orizzontale: lista a sinistra e trasporto a destra.
+
+  Pulsanti grandi (almeno 48 px), tema scuro con i colori dell'app.
+- **Connessione persa**: banner rosso, comandi bloccati e riconnessione automatica (0,5 s → massimo 5 s). Alla riconnessione arriva un nuovo snapshot. I comandi non restano in coda per essere eseguiti in ritardo.
+- **In modalità scena** la pagina funziona uguale: comanda e non modifica.
+- Testi in italiano, nella pagina stessa (non da `it.json`).
+
+### Scheda Rete
+
+Nuova scheda **Rete** nelle impostazioni dell'app, dopo Controllo esterno. In M12 accoglierà anche master e slave. Gruppo **Interfaccia web**:
+
+- attiva (default no);
+- porta (default `7710`, o `7712` in HTTP);
+- interfaccia web senza cifratura (HTTP, default no), con l'avviso;
+- PIN con "Rigenera", che avvisa che i dispositivi collegati dovranno rientrare;
+- il web può cambiare il volume master (default sì);
+- URL della pagina per ogni indirizzo locale (copiabile) e **QR code** del primo;
+- impronta del certificato (solo in HTTPS);
+- client collegati;
+- stato del server, con l'errore se la porta è occupata.
+
+Nella barra di stato, quando il web è attivo, compare l'indicatore `WEB` con il numero di client collegati (es. `WEB 2`); è rosso se il server non è partito. Clic sull'indicatore: apre la scheda Rete.
+
+### Implementazione e test
+
+- Librerie: `github.com/coder/websocket` (WebSocket, controllo dell'origine), `github.com/skip2/go-qrcode` (QR code nella scheda Rete); jQuery 3.7.1 in `internal/web/static`.
+- Il server dipende dal nucleo tramite un'interfaccia (`Snapshot`, `Live`, `Room`, `Execute`, `Subscribe`) e dall'app tramite `Action(id, valore)`, la stessa del router MIDI/OSC: stop tutto, stop secco, pausa, i due stop azzurri e il fader master passano dalle scorciatoie dell'app.
+- La UI passa al server il picco della sala (dal ciclo a 30 Hz) e la collezione attiva.
+- Test (`internal/web`): PIN e limite dei tentativi, cookie e sessione dopo un riavvio, uscita; WebSocket solo con sessione e dalla stessa origine; snapshot senza percorsi, comandi ammessi e rifiutati, permesso del volume, revoca delle sessioni; server HTTPS vero (certificato servito e riusato, porta occupata); certificato rigenerato con un indirizzo nuovo.
+- La pagina è stata provata con un browser headless (telefono e tablet); va comunque provata a mano su dispositivi veri.
+
 - ⏭ Fase 2: più client web con permessi diversi, collezioni visibili per client, modalità "soundboard" a griglia.
 
 ## Preparazione nella v1

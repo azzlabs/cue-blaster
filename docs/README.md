@@ -8,5 +8,6 @@ Cue Blaster è un riproduttore di cue audio (e di immagini e video) per spettaco
 4. [Immagini e video](immagini-e-video.md): cue immagine e video, finestre di uscita su proiettori e schermi, slideshow, audio dei video.
 5. [Impostazioni](impostazioni.md): default delle nuove cue e dei nuovi show, scheda audio, preascolto in cuffia, tema e dimensione, comportamento in scena, scorciatoie personalizzate.
 6. [Controllo esterno](controllo-esterno.md): cue e comandi su controller MIDI, messaggi OSC, monitor.
+7. [Interfaccia web](interfaccia-web.md): lanciare le cue da telefono o tablet, con PIN, GO, stop e volume.
 
 Per compilare dai sorgenti e costruire i pacchetti: [Compilazione](compilazione.md). Le specifiche tecniche sono in [specs/](../specs/README.md).

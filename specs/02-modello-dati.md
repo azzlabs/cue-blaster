@@ -236,4 +236,5 @@ Salvate con `fyne.Preferences` (non nello show):
 - conferma alla chiusura con voci attive (default sì);
 - analisi automatica del loudness;
 - limite della cache dei media (default 5 GB; Video → Cache dei media…);
-- (v2) rete: porta, PIN dello slave e del web, abbinamenti salvati (token e impronta del certificato), dispositivo audio locale dello slave.
+- interfaccia web (M11h): attiva, porta, HTTP, PIN, hash delle sessioni, volume dal web; il certificato in file a parte nella stessa cartella;
+- (v2) rete: porta, PIN dello slave, abbinamenti salvati (token e impronta del certificato), dispositivo audio locale dello slave.

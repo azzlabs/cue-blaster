@@ -93,6 +93,7 @@ type MainWindow struct {
 	settingsWin    fyne.Window
 	settingsUI     *settingsWindow
 	ext            *external // MIDI e OSC
+	web            *webCtl   // interfaccia web
 	statusRight    *fyne.Container
 	blinkSeconds   float64 // lampeggio del tempo rimanente (0 = no)
 	refreshPending atomic.Bool
@@ -119,6 +120,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo
 	m.outputs = newOutputs(m)
 	m.initKeys()
 	m.startExternal()
+	m.startWeb()
 	m.loadUIPrefs()
 	m.win.SetMainMenu(m.buildMenu())
 	m.win.Resize(fyne.NewSize(1280, 800))
@@ -142,6 +144,7 @@ func (m *MainWindow) quit() {
 	close(m.stop)
 	m.outputs.close()
 	m.ext.close()
+	m.web.close()
 	m.win.SetCloseIntercept(nil)
 	m.win.Close()
 }
@@ -358,8 +361,10 @@ func (m *MainWindow) runLive() {
 			prevPeak := m.prev.TakePeak()
 			prevLimit := m.prev.TakeLimiterReduction()
 			live := m.core.Live()
+			m.web.s.SetPeak(peak)
 			slowTick := n%30 == 0
 			fyne.Do(func() {
+				m.web.s.SetActiveCollection(m.colID)
 				m.live = make(map[string]core.ActiveCue, len(live))
 				m.livePrev = map[string]core.ActiveCue{}
 				for _, a := range live {
@@ -381,6 +386,7 @@ func (m *MainWindow) runLive() {
 				m.ext.updateActivity(now)
 				m.outPanel.updateOnAir()
 				if slowTick {
+					m.web.update()
 					m.refreshStatus()
 					m.outputs.poll()
 					m.outputs.updateLatency()

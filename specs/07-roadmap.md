@@ -172,13 +172,23 @@ Dettagli in [10](10-controllo-esterno.md#cue-midi-m11g).
 - UI: "Aggiungi cue MIDI" e pulsante sopra la lista, icona e messaggio in lista, sezione MIDI dell'inspector con Prova.
 - Test: byte dei messaggi, Note Off in tutti i casi di fine, concatenazione, uscita con porte finte, round-trip JSON.
 
+### M11h — Interfaccia web
+
+Dettagli in [09](09-rete.md#interfaccia-web-m11h). Anticipata dalla v2 (era M16): un server proprio, senza master/slave; M12 riuserà certificato, porta e sessioni.
+
+- `internal/web`: server HTTPS con certificato autogenerato (salvato nella cartella delle impostazioni, con impronta SHA-256), HTTP su porta separata come opzione; PIN web di 6 cifre, sessione con cookie, tentativi limitati.
+- WebSocket `/web/ws`: snapshot in sola lettura (collezioni e cue), stato live a 10 Hz (cue attive, playhead, volume master, meter della sala), comandi da un elenco chiuso.
+- Pagina statica in HTML, CSS e jQuery (incluso, niente CDN) incorporata con `go:embed`: collezione, lista con avvio/stop a tocco e avanzamento, GO con la prossima cue, STOP TUTTO, stop secco, pausa, stop audio, stop visivi, avanti/indietro sugli slideshow attivi, volume master (disattivabile), meter. Responsive (telefono e tablet), tema scuro.
+- Impostazioni → nuova scheda **Rete**: attiva, porta, HTTPS/HTTP, PIN (rigenera), volume dal web sì/no, URL, QR code, impronta, client collegati; indicatore `WEB` nella barra di stato.
+- Test: server con `httptest` (PIN, limite dei tentativi, cookie, permessi), protocollo WebSocket con un nucleo vero (snapshot, comandi, live), certificato; prova manuale della pagina su telefono e tablet.
+
 ## v2 — Controllo in rete
 
 Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 
 ### M12 — Protocollo e master
 
-- Server di rete nel master: TLS con certificato autogenerato, annuncio mDNS, abbinamento con PIN e token, revoca.
+- Server di rete nel master: TLS con il certificato della M11h, annuncio mDNS, abbinamento con PIN e token, revoca.
 - WebSocket di controllo: hello/welcome, snapshot, comandi, modifiche con versione, eventi, errori; stato live a 30 Hz.
 - Client di rete (libreria) e **nucleo remoto** con la stessa interfaccia di quello locale.
 - Test con due istanze nello stesso processo: sequenze di comandi e modifiche contemporanee, disconnessione e risincronizzazione.
@@ -203,13 +213,9 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 - Scelta della sorgente (sala/cuffia), volume e indicatore di latenza sullo slave.
 - Opus come opzione per il Wi-Fi, con libopus caricata a runtime (fallback automatico a PCM).
 
-### M16 — Interfaccia web
+### ~~M16 — Interfaccia web~~
 
-- Pagina statica in HTML, CSS e jQuery incorporata nel binario; PIN web e sessione.
-- HTTPS di default con URL e QR code nella finestra Rete; HTTP attivabile su porta separata.
-- Lista delle cue con avvio/stop a tocco, GO, stop tutto, pausa, volume master (disattivabile dal master).
-- Layout responsive per telefono e tablet, tema scuro.
-- Test end-to-end della pagina con un master avviato nei test (es. Playwright o chromedp).
+Anticipata in [M11h](#m11h--interfaccia-web). In M12 il server web diventa parte del server di rete (stessa porta, stesso certificato) e il WebSocket del web un sottoinsieme del protocollo.
 
 ## Fase 2 (dopo la v1, non pianificata)
 

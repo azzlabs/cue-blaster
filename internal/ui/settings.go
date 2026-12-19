@@ -59,6 +59,7 @@ func (m *MainWindow) openSettings() {
 		container.NewTabItemWithIcon(i18n.T("prefs.scene"), theme.MediaPlayIcon(), s.page(s.scene())),
 		container.NewTabItemWithIcon(i18n.T("prefs.keys"), theme.ComputerIcon(), s.page(s.shortcuts())),
 		container.NewTabItemWithIcon(i18n.T("prefs.external"), theme.MediaMusicIcon(), s.page(s.external())),
+		container.NewTabItemWithIcon(i18n.T("prefs.network"), theme.ComputerIcon(), s.page(s.network())),
 	)
 	tabs.SetTabLocation(container.TabLocationLeading)
 	s.tabs = tabs
@@ -96,6 +97,7 @@ const (
 	settingsTabGeneral = iota
 	settingsTabDefaults
 	settingsTabAudio
+	settingsTabNetwork = 7
 )
 
 // openSettingsTab apre le impostazioni su una scheda.

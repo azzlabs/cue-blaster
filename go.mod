@@ -4,10 +4,12 @@ go 1.27.5
 
 require (
 	fyne.io/fyne/v2 v2.8.4
+	github.com/coder/websocket v1.8.17
 	github.com/ebitengine/purego v0.11.3
 	github.com/fyne-io/oksvg v0.2.1-0.20260918172519-a9af55fa95d9
 	github.com/gen2brain/malgo v0.11.28
 	github.com/gopxl/beep/v2 v2.1.1
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef
 	gitlab.com/gomidi/midi/v2 v2.3.24
 )

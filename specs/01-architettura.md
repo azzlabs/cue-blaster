@@ -51,7 +51,7 @@ cue-blaster/
 │   │                         #   esecuzione in ordine, versione dello show, annulla/ripeti
 │   ├── control/              # MIDI e OSC in ingresso (M11): dispositivi, decodifica, instradamento verso il nucleo
 │   ├── remote/               # (v2) server e client di rete: mDNS, abbinamento, WebSocket, file, streaming audio
-│   ├── web/                  # (v2) interfaccia web statica (HTML, CSS, jQuery) incorporata con go:embed
+│   ├── web/                  # (M11h) server HTTPS, PIN e sessioni, WebSocket e pagina statica (HTML, CSS, jQuery) con go:embed
 │   ├── player/               # logica di show control: playhead, GO, concatenazione, panico
 │   │                         #   traduce le azioni dell'utente in comandi al motore audio e al video
 │   └── ui/                   # finestre, pannelli, widget custom (meter, waveform, timeline),
