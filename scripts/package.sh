@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Pacchetto di Cue Blaster per il sistema su cui gira (vedi specs/07-roadmap.md#m7).
+# Pacchetto di Cue Blaster per il sistema su cui gira (vedi specs/07-roadmap.md#m7--rifiniture-e-distribuzione).
 #
-#   scripts/package.sh [versione]     # es. 0.7.0; default: ultimo tag vX.Y.Z o FyneApp.toml
+#   scripts/package.sh [versione]     # es. 1.3.0; default: scripts/version.sh
 #
 # Risultato in dist/:
 #   macOS    CueBlaster-<v>-macos.zip            (.app universale, firma ad-hoc,
@@ -34,20 +34,18 @@ src="$root/cmd/cueblaster"
 dist="$root/dist"
 name="Cue Blaster"
 
+# Versione e build: da VERSION e dai commit (scripts/version.sh), uguali sui
+# tre sistemi per lo stesso commit; argomento o VERSION/BUILD_NUMBER le
+# sostituiscono.
 version=${1:-${VERSION:-}}
 if [[ -z "$version" ]]; then
-	version=$(git -C "$root" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
-	version=${version#v}
-fi
-if [[ -z "$version" ]]; then
-	# tr: FyneApp.toml può avere fine riga CRLF (checkout Windows usato da WSL).
-	version=$(tr -d '\r' <"$src/FyneApp.toml" | sed -n 's/^ *Version *= *"\(.*\)"/\1/p')
+	version=$("$root/scripts/version.sh")
 fi
 if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
 	echo "versione non valida: '$version' (serve x.y.z, es. scripts/package.sh 1.2.0)" >&2
 	exit 1
 fi
-build=${BUILD_NUMBER:-1}
+build=${BUILD_NUMBER:-$("$root/scripts/version.sh" --build)}
 
 fyne_bin=$(command -v fyne || echo "$(go env GOPATH)/bin/fyne")
 if [[ ! -x "$fyne_bin" && ! -x "$fyne_bin.exe" ]]; then
@@ -64,7 +62,11 @@ info "fyne:       $fyne_bin"
 info "go:         $(go version 2>/dev/null || echo 'non trovato')"
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# fyne package riscrive FyneApp.toml (incrementa Build): lo si rimette com'era,
+# anche se qualcosa va storto. Versione e build vere sono quelle passate qui.
+toml="$src/FyneApp.toml"
+cp -p "$toml" "$work/.FyneApp.toml.orig" # nascosto: non finisce in "prodotto"
+trap 'cp -p "$work/.FyneApp.toml.orig" "$toml"; rm -rf "$work"' EXIT
 mkdir -p "$dist"
 
 # Cartella di VLC da cui prendere libVLC ("" = pacchetto senza video).

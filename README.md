@@ -33,6 +33,6 @@ make package                      # pacchetto per il sistema corrente in dist/ (
 make icon                         # rigenera l'icona da assets/icon.svg
 ```
 
-Il comando `fyne` si installa con `go install fyne.io/tools/cmd/fyne@v1.7.5` (la stessa versione usata dal CI). I pacchetti per tutti i sistemi si costruiscono su GitHub Actions: un tag `vX.Y.Z` crea la release con i pacchetti allegati.
+Il comando `fyne` si installa con `go install fyne.io/tools/cmd/fyne@v1.7.5` (la stessa versione usata dal CI). I pacchetti per tutti i sistemi si costruiscono su GitHub Actions: un tag `vX.Y.Z` crea la release con i pacchetti allegati. La versione (`major.minor.patch`) viene dal file `VERSION` più il numero di commit successivi: vedi [docs/compilazione.md](docs/compilazione.md#versione).
 
 libVLC si carica a runtime (niente header né librerie per compilare): durante lo sviluppo viene cercata nell'installazione di VLC (`/Applications/VLC.app`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`) o nella cartella indicata da `CUEBLASTER_LIBVLC`. I pacchetti la includono con i soli plugin elencati in `scripts/vlc-plugins.txt`: `make package` la prende da `VLC_DIR` (scaricabile con `scripts/fetch-vlc.sh <cartella>`, versione e checksum fissati) o da `/Applications/VLC.app`.

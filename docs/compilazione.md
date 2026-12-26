@@ -127,18 +127,29 @@ L'AppImage parte solo su distribuzioni con una glibc uguale o più recente di qu
 
 I pacchetti ufficiali si costruiscono su GitHub Actions ([`.github/workflows/release.yml`](../.github/workflows/release.yml)), una macchina per sistema:
 
-- **tag `vX.Y.Z`**: costruisce i tre pacchetti e li pubblica in una release GitHub;
+- **tag `vX.Y.Z`**: costruisce i tre pacchetti e li pubblica in una release GitHub. Conviene usare la versione del commit, quella che stampa `make version`:
 
   ```sh
-  git tag v1.2.0 && git push origin v1.2.0
+  v=$(scripts/version.sh) && git tag "v$v" && git push origin "v$v"
   ```
 
 - **avvio manuale** (Actions → Release → Run workflow): costruisce i pacchetti e li lascia come artifact del run, senza release. È il modo più semplice per avere il pacchetto di un sistema che non hai sotto mano.
 
 ## Versione
 
-- `make run` e `make build` scrivono nel binario la versione presa da `git describe` (per esempio `v1.2.0-3-gabc1234-dirty`).
-- `make package` usa, in ordine: `PKG_VERSION` (`make package PKG_VERSION=1.2.0`), la variabile `VERSION`, l'ultimo tag `vX.Y.Z`, la `Version` di [`cmd/cueblaster/FyneApp.toml`](../cmd/cueblaster/FyneApp.toml). Il numero di build viene da `BUILD_NUMBER` (default 1).
+Le versioni sono `major.minor.patch` e si calcolano con [`scripts/version.sh`](../scripts/version.sh) (`make version` le stampa):
+
+- il file [`VERSION`](../VERSION) contiene la versione del commit che l'ha modificato per ultimo (per esempio `1.3.0`);
+- ogni commit successivo aggiunge 1 alla patch: tre commit dopo, la versione è `1.3.3`;
+- il **numero di build** è il numero totale di commit, e cresce sempre, anche quando la patch torna a 0.
+
+La versione dipende solo dal commit, quindi i pacchetti costruiti sui tre sistemi (in locale o in CI) hanno la stessa patch. Serve la storia git completa: in un clone superficiale lo script si ferma (`git fetch --unshallow`).
+
+Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4` a `1.4.0`) nello stesso commit della nuova funzionalità, e da quel commit la patch riparte da 0. Le regole su quando farlo sono in [`CLAUDE.md`](../CLAUDE.md); la roadmap ([07](../specs/07-roadmap.md)) indica la versione di ogni milestone.
+
+- `make run` e `make build` scrivono nel binario la versione, con `-dirty` se ci sono modifiche non committate (per esempio `1.3.3-dirty`).
+- `make package` usa `PKG_VERSION` (`make package PKG_VERSION=1.3.0`) o la variabile `VERSION` se impostate, altrimenti quella calcolata; il numero di build viene da `BUILD_NUMBER` o è quello calcolato.
+- `fyne package` riscrive [`cmd/cueblaster/FyneApp.toml`](../cmd/cueblaster/FyneApp.toml) (incrementa `Build`): `scripts/package.sh` lo rimette com'era, quindi dopo un pacchetto non c'è niente da committare.
 
 ## Problemi comuni
 

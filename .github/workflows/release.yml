@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versione (x.y.z); vuoto = quella di FyneApp.toml"
+        description: "Versione (x.y.z); vuoto = calcolata da VERSION e dai commit"
         required: false
 
 permissions:
@@ -30,6 +30,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scripts/version.sh conta i commit: serve la storia completa
 
       - uses: actions/setup-go@v5
         with:
@@ -47,12 +49,21 @@ jobs:
       - name: Strumento fyne
         run: go install fyne.io/tools/cmd/fyne@v1.7.5
 
+      # Versione e build da scripts/version.sh: dipendono solo dal commit,
+      # quindi sono le stesse nei tre job. Un tag o l'input le sostituiscono.
       - name: Versione
         run: |
+          auto=$(scripts/version.sh)
           v="${{ github.event.inputs.version }}"
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#v}"; fi
-          echo "VERSION=$v" >> "$GITHUB_ENV"
-          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            v="${GITHUB_REF_NAME#v}"
+            if [[ "$v" != "$auto" ]]; then
+              echo "::warning::il tag dice $v, VERSION e i commit danno $auto"
+            fi
+          fi
+          echo "VERSION=${v:-$auto}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$(scripts/version.sh --build)" >> "$GITHUB_ENV"
+          echo "versione ${v:-$auto}, build $(scripts/version.sh --build)"
 
       # libVLC con i plugin necessari (scripts/vlc-plugins.txt) dentro il
       # pacchetto; su Linux si usa quella del sistema.

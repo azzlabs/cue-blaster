@@ -2,7 +2,39 @@
 
 Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e testato. Un commit "Step Mx - …" per milestone.
 
+## Versioni
+
+Le versioni sono `major.minor.patch`. La patch cresce da sola a ogni commit; minor e major si cambiano nel file `VERSION` (vedi [compilazione](../docs/compilazione.md#versione) e le regole in [`CLAUDE.md`](../CLAUDE.md#versioni)). D'ora in poi ogni milestone porta una minor nuova.
+
+Le versioni fino alla 1.2.0 sono state assegnate dopo, quando il versioning automatico non c'era ancora: raggruppano le milestone nelle build distribuite. Quelle delle milestone future sono indicative: se prima arriva altro, i numeri scorrono.
+
+| Versione | Contenuto | Build, data |
+| --- | --- | --- |
+| 0.1.0 | M0 — Fondamenta | 09/12 |
+| 0.2.0 | M1 — Motore audio | 09/12 |
+| 0.3.0 | M2 — Show e collezioni (primo MVP) | 09/12 |
+| 0.4.0 | M3 — Proprietà delle cue | 09/12 |
+| 0.5.0 | M4 — GO e concatenazione | 09/12 |
+| 0.6.0 | M5 — Loudness e livellamento | 09/12 |
+| 0.6.1 | Correzione degli scatti audio (SIGURG sul thread audio) | 10/12 |
+| 0.7.0 | M6 — Dinamica | 10/12 |
+| 0.8.0 | M7 — Rifiniture e distribuzione (primi pacchetti) | 10/12 |
+| 0.9.0 | M8a–M8f — Immagini, video, finestre di uscita, impostazioni dell'app | 11/12 |
+| **1.0.0** | M9–M11c — catene, preascolto, MIDI e OSC, EQ, pannelli collassabili; guida nell'app | prima build distribuita, 11/12 |
+| 1.1.0 | M11d, M11e — inquadratura e luminosità, uscite specchio | build del 17/12 |
+| 1.1.1 | M11f, M11g — slideshow, cue MIDI; stop audio e stop visivi, rotella sui cursori | build del 18/12 |
+| 1.2.0 | M11h — interfaccia web, spostamento del playhead dal web | build del 19/12 |
+| 1.2.1 | Correzioni su Windows (avvisi MIDI, crash con le finestre di uscita chiuse); versioning automatico | 26/12 |
+| 1.3.0 | M12 — Protocollo e master | da fare |
+| **2.0.0** | M13 — Interfaccia slave: la v2 è usabile | da fare |
+| 2.1.0 | M14 — Preview audio sullo slave | da fare |
+| 2.2.0 | M15 — Streaming audio | da fare |
+
+La 1.1.1 contiene funzionalità nuove pur essendo una patch: è un'eccezione delle versioni assegnate dopo. Con le regole attuali sarebbe stata una minor.
+
 ## M0 — Fondamenta
+
+Versione **0.1.0**
 
 - Modulo Go, struttura delle cartelle, `Makefile` (`run`, `test`, `lint`, `package`), `golangci-lint`.
 - Finestra Fyne con il layout vuoto (menu, barra laterale, lista, pannello attivi, trasporto, barra di stato), tema scuro.
@@ -12,6 +44,8 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 
 ## M1 — Motore audio
 
+Versione **0.2.0**
+
 - Decodifica WAV/MP3/FLAC/OGG, conversione canali, ricampionamento.
 - Voci con ring buffer e goroutine di lettura, pre-roll.
 - Mixer multi-voce organizzato per uscite (in v1 solo `main`), comandi Start/Stop/Cut/Pause/SetGain/Seek, eventi, volume master per uscita.
@@ -20,6 +54,8 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - Render offline e test su: somma delle voci, fade al frame, stop durante fade-in, stop secco, loop, fine file.
 
 ## M2 — Show e collezioni (primo MVP utilizzabile)
+
+Versione **0.3.0**
 
 - **Nucleo a comandi** (`internal/core`): comandi, modifiche ed eventi serializzabili; la UI passa solo da lì.
 - Modello, salvataggio/caricamento `.cueshow` con scrittura atomica, percorsi relativi, versione del formato.
@@ -32,6 +68,8 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 
 ## M3 — Proprietà delle cue
 
+Versione **0.4.0**
+
 - Inspector completo: volume (anche a caldo), fade-in/out e curva, fade a fine cue, loop, note, colore.
 - **Taglio rapido**: campi inizio/fine, forma d'onda calcolata in background con marcatori trascinabili, tasti `I`/`O` in ascolto, "Ascolta inizio/fine".
 - Modifica multipla, annulla/ripeti, taglia/copia/incolla tra collezioni.
@@ -39,6 +77,8 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 - Concatenazione e sovrapposizione restano fuori dall'inspector fino a M4, quando funzionano.
 
 ## M4 — GO e concatenazione
+
+Versione **0.5.0**
 
 - Playhead, pulsante GO, scorciatoie da tastiera complete.
 - Concatenazione `after` con sovrapposizione (crossfade), indicatori in lista.
@@ -49,12 +89,17 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 
 ## M5 — Loudness e livellamento
 
+Versione **0.6.0**
+
 - Misura BS.1770-4 (integrato e true peak) con test EBU Tech 3341.
 - Analisi in background con avanzamento e cache nel file di show.
 - Comando "Livella…" su selezione/collezione/show, target nelle impostazioni.
 - Finestra **Impostazioni dello show** (target, fade di panico, fade proposti alle nuove cue) e target di default per i nuovi show nelle impostazioni dell'app.
+- 0.6.1: correzione degli scatti audio. La prelazione del runtime Go mandava SIGURG al thread audio e su macOS CoreAudio perdeva la sincronia; il callback ora blocca SIGURG sul suo thread (macOS e Linux). `cmd/audioprobe` per cercare buchi nell'audio.
 
 ## M6 — Dinamica
+
+Versione **0.7.0**
 
 - Compressore per cue con preset e meter di riduzione.
 - Limiter master con indicatore e avviso.
@@ -63,19 +108,26 @@ Milestone in ordine di sviluppo. Ognuna termina con qualcosa di utilizzabile e t
 
 ## M7 — Rifiniture e distribuzione
 
+Versione **0.8.0**
+
 - Ricollega file mancanti in blocco.
 - Tema chiaro, rifiniture grafiche, icone.
 - Pacchetti per macOS (`.app`, firma ad-hoc), Windows (`.exe`), Linux (tarball / AppImage).
 - Guide in `docs/`: installazione, preparazione di uno show, uso in scena.
-- Nota: i pacchetti si costruiscono ognuno sul proprio sistema (`scripts/package.sh`), in CI con il workflow `release.yml` su tag `vX.Y.Z` (o avvio manuale, che lascia i pacchetti come artifact). Su macOS il `.app` è universale (Intel + Apple Silicon) con firma ad-hoc, non notarizzato: al primo avvio serve "Apri comunque". L'AppImage Linux si costruisce su Ubuntu 22.04 per funzionare anche con glibc meno recenti. La versione dell'app nei pacchetti viene dai metadati di `fyne package`.
+- Nota: i pacchetti si costruiscono ognuno sul proprio sistema (`scripts/package.sh`), in CI con il workflow `release.yml` su tag `vX.Y.Z` (o avvio manuale, che lascia i pacchetti come artifact). Su macOS il `.app` è universale (Intel + Apple Silicon) con firma ad-hoc, non notarizzato: al primo avvio serve "Apri comunque". L'AppImage Linux si costruisce su Ubuntu 22.04 per funzionare anche con glibc meno recenti. La versione dell'app nei pacchetti viene da `scripts/version.sh` (vedi [Versioni](#versioni)), passata a `fyne package`.
 
 ## M8 — Immagini, video e finestre di uscita
 
-Ultimo incremento della v1. Dettagli in [08](08-video.md). Consegnato in tre passi, ognuno con il suo commit:
+Versione **0.9.0**
+
+Ultimo incremento della v1. Dettagli in [08](08-video.md). Consegnato in tre passi, ognuno con il suo commit, più tre passi di rifinitura chiesti durante le prove:
 
 - **M8a**: binding libVLC, `internal/winctl` (macOS, Windows, X11), finestre di uscita, pannello "Uscite video", cue immagine e immagine + audio.
 - **M8b**: cue video, estrazione dell'audio nella cache dei media, sincronizzazione.
 - **M8c**: pacchetti con libVLC (plugin ridotti) e guide.
+- **M8d — Rifiniture dell'interfaccia**: scrub sulla barra di avanzamento in "In riproduzione", selezione alla pressione del mouse, inspector a sezioni, "Rinomina…" nel menu contestuale, pulsanti GO / stop tutto / stop secco ridisegnati.
+- **M8e — Impostazioni dell'app e scorciatoie rimappabili**: finestra Impostazioni (Generale, Default, Audio, Aspetto, In scena, Scorciatoie), default dei nuovi show e delle nuove cue, tema scuro / chiaro / sistema, 32 azioni rimappabili con "Impara".
+- **M8f — Sfondo della collezione, esclusività e colonna LUFS**: immagine o video in loop sotto le cue visive, "Ferma le altre cue" / "Si ferma quando parte un'altra cue", colonna LUFS effettivo.
 
 - Binding libVLC caricati a runtime (`internal/video/vlc`, purego), ricerca della libreria e modalità "video non disponibile"; `internal/winctl` per i tre sistemi.
 - Finestre di uscita definite nello show: senza bordi, tutto schermo con doppio click, scelta dello schermo, sfondo, inoltro di GO/panico.
@@ -87,7 +139,9 @@ Ultimo incremento della v1. Dettagli in [08](08-video.md). Consegnato in tre pas
 
 ## Fase 2, primo blocco — catene, preascolto, controllo esterno
 
-Tre milestone prese dalla Fase 2, prima della v2. Ognuna con il suo commit.
+Versione **1.0.0**
+
+Tre milestone prese dalla Fase 2, prima della v2, ognuna con il suo commit, più EQ e pannelli collassabili chiesti prima della prova manuale. Con la guida nell'app formano la 1.0.0, la prima build distribuita.
 
 ### M9 — Concatenazione `with` e catene
 
@@ -124,7 +178,22 @@ Chiesto prima della prova manuale della v1.
 - Copia/incolla di compressore ed EQ tra cue e preset salvati nello show.
 - Livellamento attraverso EQ e compressore ("Rianalizza con elaborazione"), con il loudness elaborato salvato nella cue e usato dalla colonna LUFS.
 
+### M11c — Sezioni e pannelli collassabili
+
+- Sezioni dell'inspector che si chiudono con un click sul titolo (▾/▸), stato per sezione salvato nelle preferenze.
+- Barra laterale (Collezioni / Uscite video) e inspector che si chiudono lasciando una striscia per riaprirli; voci nel menu Vista, azioni rimappabili, divisori ricordati.
+
+### Guida nell'app
+
+- Le guide di `docs/` incorporate nel binario (`go:embed`), tranne quella alla compilazione; finestra **Aiuto → Guida di Cue Blaster** (`F1`) con indice, ricerca e link interni.
+
+## Video avanzato
+
+Versione **1.1**
+
 ### M11d — Inquadratura e luminosità dei visivi
+
+Versione **1.1.0**
 
 Dettagli in [08](08-video.md#inquadratura-e-luminosità).
 
@@ -135,6 +204,8 @@ Dettagli in [08](08-video.md#inquadratura-e-luminosità).
 
 ### M11e — Uscite specchio
 
+Versione **1.1.0**
+
 Dettagli in [08](08-video.md#uscite-specchio-m11e).
 
 - Modello: `mirror_of` sulla finestra di uscita; risoluzione dell'originale nel nucleo; specchi esclusi dai menu delle cue e degli sfondi.
@@ -143,6 +214,8 @@ Dettagli in [08](08-video.md#uscite-specchio-m11e).
 - Test: specchio che segue l'originale (cambio via nero, sfondo della collezione), cue ferme solo quando si chiude l'ultima finestra del gruppo, eliminazione dell'originale.
 
 ### M11f — Slideshow
+
+Versione **1.1.1**
 
 Dettagli in [08](08-video.md#slideshow-m11f). In due passi, provati e salvati separatamente.
 
@@ -164,6 +237,8 @@ Dettagli in [08](08-video.md#slideshow-m11f). In due passi, provati e salvati se
 
 ### M11g — Cue MIDI
 
+Versione **1.1.1**
+
 Dettagli in [10](10-controllo-esterno.md#cue-midi-m11g).
 
 - Modello: `midi_out` sulla cue (Note On, Note Off, CC, Program Change; canale, numero, valore, Note Off dopo); tipo di cue `midi`.
@@ -172,7 +247,18 @@ Dettagli in [10](10-controllo-esterno.md#cue-midi-m11g).
 - UI: "Aggiungi cue MIDI" e pulsante sopra la lista, icona e messaggio in lista, sezione MIDI dell'inspector con Prova.
 - Test: byte dei messaggi, Note Off in tutti i casi di fine, concatenazione, uscita con porte finte, round-trip JSON.
 
+### Fuori milestone nella 1.1.1
+
+- **Stop audio e stop visivi**: comandi che fermano con il loro fade-out solo le cue senza visivo o solo quelle con immagini e video; pulsanti nella barra di trasporto, scorciatoie, comandi MIDI, OSC `/stop/audio` e `/stop/visual`.
+- **Rotella del mouse sui cursori**: master, volume della cue, bande dell'EQ e luminosità si regolano passandoci sopra.
+
+## Interfaccia web
+
+Versione **1.2**
+
 ### M11h — Interfaccia web
+
+Versione **1.2.0**
 
 Dettagli in [09](09-rete.md#interfaccia-web-m11h). Anticipata dalla v2 (era M16): un server proprio, senza master/slave; M12 riuserà certificato, porta e sessioni.
 
@@ -181,12 +267,23 @@ Dettagli in [09](09-rete.md#interfaccia-web-m11h). Anticipata dalla v2 (era M16)
 - Pagina statica in HTML, CSS e jQuery (incluso, niente CDN) incorporata con `go:embed`: collezione, lista con avvio/stop a tocco e avanzamento, GO con la prossima cue, STOP TUTTO, stop secco, pausa, stop audio, stop visivi, avanti/indietro sugli slideshow attivi, volume master (disattivabile), meter. Responsive (telefono e tablet), tema scuro.
 - Impostazioni → nuova scheda **Rete**: attiva, porta, HTTPS/HTTP, PIN (rigenera), volume dal web sì/no, URL, QR code, impronta, client collegati; indicatore `WEB` nella barra di stato.
 - Test: server con `httptest` (PIN, limite dei tentativi, cookie, permessi), protocollo WebSocket con un nucleo vero (snapshot, comandi, live), certificato; prova manuale della pagina su telefono e tablet.
+- Dopo M11h, sempre nella 1.2.0: spostare il playhead dal web (▲ ▼ ai lati del GO, pressione lunga su una cue).
+
+### 1.2.1 — Correzioni su Windows e versioning
+
+- Niente avvisi di RtMidi a ogni rilettura quando non ci sono dispositivi MIDI (controllo con `winmm.dll` prima di creare il client).
+- Niente crash all'apertura di uno show con finestre di uscita chiuse: la finestra fyne nasce alla prima apertura.
+- Versioning automatico: file `VERSION`, `scripts/version.sh`, patch dai commit, la stessa sui tre sistemi.
 
 ## v2 — Controllo in rete
 
-Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
+Versione **2.0**
+
+Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito. M12 resta una minor della 1.x (il master in rete non cambia ancora l'uso dell'app); la 2.0.0 arriva con M13, quando un secondo computer può controllare il master.
 
 ### M12 — Protocollo e master
+
+Versione **1.3.0**
 
 - Server di rete nel master: TLS con il certificato della M11h, annuncio mDNS, abbinamento con PIN e token, revoca.
 - WebSocket di controllo: hello/welcome, snapshot, comandi, modifiche con versione, eventi, errori; stato live a 30 Hz.
@@ -195,6 +292,8 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 
 ### M13 — Interfaccia slave
 
+Versione **2.0.0**
+
 - Modalità slave della UI: connessione, elenco dei master trovati, barra di stato con latenza, banner di disconnessione e riconnessione automatica.
 - Tutti i comandi e le modifiche dallo slave; annulla/ripeti per istanza; campi modificati dall'altra istanza evidenziati.
 - Caricamento dei file sul master: upload a blocchi riprendibile, hash, avanzamento in lista, riuso dei file identici.
@@ -202,11 +301,15 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 
 ### M14 — Preview audio sullo slave
 
+Versione **2.1.0**
+
 - Dispositivo audio locale dello slave e volume di ascolto.
 - Decoder da sorgente HTTP a intervalli con cache locale; "Ascolta", "Ascolta inizio/fine" e `I`/`O` sullo slave.
 - Preview dei file locali prima del caricamento.
 
 ### M15 — Streaming audio
+
+Versione **2.2.0**
 
 - Prese sul bus nel master; bus di preascolto virtuale.
 - Trasmissione UDP cifrata in PCM; jitter buffer adattivo, compensazione della deriva di clock, mascheramento delle perdite.
@@ -218,6 +321,8 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito.
 Anticipata in [M11h](#m11h--interfaccia-web). In M12 il server web diventa parte del server di rete (stessa porta, stesso certificato) e il WebSocket del web un sottoinsieme del protocollo.
 
 ## Fase 2 (dopo la v1, non pianificata)
+
+Ognuna di queste, quando viene fatta, prende la prima minor libera (prima di M12 una 1.x, dopo M13 una 2.x).
 
 - **Dispositivo di uscita per singola cue** (più dispositivi aperti insieme; ogni dispositivo con il proprio mixer, volume master e limiter).
 - Routing multicanale (uscite oltre la coppia stereo).

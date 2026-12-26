@@ -1,9 +1,15 @@
 GO      ?= go
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# Versione da VERSION e dai commit (scripts/version.sh); "-dirty" con
+# modifiche non committate.
+VERSION ?= $(shell scripts/version.sh 2>/dev/null || echo dev)$(shell git diff --quiet HEAD 2>/dev/null || echo -dirty)
 PKG_VERSION ?=
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: run build test lint spike-video package icon clean
+.PHONY: run build test lint spike-video package icon version clean
+
+## version: stampa versione e numero di build
+version:
+	@echo "$$(scripts/version.sh) (build $$(scripts/version.sh --build))"
 
 ## run: avvia l'applicazione
 run:

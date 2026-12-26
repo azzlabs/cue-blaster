@@ -1,10 +1,13 @@
+# Version e Build qui sono solo valori di riserva: scripts/package.sh passa a
+# fyne quelli di scripts/version.sh (file VERSION + commit) e rimette questo
+# file com'era dopo il pacchetto. Non serve aggiornarli né committarli.
 Website = "https://github.com/azzlabs/cue-blaster"
 
 [Details]
 Icon = "Icon.png"
 Name = "Cue Blaster"
 ID = "com.azzlabs.cueblaster"
-Version = "1.0.0"
+Version = "1.2.1"
 Build = 21
 
 [LinuxAndBSD]
