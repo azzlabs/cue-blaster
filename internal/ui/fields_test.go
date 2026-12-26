@@ -1,9 +1,10 @@
 package ui
 
 import (
-	"github.com/azzlabs/cue-blaster/internal/show"
 	"math"
 	"testing"
+
+	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
 func TestParseTime(t *testing.T) {

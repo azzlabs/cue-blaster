@@ -48,12 +48,12 @@ func loadX() (*xlib, error) {
 		l := &xlib{}
 		h, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW|purego.RTLD_GLOBAL)
 		if err != nil {
-			xErr = fmt.Errorf("%w: libX11 (%v)", ErrUnsupported, err)
+			xErr = fmt.Errorf("%w: libX11 (%w)", ErrUnsupported, err)
 			return
 		}
 		hr, err := purego.Dlopen("libXrandr.so.2", purego.RTLD_NOW|purego.RTLD_GLOBAL)
 		if err != nil {
-			xErr = fmt.Errorf("%w: libXrandr (%v)", ErrUnsupported, err)
+			xErr = fmt.Errorf("%w: libXrandr (%w)", ErrUnsupported, err)
 			return
 		}
 		purego.RegisterLibFunc(&l.openDisplay, h, "XOpenDisplay")

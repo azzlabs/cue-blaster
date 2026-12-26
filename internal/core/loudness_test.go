@@ -71,8 +71,8 @@ func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
 	if err := c.Execute(LevelCues{IDs: ids}); err != nil {
 		t.Fatal(err)
 	}
-	ev := waitEvent(t, events, EvInfo) // "analisi di 2 cue…"
-	ev = waitEvent(t, events, EvInfo)
+	waitEvent(t, events, EvInfo) // "analisi di 2 cue…"
+	ev := waitEvent(t, events, EvInfo)
 	if !strings.Contains(ev.Message, "livellate 2 cue") {
 		t.Fatalf("messaggio: %q", ev.Message)
 	}

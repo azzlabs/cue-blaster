@@ -1,6 +1,7 @@
 package loudness
 
 import (
+	"errors"
 	"math"
 	"path/filepath"
 	"testing"
@@ -127,7 +128,7 @@ func TestMeasureFile(t *testing.T) {
 	}
 	stop := make(chan struct{})
 	close(stop)
-	if _, err := MeasureFile(filepath.Join(td, "tone-48k-stereo.wav"), 0, 0, stop); err != ErrStopped {
+	if _, err := MeasureFile(filepath.Join(td, "tone-48k-stereo.wav"), 0, 0, stop); !errors.Is(err, ErrStopped) {
 		t.Fatalf("interruzione: %v", err)
 	}
 	// Valori di riferimento misurati con ffmpeg (filtro ebur128).

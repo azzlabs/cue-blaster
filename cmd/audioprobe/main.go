@@ -124,7 +124,9 @@ func fail(err error) {
 	os.Exit(1)
 }
 
-var sink [][]byte
+// sink è solo scritto: tiene vive le allocazioni di startStress, così il
+// compilatore non le toglie e il GC ha davvero lavoro.
+var sink [][]byte //nolint:unused // vedi sopra
 
 // startStress simula il carico dell'interfaccia: molte allocazioni brevi su
 // più goroutine, quindi GC frequenti.

@@ -156,7 +156,7 @@ func (s *midiSection) refresh(cues []*show.Cue, ids []string) {
 	} else {
 		s.note.SetText("")
 	}
-	showIf(s.valForm, !(sameType && typ == show.MIDIOutProgram))
+	showIf(s.valForm, !sameType || typ != show.MIDIOutProgram)
 	if sameType && typ == show.MIDIOutNoteOn {
 		s.offForm.Show()
 		if d, same := common(cues, func(q *show.Cue) float64 {

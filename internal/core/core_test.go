@@ -46,6 +46,13 @@ func eventually(t *testing.T, what string, cond func() bool) {
 
 func firstCollection(c *Core) *show.Collection { return c.Snapshot().Show.Collections[0] }
 
+// removeFile cancella path, riprovando finché serve: su Windows un file
+// aperto (dall'analisi in background appena partita) non si può cancellare.
+func removeFile(t *testing.T, path string) {
+	t.Helper()
+	eventually(t, "cancellazione di "+filepath.Base(path), func() bool { return os.Remove(path) == nil })
+}
+
 func copyFile(t *testing.T, src, dst string) {
 	t.Helper()
 	in, err := os.Open(src)
@@ -168,7 +175,7 @@ func TestMissingFile(t *testing.T) {
 	copyFile(t, filepath.Join(td, "tone-48k-mono.wav"), f)
 	_ = c.Execute(AddFiles{CollectionID: firstCollection(c).ID, Paths: []string{f}})
 	id := firstCollection(c).Cues[0].ID
-	_ = os.Remove(f)
+	removeFile(t, f)
 	err := c.Execute(ToggleCue{ID: id})
 	if !errors.Is(err, ErrMissingFile) {
 		t.Fatalf("errore %v, voglio ErrMissingFile", err)

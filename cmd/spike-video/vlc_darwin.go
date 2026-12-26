@@ -34,7 +34,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		}
 		return h, d, nil
 	}
-	return 0, "", fmt.Errorf("libVLC non trovata: %v", lastErr)
+	return 0, "", fmt.Errorf("libVLC non trovata: %w", lastErr)
 }
 
 func platformSymbols(v *vlc) []struct {

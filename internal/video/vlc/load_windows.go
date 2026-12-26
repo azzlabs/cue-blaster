@@ -21,7 +21,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 	}
 	dirs = append(dirs, dir, `C:\Program Files\VideoLAN\VLC`, `C:\Program Files (x86)\VideoLAN\VLC`)
 	setDllDir := syscall.NewLazyDLL("kernel32.dll").NewProc("SetDllDirectoryW")
-	var lastErr error = fmt.Errorf("nessuna cartella")
+	lastErr := fmt.Errorf("nessuna cartella")
 	for _, d := range dirs {
 		if d == "" {
 			continue

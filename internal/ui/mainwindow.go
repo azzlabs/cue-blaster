@@ -250,11 +250,6 @@ func (m *MainWindow) collection() *show.Collection {
 	return c
 }
 
-func (m *MainWindow) selectedCue() *show.Cue {
-	q, _, _ := m.snap.Show.FindCue(m.selCueID)
-	return q
-}
-
 func (m *MainWindow) selectCollection(id string) {
 	if id == m.colID {
 		return

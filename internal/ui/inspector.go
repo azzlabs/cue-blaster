@@ -705,7 +705,7 @@ func (s *swatch) Tapped(*fyne.PointEvent) {
 func (s *swatch) MinSize() fyne.Size { return fyne.NewSize(26, 26) }
 
 func (s *swatch) CreateRenderer() fyne.WidgetRenderer {
-	var cross fyne.CanvasObject = layout.NewSpacer()
+	cross := layout.NewSpacer()
 	if s.name == "" { // "nessun colore": una barra diagonale
 		l := canvas.NewLine(theme.Color(theme.ColorNameDisabled))
 		l.StrokeWidth = 2

@@ -92,7 +92,7 @@ func Screens() ([]Screen, error) {
 		return 1
 	})
 	if ok, _, err := procEnumDisplayMonitors.Call(0, 0, cb, 0); ok == 0 {
-		return nil, fmt.Errorf("EnumDisplayMonitors: %v", err)
+		return nil, fmt.Errorf("EnumDisplayMonitors: %w", err)
 	}
 	return out, nil
 }
@@ -105,7 +105,7 @@ func Frame(ctx any) (Rect, error) {
 	}
 	var r winRect
 	if ok, _, err := procGetWindowRect.Call(h, uintptr(unsafe.Pointer(&r))); ok == 0 {
-		return Rect{}, fmt.Errorf("GetWindowRect: %v", err)
+		return Rect{}, fmt.Errorf("GetWindowRect: %w", err)
 	}
 	return rectOf(r), nil
 }
@@ -118,7 +118,7 @@ func SetFrame(ctx any, r Rect) error {
 	}
 	if ok, _, err := procSetWindowPos.Call(h, 0, uintptr(r.X), uintptr(r.Y), uintptr(r.W), uintptr(r.H),
 		swpNoZOrder|swpNoActivate); ok == 0 {
-		return fmt.Errorf("SetWindowPos: %v", err)
+		return fmt.Errorf("SetWindowPos: %w", err)
 	}
 	return nil
 }
@@ -224,7 +224,7 @@ func registerVideoClass() error {
 		wc := wndClassEx{WndProc: procDefWindowProcW.Addr(), Instance: videoInstance, Background: brush, ClassName: videoClass}
 		wc.Size = uint32(unsafe.Sizeof(wc))
 		if r, _, err := procRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
-			videoClassErr = fmt.Errorf("RegisterClassExW: %v", err)
+			videoClassErr = fmt.Errorf("RegisterClassExW: %w", err)
 		}
 	})
 	return videoClassErr
@@ -234,7 +234,7 @@ func createChild(parent uintptr, style uintptr) (uintptr, error) {
 	h, _, err := procCreateWindowExW.Call(0, uintptr(unsafe.Pointer(videoClass)), 0,
 		wsChild|wsDisabled|wsClipChildren|wsClipSiblings|style, 0, 0, 1, 1, parent, 0, videoInstance, 0)
 	if h == 0 {
-		return 0, fmt.Errorf("CreateWindowExW: %v", err)
+		return 0, fmt.Errorf("CreateWindowExW: %w", err)
 	}
 	return h, nil
 }

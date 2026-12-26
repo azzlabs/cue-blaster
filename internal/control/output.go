@@ -87,7 +87,7 @@ func (mo *MIDIOutput) Send(b []byte) error {
 		return ErrNoMIDIOutput
 	}
 	if err := mo.port.Send(b); err != nil {
-		return fmt.Errorf("%w: %v", ErrNoMIDIOutput, err)
+		return fmt.Errorf("%w: %w", ErrNoMIDIOutput, err)
 	}
 	return nil
 }

@@ -239,7 +239,7 @@ func (o *outputs) propertiesDialog(id string) {
 	if d.IsMirror() {
 		mirrorOf.SetSelectedIndex(max(slices.Index(mirrorIDs, *d.MirrorOf), 0))
 	}
-	var mirrorHint fyne.CanvasObject = layout.NewSpacer()
+	mirrorHint := layout.NewSpacer()
 	if len(sh.MirrorsOf(id)) > 0 {
 		mirrorOf.Disable()
 		mirrorHint = hint(i18n.T("outputs.mirror_has_mirrors"))

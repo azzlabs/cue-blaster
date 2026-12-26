@@ -116,7 +116,7 @@ func Load() (*Lib, error) {
 func load() (*Lib, error) {
 	handle, where, err := openLibrary(os.Getenv("CUEBLASTER_LIBVLC"))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrNotFound, err)
+		return nil, fmt.Errorf("%w: %w", ErrNotFound, err)
 	}
 	l := &Lib{Path: where}
 	syms := []struct {

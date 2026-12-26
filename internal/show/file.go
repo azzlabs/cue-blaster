@@ -191,10 +191,11 @@ func isWindowsAbs(p string) bool {
 	return len(p) >= 3 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
 }
 
-// MakeAbsolute risolve tutti i percorsi rispetto a showDir (prima di un
-// "salva con nome" in un'altra cartella).
+// MakeAbsolute risolve tutti i percorsi rispetto a showDir, nella forma
+// nativa del sistema: in memoria un percorso aperto da file deve essere
+// uguale a quello aggiunto dal dialog (su Windows con "\", non "/").
 func (s *Show) MakeAbsolute(showDir string) {
-	s.eachPath(func(p string) string { return filepath.ToSlash(ResolvePath(showDir, p)) })
+	s.eachPath(func(p string) string { return ResolvePath(showDir, p) })
 }
 
 func (s *Show) relativize(showDir string) {

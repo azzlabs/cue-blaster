@@ -28,9 +28,10 @@ const (
 // mediaTrack ricalca l'inizio di libvlc_media_track_t (servono solo i
 // campi fino al tipo).
 type mediaTrack struct {
-	codec, fourcc uint32
-	id            int32
-	kind          int32
+	_    uint32 // i_codec
+	_    uint32 // i_original_fourcc
+	_    int32  // i_id
+	kind int32
 }
 
 // Info descrive un media: durata e tracce.
