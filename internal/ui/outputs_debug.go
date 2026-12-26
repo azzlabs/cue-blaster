@@ -22,7 +22,7 @@ func (m *MainWindow) DevVideoReport(dir string) {
 		var r winctl.Rect
 		var err error
 		w.native(func(ctx any) { r, err = winctl.Frame(ctx) })
-		slog.Info("dev video: finestra", "id", id, "titolo", w.win.Title(), "aperta", w.open, "full", w.full,
+		slog.Info("dev video: finestra", "id", id, "titolo", w.title, "aperta", w.open, "full", w.full,
 			"frame", fmt.Sprint(r), "err", err)
 	}
 	o.mgr.Debug(func(id, cue string, phase int, bright float64, r video.Renderer) {

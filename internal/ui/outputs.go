@@ -42,8 +42,14 @@ type outputs struct {
 
 // outputWindow è una finestra di uscita.
 type outputWindow struct {
-	o       *outputs
-	id      string
+	o     *outputs
+	id    string
+	title string
+	// win nasce alla prima apertura (ensureWin), non con la definizione:
+	// fyne crea la finestra nativa solo in Show, e una finestra senza
+	// finestra nativa fa andare in panic fyne 2.8 su Windows quando riapplica
+	// il tema (setDarkMode → GetWin32Window su nil). Succede a ogni modifica
+	// nella cartella %APPDATA%\fyne, per esempio la rotazione del log.
 	win     fyne.Window
 	surface *outputSurface
 	view    *winctl.VideoView // dove disegna libVLC (nil se non disponibile)
@@ -80,7 +86,7 @@ func newOutputs(m *MainWindow) *outputs {
 
 func (o *outputs) close() {
 	for _, w := range o.wins {
-		w.win.Close()
+		w.close()
 	}
 	o.mgr.Close()
 }
@@ -92,7 +98,7 @@ func (o *outputs) sync(loaded bool) {
 	for id, w := range o.wins {
 		if def, _ := o.m.snap.Show.VideoOutput(id); def == nil || loaded {
 			w.hide()
-			w.win.Close()
+			w.close()
 			delete(o.wins, id)
 		}
 	}
@@ -106,7 +112,10 @@ func (o *outputs) sync(loaded bool) {
 				w.show()
 			}
 		}
-		w.win.SetTitle(def.Name)
+		w.title = def.Name
+		if w.win != nil {
+			w.win.SetTitle(def.Name)
+		}
 		// Uno specchio ha lo sfondo del suo originale.
 		root := o.m.snap.Show.RootOutput(&defs[i])
 		w.surface.setBackground(root.Background, root.Fit)
@@ -155,19 +164,37 @@ func (o *outputs) def(id string) *show.VideoOutput {
 }
 
 func (o *outputs) newWindow(def show.VideoOutput) *outputWindow {
-	w := &outputWindow{o: o, id: def.ID, win: o.m.app.NewWindow(def.Name)}
+	w := &outputWindow{o: o, id: def.ID, title: def.Name}
 	w.surface = newOutputSurface(w)
+	return w
+}
+
+// ensureWin crea la finestra fyne se non c'è ancora (vedi outputWindow.win):
+// va chiamata subito prima di Show.
+func (w *outputWindow) ensureWin() {
+	if w.win != nil {
+		return
+	}
+	w.win = w.o.m.app.NewWindow(w.title)
 	w.win.SetContent(w.surface)
 	w.win.SetPadded(false)
 	w.win.Resize(fyne.NewSize(show.DefaultOutputWidth, show.DefaultOutputHeight))
 	w.win.SetCloseIntercept(w.hide)
 	// Dalla finestra di uscita passano solo GO, pausa e stop: gli altri tasti non
 	// devono modificare lo show per errore.
-	w.win.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { o.m.keys.typed(e.Name, false, true) })
-	return w
+	w.win.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { w.o.m.keys.typed(e.Name, false, true) })
 }
 
-// native esegue f con il contesto nativo della finestra.
+// close chiude la finestra fyne, se è stata creata.
+func (w *outputWindow) close() {
+	if w.win != nil {
+		w.win.Close()
+		w.win = nil
+	}
+}
+
+// native esegue f con il contesto nativo della finestra (niente se la
+// finestra non è ancora stata creata).
 func (w *outputWindow) native(f func(ctx any)) {
 	if nw, ok := w.win.(driver.NativeWindow); ok {
 		nw.RunNative(f)
@@ -175,6 +202,9 @@ func (w *outputWindow) native(f func(ctx any)) {
 }
 
 func (w *outputWindow) pixelSize() (int, int) {
+	if w.win == nil {
+		return 0, 0
+	}
 	s, sc := w.win.Canvas().Size(), w.win.Canvas().Scale()
 	return int(s.Width * sc), int(s.Height * sc)
 }
@@ -185,6 +215,7 @@ func (w *outputWindow) show() {
 	if def == nil {
 		return
 	}
+	w.ensureWin()
 	w.win.Show()
 	w.open = true
 	w.o.refreshScreens()
@@ -467,7 +498,7 @@ func (o *outputs) poll() {
 			w.native(func(ctx any) { r, _ = winctl.Frame(ctx) })
 			cx, cy := r.Center()
 			if !slices.ContainsFunc(o.screens, func(s winctl.Screen) bool { return s.Bounds.Contains(cx, cy) }) {
-				name := w.win.Title()
+				name := w.title
 				w.bringHere()
 				o.m.showWarning(i18n.T("outputs.screen_lost", name))
 				continue
@@ -492,7 +523,7 @@ func (o *outputs) identify() {
 		if !w.open {
 			continue
 		}
-		text := w.win.Title() + " — " + o.screenLabel(w.id)
+		text := w.title + " — " + o.screenLabel(w.id)
 		if root := o.rootID(w.id); root != w.id {
 			if d := o.def(root); d != nil {
 				text += " — " + i18n.T("outputs.mirror_of", d.Name)
@@ -644,6 +675,9 @@ func (s *outputSurface) Tapped(*fyne.PointEvent) {}
 // TappedSecondary apre il menu della finestra.
 func (s *outputSurface) TappedSecondary(e *fyne.PointEvent) {
 	menu := s.w.o.menuFor(s.w.id)
+	if s.w.win == nil {
+		return
+	}
 	widget.ShowPopUpMenuAtPosition(menu, s.w.win.Canvas(), e.AbsolutePosition)
 }
 
