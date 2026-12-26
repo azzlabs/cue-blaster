@@ -57,8 +57,9 @@ func TestGoOnMissingFileStillAdvances(t *testing.T) {
 	f := filepath.Join(dir, "a.wav")
 	copyFile(t, filepath.Join(td, "tone-48k-stereo.wav"), f)
 	_ = c.Execute(AddFiles{CollectionID: firstCollection(c).ID, Paths: []string{f, filepath.Join(td, "tone-48k-mono.wav")}})
-	removeFile(t, f)
 	ids := []string{firstCollection(c).Cues[0].ID, firstCollection(c).Cues[1].ID}
+	waitReady(t, c, ids...)
+	removeFile(t, f)
 	if err := c.Execute(Go{CollectionID: firstCollection(c).ID}); err == nil {
 		t.Fatal("la cue senza file non parte")
 	}

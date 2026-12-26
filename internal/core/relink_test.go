@@ -1,7 +1,6 @@
 package core
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,11 +20,10 @@ func TestRelinkMissing(t *testing.T) {
 	cues := firstCollection(c).Cues
 	id, otherID := cues[0].ID, cues[1].ID
 	eventually(t, "analisi", func() bool { return cue(c, id).LoudnessMeasured() })
+	waitReady(t, c, id, otherID)
 
 	// Lo show "cambia computer": i file spariscono e riappaiono altrove.
-	if err := os.RemoveAll(filepath.Join(dir, "vecchio")); err != nil {
-		t.Fatal(err)
-	}
+	removeAll(t, filepath.Join(dir, "vecchio"))
 	if got := c.MissingFiles(); len(got) != 2 {
 		t.Fatalf("mancanti: %v", got)
 	}

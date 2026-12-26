@@ -46,11 +46,35 @@ func eventually(t *testing.T, what string, cond func() bool) {
 
 func firstCollection(c *Core) *show.Collection { return c.Snapshot().Show.Collections[0] }
 
+// waitReady aspetta che le cue siano pronte, cioè che la preparazione in
+// background sia finita. Prima di cancellare un file nei test serve: la
+// preparazione che finisce dopo rimetterebbe la cue "pronta", e su Windows
+// il file ancora aperto non si cancella.
+func waitReady(t *testing.T, c *Core, ids ...string) {
+	t.Helper()
+	eventually(t, "cue pronte", func() bool {
+		st := c.Snapshot().Status
+		for _, id := range ids {
+			if st[id] != StatusReady {
+				return false
+			}
+		}
+		return true
+	})
+}
+
 // removeFile cancella path, riprovando finché serve: su Windows un file
-// aperto (dall'analisi in background appena partita) non si può cancellare.
+// ancora aperto (dalla forma d'onda calcolata dopo la preparazione) non si
+// può cancellare.
 func removeFile(t *testing.T, path string) {
 	t.Helper()
 	eventually(t, "cancellazione di "+filepath.Base(path), func() bool { return os.Remove(path) == nil })
+}
+
+// removeAll è come removeFile per una cartella intera.
+func removeAll(t *testing.T, path string) {
+	t.Helper()
+	eventually(t, "cancellazione di "+filepath.Base(path), func() bool { return os.RemoveAll(path) == nil })
 }
 
 func copyFile(t *testing.T, src, dst string) {
@@ -175,6 +199,7 @@ func TestMissingFile(t *testing.T) {
 	copyFile(t, filepath.Join(td, "tone-48k-mono.wav"), f)
 	_ = c.Execute(AddFiles{CollectionID: firstCollection(c).ID, Paths: []string{f}})
 	id := firstCollection(c).Cues[0].ID
+	waitReady(t, c, id)
 	removeFile(t, f)
 	err := c.Execute(ToggleCue{ID: id})
 	if !errors.Is(err, ErrMissingFile) {
