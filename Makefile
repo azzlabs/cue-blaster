@@ -9,7 +9,7 @@ LDFLAGS := -X main.version=$(VERSION)
 
 ## version: stampa versione e numero di build
 version:
-	@echo "$$(scripts/version.sh) (build $$(scripts/version.sh --build))"
+	@v=$$(scripts/version.sh) && b=$$(scripts/version.sh --build) && echo "$$v (build $$b)"
 
 ## run: avvia l'applicazione
 run:

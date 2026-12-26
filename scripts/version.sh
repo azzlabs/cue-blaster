@@ -24,6 +24,14 @@ major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
 
 g() { git -C "$root" "$@"; }
 
+# Sorgenti in un repository ma senza il comando git (per esempio la shell
+# UCRT64 di MSYS2 senza il PATH di Windows): fermarsi, altrimenti patch e
+# build sarebbero sbagliate senza che nessuno se ne accorga.
+if [[ -e "$root/.git" ]] && ! command -v git >/dev/null; then
+	echo "git non trovato: serve per calcolare la versione (MSYS2: pacman -S git, oppure MSYS2_PATH_TYPE=inherit)" >&2
+	exit 1
+fi
+
 ingit=false
 if g rev-parse --verify -q HEAD >/dev/null 2>&1; then
 	ingit=true
