@@ -198,7 +198,10 @@ Linux)
 	info "binario: ${bin#"$work/tar/"} ($(size "$bin"))"
 	cp "$bin" "$appdir/usr/bin/cueblaster"
 	cp "$src/Icon.png" "$appdir/cueblaster.png"
-	cat >"$appdir/cueblaster.desktop" <<-EOF
+	# Il nome del .desktop è l'ID AppStream (lo stesso di FyneApp.toml): i
+	# metadati in usr/share/metainfo devono avere lo stesso nome.
+	appid=com.azzlabs.cueblaster
+	cat >"$appdir/$appid.desktop" <<-EOF
 		[Desktop Entry]
 		Type=Application
 		Name=$name
@@ -209,6 +212,51 @@ Linux)
 		Categories=AudioVideo;Audio;
 		Terminal=false
 	EOF
+	# Metadati AppStream: nome, descrizione e versione nei software center
+	# (GNOME Software, KDE Discover) e negli strumenti come AppImageLauncher.
+	# Data della release: quella del commit, uguale su tutte le macchine.
+	reldate=$(git -C "$root" log -1 --format=%cs 2>/dev/null || date +%F)
+	mkdir -p "$appdir/usr/share/metainfo"
+	cat >"$appdir/usr/share/metainfo/$appid.appdata.xml" <<-EOF
+		<?xml version="1.0" encoding="UTF-8"?>
+		<component type="desktop-application">
+		  <id>$appid</id>
+		  <metadata_license>CC0-1.0</metadata_license>
+		  <name>$name</name>
+		  <summary>Cue player for theatre shows and live events</summary>
+		  <summary xml:lang="it">Riproduttore di cue audio e video per spettacoli ed eventi</summary>
+		  <developer id="com.azzlabs">
+		    <name>azzlabs</name>
+		  </developer>
+		  <description>
+		    <p>Cue Blaster plays the sound, image and video cues of a show: collections of cues in a show file, a GO button to run them in order, several cues playing at once with fades, start and end points, chaining and crossfades.</p>
+		    <p>It levels loudness automatically, has a compressor and a graphic EQ per cue, can preview on headphones, shows images and videos on separate output windows, and can be controlled from MIDI, OSC and a web page on a phone or tablet.</p>
+		    <p xml:lang="it">Cue Blaster riproduce le cue audio, immagine e video di uno spettacolo: collezioni di cue in un file di show, pulsante GO per lanciarle in sequenza, più cue insieme con fade, punti di inizio e fine, concatenazione e dissolvenze.</p>
+		    <p xml:lang="it">Livella il loudness in automatico, ha compressore ed EQ grafico per cue, preascolto in cuffia, immagini e video su finestre di uscita separate, e si controlla da MIDI, OSC e da una pagina web su telefono o tablet.</p>
+		  </description>
+		  <launchable type="desktop-id">$appid.desktop</launchable>
+		  <url type="homepage">https://github.com/azzlabs/cue-blaster</url>
+		  <categories>
+		    <category>AudioVideo</category>
+		    <category>Audio</category>
+		  </categories>
+		  <keywords>
+		    <keyword>cue</keyword>
+		    <keyword>theatre</keyword>
+		    <keyword>show</keyword>
+		    <keyword>audio</keyword>
+		    <keyword>teatro</keyword>
+		  </keywords>
+		  <provides>
+		    <binary>cueblaster</binary>
+		  </provides>
+		  <content_rating type="oars-1.1"/>
+		  <releases>
+		    <release version="$version" date="$reldate"/>
+		  </releases>
+		</component>
+	EOF
+	info "AppStream: usr/share/metainfo/$appid.appdata.xml ($version, $reldate)"
 	ln -s usr/bin/cueblaster "$appdir/AppRun"
 	tool=$(command -v appimagetool || true)
 	if [[ -z "$tool" ]]; then

@@ -119,7 +119,7 @@ Poi `make run`, `make build`, `make test` come sugli altri sistemi.
 make package
 ```
 
-Su Linux libVLC non viene inclusa: i pacchetti usano quella del sistema. Per l'AppImage lo script scarica `appimagetool` se non lo trova nel `PATH`, e non serve FUSE sulla macchina di build.
+Su Linux libVLC non viene inclusa: i pacchetti usano quella del sistema. Per l'AppImage lo script scarica `appimagetool` se non lo trova nel `PATH`, e non serve FUSE sulla macchina di build. L'AppImage contiene i metadati AppStream (`usr/share/metainfo/com.azzlabs.cueblaster.appdata.xml`, con versione e data del commit), che `appimagetool` convalida se trova `appstreamcli` (pacchetto `appstream`).
 
 L'AppImage parte solo su distribuzioni con una glibc uguale o più recente di quella della macchina su cui è stata costruita. Per questo il CI la costruisce su Ubuntu 22.04: se la costruisci su una distribuzione recente, gira solo su sistemi altrettanto recenti.
 
