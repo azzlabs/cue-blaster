@@ -113,6 +113,9 @@ func listPorts() ([]string, error) {
 	if err := midiAvailable(); err != nil {
 		return nil, err
 	}
+	if !hasMIDIInputs() {
+		return nil, nil
+	}
 	in, err := rtmidi.NewMIDIInDefault()
 	if err != nil {
 		return nil, err

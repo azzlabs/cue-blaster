@@ -169,6 +169,9 @@ func (rtmidiOut) List() ([]string, error) {
 	if err := midiAvailable(); err != nil {
 		return nil, err
 	}
+	if !hasMIDIOutputs() {
+		return nil, nil
+	}
 	out, err := rtmidi.NewMIDIOutDefault()
 	if err != nil {
 		return nil, err

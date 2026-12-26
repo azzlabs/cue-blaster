@@ -17,3 +17,7 @@ func midiAvailable() error {
 	}
 	return nil
 }
+
+// hasMIDIInputs e hasMIDIOutputs: decide RtMidi (vedi seq_windows.go).
+func hasMIDIInputs() bool  { return true }
+func hasMIDIOutputs() bool { return true }
