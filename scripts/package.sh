@@ -235,7 +235,6 @@ Linux)
 		    <p xml:lang="it">Livella il loudness in automatico, ha compressore ed EQ grafico per cue, preascolto in cuffia, immagini e video su finestre di uscita separate, e si controlla da MIDI, OSC e da una pagina web su telefono o tablet.</p>
 		  </description>
 		  <launchable type="desktop-id">$appid.desktop</launchable>
-		  <url type="homepage">https://github.com/azzlabs/cue-blaster</url>
 		  <categories>
 		    <category>AudioVideo</category>
 		    <category>Audio</category>
@@ -257,6 +256,17 @@ Linux)
 		</component>
 	EOF
 	info "AppStream: usr/share/metainfo/$appid.appdata.xml ($version, $reldate)"
+	# Il validatore cerca il .desktop del <launchable> in usr/share/applications;
+	# appimagetool lo vuole nella radice dell'AppDir: c'è in tutti e due i posti.
+	mkdir -p "$appdir/usr/share/applications"
+	cp "$appdir/$appid.desktop" "$appdir/usr/share/applications/"
+	# appimagetool fallisce anche per i soli avvisi ma non dice quali sono:
+	# li si stampa prima. Niente URL nei metadati (il repository è privato e
+	# il controllo in rete darebbe url-not-reachable).
+	if command -v appstreamcli >/dev/null; then
+		step "Convalida AppStream"
+		appstreamcli validate-tree --explain "$appdir" || warn "appstreamcli segnala problemi (sopra): appimagetool si fermerà"
+	fi
 	ln -s usr/bin/cueblaster "$appdir/AppRun"
 	tool=$(command -v appimagetool || true)
 	if [[ -z "$tool" ]]; then
