@@ -34,7 +34,7 @@ func TestRenderDoesNotAllocate(t *testing.T) {
 	e.Render(buf) // enters the mixer
 	allocs := testing.AllocsPerRun(200, func() { e.Render(buf) })
 	if allocs != 0 {
-		t.Fatalf("Render alloca %.1f volte per blocco", allocs)
+		t.Fatalf("Render allocates %.1f times per block", allocs)
 	}
 }
 

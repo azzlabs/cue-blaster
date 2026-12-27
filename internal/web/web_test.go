@@ -73,7 +73,7 @@ type env struct {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	eng := engine.New(48000)
-	c := core.New(nil, "Prova", "Collezione 1")
+	c := core.New(nil, "Test", "Collection 1")
 	c.SetMixer(eng)
 	e := &env{c: c, host: &fakeHost{}, store: &memStore{}}
 	e.s = New(c, e.host, e.store)
@@ -113,32 +113,32 @@ func TestLogin(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)
 	if got := status(t, cl, e.ts.URL+"/web/api/session"); got != http.StatusUnauthorized {
-		t.Fatalf("senza sessione: %d", got)
+		t.Fatalf("without a session: %d", got)
 	}
 	if got := status(t, cl, e.ts.URL+"/web/"); got != http.StatusOK {
 		t.Fatalf("pagina: %d", got)
 	}
 	for i := range maxFailures {
 		if got := login(t, cl, e.ts.URL, "000000"); got != http.StatusUnauthorized {
-			t.Fatalf("tentativo %d: %d", i, got)
+			t.Fatalf("attempt %d: %d", i, got)
 		}
 	}
 	if got := login(t, cl, e.ts.URL, "123456"); got != http.StatusTooManyRequests {
-		t.Fatalf("dopo 5 errori anche il PIN giusto aspetta: %d", got)
+		t.Fatalf("after 5 errors even the right PIN waits: %d", got)
 	}
 	// After a minute you can retry.
 	e.s.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
 	if got := login(t, cl, e.ts.URL, "123456"); got != http.StatusOK {
-		t.Fatalf("PIN giusto: %d", got)
+		t.Fatalf("right PIN: %d", got)
 	}
 	e.s.now = time.Now
 	if got := status(t, cl, e.ts.URL+"/web/api/session"); got != http.StatusOK {
-		t.Fatalf("sessione: %d", got)
+		t.Fatalf("session: %d", got)
 	}
 	u, _ := url.Parse(e.ts.URL)
 	for _, c := range cl.Jar.Cookies(u) {
 		if c.Name == cookieName && len(c.Value) < 40 {
-			t.Fatalf("token corto: %q", c.Value)
+			t.Fatalf("short token: %q", c.Value)
 		}
 	}
 	// The session survives a restart (same store).
@@ -150,13 +150,13 @@ func TestLogin(t *testing.T) {
 	u2, _ := url.Parse(ts2.URL)
 	cl.Jar.SetCookies(u2, cl.Jar.Cookies(u))
 	if got := status(t, cl2, ts2.URL+"/web/api/session"); got != http.StatusOK {
-		t.Fatalf("dopo il riavvio: %d", got)
+		t.Fatalf("after the restart: %d", got)
 	}
 	// Logout.
 	resp, _ := cl.Post(e.ts.URL+"/web/api/logout", "application/json", nil)
 	resp.Body.Close()
 	if got := status(t, cl, e.ts.URL+"/web/api/session"); got != http.StatusUnauthorized {
-		t.Fatalf("dopo l'uscita: %d", got)
+		t.Fatalf("after logout: %d", got)
 	}
 }
 
@@ -184,7 +184,7 @@ func read(t *testing.T, conn *websocket.Conn, typ string) map[string]any {
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
-			t.Fatalf("aspettando %s: %v", typ, err)
+			t.Fatalf("waiting for %s: %v", typ, err)
 		}
 		var m map[string]any
 		_ = json.Unmarshal(data, &m)
@@ -219,11 +219,11 @@ func TestWebSocket(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)
 	if _, err := dial(t, e, cl, ""); err == nil {
-		t.Fatal("senza sessione: rifiutato")
+		t.Fatal("without a session: rejected")
 	}
 	login(t, cl, e.ts.URL, "123456")
 	if _, err := dial(t, e, cl, "https://evil.example"); err == nil {
-		t.Fatal("da un'altra origine: rifiutato")
+		t.Fatal("from another origin: rejected")
 	}
 	col := e.c.Snapshot().Show.Collections[0]
 	if err := e.c.Execute(core.AddMIDICue{CollectionID: col.ID}); err != nil {
@@ -243,55 +243,55 @@ func TestWebSocket(t *testing.T) {
 		t.Fatalf("snapshot: %v", snap)
 	}
 	if _, ok := q["audio_file"]; ok {
-		t.Fatal("niente percorsi nella pagina")
+		t.Fatal("no paths in the page")
 	}
 	id := q["id"].(string)
 	live := read(t, conn, "live")
 	if _, ok := live["master_db"]; !ok {
 		t.Fatalf("live: %v", live)
 	}
-	eventually(t, "pronta", func() bool { return e.c.Snapshot().Status[id] == core.StatusReady })
+	eventually(t, "ready", func() bool { return e.c.Snapshot().Status[id] == core.StatusReady })
 
 	// Tap start: the cue becomes active (in live).
 	write(t, conn, wireCmd{Type: "toggle", ID: id})
-	eventually(t, "attiva", func() bool { return e.c.Snapshot().Active[id] })
+	eventually(t, "active", func() bool { return e.c.Snapshot().Active[id] })
 
 	// Playhead: on a cue, after the last, back by one; out-of-range delta rejected.
 	ph := func() string { return e.c.Snapshot().Playheads[col.ID] }
 	write(t, conn, wireCmd{Type: "playhead", Collection: col.ID})
-	eventually(t, "playhead in fondo", func() bool { return ph() == "" })
+	eventually(t, "playhead at the end", func() bool { return ph() == "" })
 	write(t, conn, wireCmd{Type: "move_playhead", Collection: col.ID, Delta: -1})
-	eventually(t, "playhead indietro", func() bool { return ph() == id })
+	eventually(t, "playhead back", func() bool { return ph() == id })
 	write(t, conn, wireCmd{Type: "move_playhead", Collection: col.ID, Delta: 5})
 	read(t, conn, "error")
 	write(t, conn, wireCmd{Type: "playhead", Collection: col.ID, ID: "nope"})
 	if m := read(t, conn, "error"); !strings.Contains(m["message"].(string), "Playhead") {
-		t.Fatalf("errore playhead: %v", m)
+		t.Fatalf("playhead error: %v", m)
 	}
 
 	// Global actions from the list, not the others.
 	write(t, conn, wireCmd{Type: "action", Name: "stop_audio"})
 	write(t, conn, wireCmd{Type: "action", Name: "quit"})
 	if m := read(t, conn, "error"); m["message"] != errUnknown.Error() {
-		t.Fatalf("azione non ammessa: %v", m)
+		t.Fatalf("action not allowed: %v", m)
 	}
 	write(t, conn, wireCmd{Type: "master_volume", DB: -3})
 	write(t, conn, wireCmd{Type: "master_volume", DB: 20})
 	write(t, conn, wireCmd{Type: "master_volume", DB: -80})
-	eventually(t, "azioni", func() bool {
+	eventually(t, "actions", func() bool {
 		return e.host.log() == "stop_audio=0;master_fader=-3;master_fader=6;master_fader=-120"
 	})
 	// Volume from the web off.
 	e.s.Configure(Config{HTTP: true, PIN: "123456", AllowVolume: false})
 	if m := read(t, conn, "snapshot"); m["volume"] != false {
-		t.Fatalf("permesso nello snapshot: %v", m)
+		t.Fatalf("permission in the snapshot: %v", m)
 	}
 	write(t, conn, wireCmd{Type: "master_volume", DB: -3})
 	read(t, conn, "error")
 	// Nonexistent cue: core error.
 	write(t, conn, wireCmd{Type: "toggle", ID: "nope"})
 	if m := read(t, conn, "error"); !strings.Contains(m["message"].(string), i18n.T("web.cmd_toggle")) {
-		t.Fatalf("errore: %v", m)
+		t.Fatalf("error: %v", m)
 	}
 	if e.s.Clients() != 1 {
 		t.Fatalf("client: %d", e.s.Clients())
@@ -304,15 +304,15 @@ func TestWebSocket(t *testing.T) {
 	for {
 		if _, _, err := conn.Read(ctx); err != nil {
 			if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
-				t.Fatalf("chiusura: %v", err)
+				t.Fatalf("close: %v", err)
 			}
 			break
 		}
 	}
 	if got := status(t, cl, e.ts.URL+"/web/api/session"); got != http.StatusUnauthorized {
-		t.Fatalf("sessione dopo la revoca: %d", got)
+		t.Fatalf("session after revocation: %d", got)
 	}
-	eventually(t, "nessun client", func() bool { return e.s.Clients() == 0 })
+	eventually(t, "no clients", func() bool { return e.s.Clients() == 0 })
 }
 
 func freePort(t *testing.T) int {
@@ -332,11 +332,11 @@ func TestHTTPS(t *testing.T) {
 	port := freePort(t)
 	e.s.Configure(Config{Enabled: true, Port: port, PIN: "123456", CertDir: dir})
 	if err := e.s.Err(); err != nil || !e.s.Running() {
-		t.Fatalf("avvio: %v", err)
+		t.Fatalf("start: %v", err)
 	}
 	fp := e.s.Fingerprint()
 	if len(fp) != 95 {
-		t.Fatalf("impronta: %q", fp)
+		t.Fatalf("fingerprint: %q", fp)
 	}
 	cl := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -346,10 +346,10 @@ func TestHTTPS(t *testing.T) {
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/web/" {
-		t.Fatalf("radice: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+		t.Fatalf("root: %d %s", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	if peer := resp.TLS.PeerCertificates[0]; Fingerprint(peer.Raw) != fp {
-		t.Fatal("certificato servito diverso")
+		t.Fatal("different certificate served")
 	}
 	for _, u := range e.s.URLs() {
 		if !strings.HasPrefix(u, "https://") {
@@ -359,18 +359,18 @@ func TestHTTPS(t *testing.T) {
 	// Restart: same certificate.
 	e.s.Configure(Config{})
 	if e.s.Running() || e.s.Fingerprint() != "" {
-		t.Fatal("spento")
+		t.Fatal("off")
 	}
 	e.s.Configure(Config{Enabled: true, Port: port, PIN: "123456", CertDir: dir})
 	if e.s.Fingerprint() != fp {
-		t.Fatal("il certificato salvato va riusato")
+		t.Fatal("the saved certificate must be reused")
 	}
 	// Port in use by another server.
 	other := New(e.c, e.host, nil)
 	defer other.Close()
 	other.Configure(Config{Enabled: true, Port: port, HTTP: true})
 	if other.Err() == nil || other.Running() {
-		t.Fatal("porta occupata: errore")
+		t.Fatal("port in use: error")
 	}
 }
 
@@ -383,11 +383,11 @@ func TestCertRegenerated(t *testing.T) {
 	}
 	b, _ := loadOrCreateCert(dir, []string{"10.0.0.5"})
 	if Fingerprint(a.Certificate[0]) != Fingerprint(b.Certificate[0]) {
-		t.Fatal("stessi indirizzi: stesso certificato")
+		t.Fatal("same addresses: same certificate")
 	}
 	c, _ := loadOrCreateCert(dir, []string{"10.0.0.5", "192.168.1.20"})
 	if Fingerprint(a.Certificate[0]) == Fingerprint(c.Certificate[0]) || !certCovers(c.Leaf, []string{"192.168.1.20"}) {
-		t.Fatal("indirizzo nuovo: certificato nuovo")
+		t.Fatal("new address: new certificate")
 	}
 }
 
@@ -401,13 +401,13 @@ func TestNewPIN(t *testing.T) {
 
 func TestValidPIN(t *testing.T) {
 	for p, ok := range map[string]bool{
-		"1234": true, "123456": true, "Palco2026": true, "abcDEF": true,
+		"1234": true, "123456": true, "Stage2026": true, "abcDEF": true,
 		strings.Repeat("a", MaxPINLength): true,
 		"123":                             false, "": false, strings.Repeat("a", MaxPINLength+1): false,
-		"12 34": false, "abc-12": false, "pàlco": false, " 1234": false,
+		"12 34": false, "abc-12": false, "stàge": false, " 1234": false,
 	} {
 		if ValidPIN(p) != ok {
-			t.Errorf("ValidPIN(%q) = %v, atteso %v", p, !ok, ok)
+			t.Errorf("ValidPIN(%q) = %v, want %v", p, !ok, ok)
 		}
 	}
 }
@@ -424,7 +424,7 @@ func sessionNumeric(t *testing.T, cl *http.Client, base string) bool {
 		Numeric *bool `json:"numeric"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Numeric == nil {
-		t.Fatalf("risposta senza numeric (%v)", err)
+		t.Fatalf("response without numeric (%v)", err)
 	}
 	return *r.Numeric
 }
@@ -435,17 +435,17 @@ func TestAlphanumericPIN(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)
 	if !sessionNumeric(t, cl, e.ts.URL) {
-		t.Fatal("PIN di cifre: la pagina deve mostrare il tastierino")
+		t.Fatal("digits-only PIN: the page must show the keypad")
 	}
-	e.s.Configure(Config{HTTP: true, PIN: "Palco2026", AllowVolume: true})
+	e.s.Configure(Config{HTTP: true, PIN: "Stage2026", AllowVolume: true})
 	if sessionNumeric(t, cl, e.ts.URL) {
-		t.Fatal("PIN alfanumerico: la pagina deve mostrare la tastiera completa")
+		t.Fatal("alphanumeric PIN: the page must show the full keyboard")
 	}
-	if got := login(t, cl, e.ts.URL, "palco2026"); got != http.StatusUnauthorized {
-		t.Fatalf("maiuscole sbagliate: %d", got)
+	if got := login(t, cl, e.ts.URL, "stage2026"); got != http.StatusUnauthorized {
+		t.Fatalf("wrong case: %d", got)
 	}
-	if got := login(t, cl, e.ts.URL, "Palco2026"); got != http.StatusOK {
-		t.Fatalf("PIN giusto: %d", got)
+	if got := login(t, cl, e.ts.URL, "Stage2026"); got != http.StatusOK {
+		t.Fatalf("right PIN: %d", got)
 	}
 }
 
@@ -462,6 +462,6 @@ func TestSessionLanguage(t *testing.T) {
 		Lang string `json:"lang"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Lang != i18n.Current() {
-		t.Fatalf("lang %q (attesa %q), err %v", r.Lang, i18n.Current(), err)
+		t.Fatalf("lang %q (want %q), err %v", r.Lang, i18n.Current(), err)
 	}
 }

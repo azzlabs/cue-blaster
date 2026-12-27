@@ -20,7 +20,7 @@ func waitEvent(t *testing.T, ch <-chan Event, kind EventKind) Event {
 				return ev
 			}
 		case <-timeout:
-			t.Fatalf("evento %d non arrivato", kind)
+			t.Fatalf("event %d did not arrive", kind)
 		}
 	}
 }
@@ -28,26 +28,26 @@ func waitEvent(t *testing.T, ch <-chan Event, kind EventKind) Event {
 func TestAutoAnalysisOnAdd(t *testing.T) {
 	c, _ := newTestCore(t)
 	ids := addTones(t, c, 2)
-	eventually(t, "misure pronte", func() bool {
+	eventually(t, "measurements ready", func() bool {
 		s := c.Snapshot()
 		return len(s.Analyzing) == 0 && measured(cue(c, ids[0])) && measured(cue(c, ids[1]))
 	})
 	a := cue(c, ids[0]).Analysis
 	if math.Abs(*a.IntegratedLUFS+21.76) > 0.05 || math.Abs(*a.TruePeakDBTP+21.07) > 0.1 {
-		t.Fatalf("misura: %v LUFS, %v dBTP", *a.IntegratedLUFS, *a.TruePeakDBTP)
+		t.Fatalf("measurement: %v LUFS, %v dBTP", *a.IntegratedLUFS, *a.TruePeakDBTP)
 	}
 	if s := c.Snapshot(); s.Dirty != true || s.Analysis.Total != 0 {
-		t.Fatalf("avanzamento azzerato a fine coda: %+v", s.Analysis)
+		t.Fatalf("progress reset at the end of the queue: %+v", s.Analysis)
 	}
 
 	// Changing the start makes the measurement stale, and automatic analysis redoes it.
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Start: ptr(0.5)}})
 	if measured(cue(c, ids[0])) {
-		t.Fatal("misura vecchia dopo il taglio")
+		t.Fatal("stale measurement after the trim")
 	}
-	eventually(t, "rimisurata", func() bool { return measured(cue(c, ids[0])) })
+	eventually(t, "measured again", func() bool { return measured(cue(c, ids[0])) })
 	if r := cue(c, ids[0]).Analysis.MeasuredRange; r[0] != 0.5 || r[1] != 0 {
-		t.Fatalf("intervallo misurato: %v", r)
+		t.Fatalf("measured range: %v", r)
 	}
 }
 
@@ -57,10 +57,10 @@ func TestAutoAnalysisOff(t *testing.T) {
 	ids := addTones(t, c, 1)
 	time.Sleep(200 * time.Millisecond)
 	if s := c.Snapshot(); len(s.Analyzing) != 0 || measured(cue(c, ids[0])) {
-		t.Fatal("analisi automatica disattivata")
+		t.Fatal("automatic analysis off")
 	}
 	_ = c.Execute(AnalyzeLoudness{IDs: ids})
-	eventually(t, "analisi manuale", func() bool { return measured(cue(c, ids[0])) })
+	eventually(t, "manual analysis", func() bool { return measured(cue(c, ids[0])) })
 }
 
 func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
@@ -73,43 +73,43 @@ func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
 	}
 	waitEvent(t, events, EvInfo) // "analyzing 2 cues…"
 	ev := waitEvent(t, events, EvInfo)
-	if !strings.Contains(ev.Message, "livellate 2 cue") {
-		t.Fatalf("messaggio: %q", ev.Message)
+	if !strings.Contains(ev.Message, "2 cue(s) leveled") {
+		t.Fatalf("message: %q", ev.Message)
 	}
 	for _, id := range ids {
 		if g := cue(c, id).LevelGainDB; g == nil || *g != 5.8 {
-			t.Fatalf("guadagno: %v", g)
+			t.Fatalf("gain: %v", g)
 		}
 	}
 	if g := cue(c, ids[0]).GainDB(); g != 5.8 {
-		t.Fatalf("guadagno effettivo: %v", g)
+		t.Fatalf("effective gain: %v", g)
 	}
 	// A single undo step, and the cue goes back to "not leveled".
 	_ = c.Execute(Undo{})
 	for _, id := range ids {
 		if cue(c, id).LevelGainDB != nil {
-			t.Fatal("annulla toglie il livellamento")
+			t.Fatal("undo removes the leveling")
 		}
 	}
 	_ = c.Execute(Redo{})
 	if cue(c, ids[1]).LevelGainDB == nil {
-		t.Fatal("ripeti")
+		t.Fatal("redo")
 	}
 
 	// High target: the gain stops at +12 dB and is reported.
 	_ = c.Execute(UpdateShowSettings{Fields: ShowSettingsFields{LoudnessTargetLUFS: ptr(-8.0)}})
 	_ = c.Execute(LevelCues{IDs: ids[:1]}) // measurements already ready: immediately
 	if g := *cue(c, ids[0]).LevelGainDB; g != MaxLevelGainDB {
-		t.Fatalf("massimo: %v", g)
+		t.Fatalf("maximum: %v", g)
 	}
-	if ev := waitEvent(t, events, EvInfo); !strings.Contains(ev.Message, "1 limitate") {
-		t.Fatalf("messaggio: %q", ev.Message)
+	if ev := waitEvent(t, events, EvInfo); !strings.Contains(ev.Message, "1 limited") {
+		t.Fatalf("message: %q", ev.Message)
 	}
 
 	// Clear.
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{ClearLevelGain: true}})
 	if cue(c, ids[0]).LevelGainDB != nil || cue(c, ids[1]).LevelGainDB != nil {
-		t.Fatal("azzera")
+		t.Fatal("clear")
 	}
 }
 
@@ -138,23 +138,23 @@ func TestLevelGain(t *testing.T) {
 func TestShowSettings(t *testing.T) {
 	c, _ := newTestCore(t)
 	if err := c.Execute(UpdateShowSettings{Fields: ShowSettingsFields{LoudnessTargetLUFS: ptr(-40.0)}}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("target fuori range: %v", err)
+		t.Fatalf("target out of range: %v", err)
 	}
 	_ = c.Execute(UpdateShowSettings{Fields: ShowSettingsFields{LoudnessTargetLUFS: ptr(-23.0), DefaultFadeOut: ptr(1.0)}})
 	if s := c.Snapshot().Show.Settings; s.LoudnessTargetLUFS != -23 || s.DefaultFadeOut != 1 || s.PanicFade != 1 {
-		t.Fatalf("impostazioni: %+v", s)
+		t.Fatalf("settings: %+v", s)
 	}
 	_ = c.Execute(Undo{})
 	if s := c.Snapshot().Show.Settings; s.LoudnessTargetLUFS != -16 || s.DefaultFadeOut != 2 {
-		t.Fatalf("annulla: %+v", s)
+		t.Fatalf("undo: %+v", s)
 	}
 	_ = c.Execute(SetSceneMode{On: true})
 	if err := c.Execute(LevelCues{}); !errors.Is(err, ErrLocked) {
-		t.Fatal("livellare in scena")
+		t.Fatal("leveling in show mode")
 	}
 	_ = c.Execute(SetSceneMode{On: false})
 	_ = c.Execute(NewShow{Name: "x", FirstCollection: "y", LoudnessTargetLUFS: -14})
 	if c.Snapshot().Show.Settings.LoudnessTargetLUFS != -14 {
-		t.Fatal("target del nuovo show")
+		t.Fatal("target of the new show")
 	}
 }

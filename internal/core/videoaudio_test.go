@@ -12,7 +12,7 @@ import (
 )
 
 // fakeVideo simulates libVLC: it "extracts" the audio by copying a test WAV;
-// files ending in "-muto.mp4" have no audio. With hold open
+// files ending in "-mute.mp4" have no audio. With hold open
 // the extraction waits.
 type fakeVideo struct {
 	t     *testing.T
@@ -33,9 +33,9 @@ func (f *fakeVideo) tools() VideoTools {
 				<-hold
 			}
 			if filepath.Ext(src) != ".mp4" {
-				return 0, false, errors.New("formato")
+				return 0, false, errors.New("format")
 			}
-			if len(src) > 9 && src[len(src)-9:] == "-muto.mp4" {
+			if len(src) > 9 && src[len(src)-9:] == "-mute.mp4" {
 				return 3, false, nil
 			}
 			copyFile(f.t, filepath.Join(td, "tone-48k-stereo.wav"), dst)
@@ -77,25 +77,25 @@ func TestVideoCueExtraction(t *testing.T) {
 	}
 	// Without libVLC: not available, and it does not start.
 	if st := c.Snapshot().Status[id]; st != StatusUnavailable {
-		t.Fatalf("senza strumenti: %v", st)
+		t.Fatalf("without tools: %v", st)
 	}
 	if err := c.Execute(ToggleCue{ID: id}); !errors.Is(err, ErrVideoUnavailable) {
-		t.Fatalf("avvio senza libVLC: %v", err)
+		t.Fatalf("start without libVLC: %v", err)
 	}
 
 	fv.hold = make(chan struct{})
 	c.SetVideoTools(fv.tools())
-	eventually(t, "in estrazione", func() bool {
+	eventually(t, "extracting", func() bool {
 		s := c.Snapshot()
 		return s.Status[id] == StatusExtracting && s.Extracting[id] == 0.5
 	})
 	close(fv.hold)
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	q = cue(c, id)
 	if d, ok := q.Duration(); !ok || d < 0.9 || d > 1.1 { // the test WAV lasts 1 s
-		t.Fatalf("durata dall'audio estratto: %v %v", d, ok)
+		t.Fatalf("duration from the extracted audio: %v %v", d, ok)
 	}
-	eventually(t, "misura e forma d'onda", func() bool {
+	eventually(t, "measurement and waveform", func() bool {
 		q := cue(c, id)
 		return q.LoudnessMeasured() && q.Analysis.Waveform != ""
 	})
@@ -107,42 +107,42 @@ func TestVideoCueExtraction(t *testing.T) {
 	}
 	cues := firstCollection(c).Cues
 	id2 := cues[len(cues)-1].ID
-	eventually(t, "seconda pronta", func() bool { return c.Snapshot().Status[id2] == StatusReady })
+	eventually(t, "second ready", func() bool { return c.Snapshot().Status[id2] == StatusReady })
 	fv.mu.Lock()
 	calls := fv.calls
 	fv.mu.Unlock()
 	if calls != 1 {
-		t.Fatalf("estrazioni: %d", calls)
+		t.Fatalf("extractions: %d", calls)
 	}
 }
 
 func TestVideoCueMutedAndPlayback(t *testing.T) {
 	c, fv := newVideoCore(t)
 	c.SetVideoTools(fv.tools())
-	id := addVideo(t, c, "intro-muto.mp4")
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	id := addVideo(t, c, "intro-mute.mp4")
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	q := cue(c, id)
 	if d, ok := q.Duration(); !ok || d != 3 {
-		t.Fatalf("durata del video muto: %v %v", d, ok)
+		t.Fatalf("duration of the silent video: %v %v", d, ok)
 	}
 	// Trim: the silent track gets shorter.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Start: ptr(1.0)}})
-	eventually(t, "ripreparata", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "prepared again", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	if n := c.NextVisuals(); len(n) != 1 || n[0].CueID != id || n[0].FilePos != 1 {
-		t.Fatalf("da pre-caricare: %+v", n)
+		t.Fatalf("to preload: %+v", n)
 	}
 	if err := c.Execute(ToggleCue{ID: id}); err != nil {
 		t.Fatal(err)
 	}
 	if n := c.NextVisuals(); len(n) != 0 {
-		t.Fatalf("in riproduzione non si pre-carica: %+v", n)
+		t.Fatalf("no preloading while playing: %+v", n)
 	}
 	v := c.Visuals()
 	if len(v) != 1 || v[0].Kind != show.VisualVideo || v[0].FilePos < 1 {
-		t.Fatalf("visivo video: %+v", v)
+		t.Fatalf("video visual: %+v", v)
 	}
 	if live := c.Live(); len(live) != 1 || live[0].Length < 1.9 || live[0].Length > 2.1 {
-		t.Fatalf("lunghezza della traccia: %+v", live)
+		t.Fatalf("track length: %+v", live)
 	}
 
 	// Audio and video together are not allowed.
@@ -156,19 +156,19 @@ func TestVideoStartWhileExtracting(t *testing.T) {
 	c, fv := newVideoCore(t)
 	fv.hold = make(chan struct{})
 	c.SetVideoTools(fv.tools())
-	id := addVideo(t, c, "lungo.mp4")
+	id := addVideo(t, c, "long.mp4")
 	defer func() {
 		close(fv.hold)
-		eventually(t, "estratto", func() bool { return c.Snapshot().Status[id] == StatusReady })
+		eventually(t, "extracted", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	}()
-	eventually(t, "in estrazione", func() bool { return c.Snapshot().Status[id] == StatusExtracting })
+	eventually(t, "extracting", func() bool { return c.Snapshot().Status[id] == StatusExtracting })
 	ch := c.Subscribe()
 	if err := c.Execute(ToggleCue{ID: id}); err != nil {
 		t.Fatal(err)
 	}
 	waitEvent(t, ch, EvWarning)
 	if live := c.Live(); len(live) != 1 || live[0].Length != 3 {
-		t.Fatalf("parte muto con la durata del video: %+v", live)
+		t.Fatalf("starts muted with the video duration: %+v", live)
 	}
 }
 
@@ -176,21 +176,21 @@ func TestUseVideoAudioToggle(t *testing.T) {
 	c, fv := newVideoCore(t)
 	c.SetVideoTools(fv.tools())
 	id := addVideo(t, c, "clip.mp4")
-	eventually(t, "misurata", func() bool { return cue(c, id).LoudnessMeasured() })
+	eventually(t, "measured", func() bool { return cue(c, id).LoudnessMeasured() })
 	off := false
 	if err := c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{UseVideoAudio: &off}}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	q := cue(c, id)
 	if q.LoudnessMeasured() {
-		t.Fatal("misura rimasta con la traccia silenziosa")
+		t.Fatal("measurement left with the silent track")
 	}
 	if d, ok := q.Duration(); !ok || d != 2 {
-		t.Fatalf("durata del video: %v %v", d, ok)
+		t.Fatalf("video duration: %v %v", d, ok)
 	}
 	_ = c.Execute(Undo{})
 	if !cue(c, id).Visual.UseVideoAudio {
-		t.Fatal("annulla")
+		t.Fatal("undo")
 	}
 }

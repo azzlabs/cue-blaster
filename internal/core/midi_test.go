@@ -52,7 +52,7 @@ func TestMIDICueBasics(t *testing.T) {
 	if q.Kind() != show.KindMIDI || q.Name != "MIDI" || q.StopOnOtherStart || *q.MIDIOut != show.DefaultMIDIOut() {
 		t.Fatalf("cue: %+v %+v", q, q.MIDIOut)
 	}
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 
 	// Instantaneous: sends the Note On and ends immediately.
 	if err := c.Execute(ToggleCue{ID: id}); err != nil {
@@ -62,9 +62,9 @@ func TestMIDICueBasics(t *testing.T) {
 		t.Fatalf("Note On: %s", out.log())
 	}
 	render(eng, 0.1)
-	eventually(t, "finita", func() bool { return !c.Snapshot().Active[id] })
+	eventually(t, "ended", func() bool { return !c.Snapshot().Active[id] })
 	if out.log() != "90 3c 7f;" {
-		t.Fatalf("senza Note Off: %s", out.log())
+		t.Fatalf("without Note Off: %s", out.log())
 	}
 
 	// Edits, undoable.
@@ -75,16 +75,16 @@ func TestMIDICueBasics(t *testing.T) {
 	}
 	_ = c.Execute(Undo{})
 	if *cue(c, id).MIDIOut != show.DefaultMIDIOut() {
-		t.Fatalf("annulla: %+v", cue(c, id).MIDIOut)
+		t.Fatalf("undo: %+v", cue(c, id).MIDIOut)
 	}
 	tone := filepath.Join(td, "tone-48k-stereo.wav")
 	if err := c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{AudioFile: &tone}}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("audio su una cue MIDI: %v", err)
+		t.Fatalf("audio on a MIDI cue: %v", err)
 	}
 	tones := addTones(t, c, 1)
 	audio := tones[len(tones)-1]
 	if err := c.Execute(UpdateCues{IDs: []string{audio}, Fields: CueFields{MIDINumber: &num}}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("MIDI su una cue audio: %v", err)
+		t.Fatalf("MIDI on an audio cue: %v", err)
 	}
 	for _, f := range []CueFields{{MIDIChannel: ptr(17)}, {MIDINumber: ptr(128)}, {MIDINoteOffAfter: ptr(0.0)}, {MIDIType: ptr("sysex")}} {
 		if err := c.Execute(UpdateCues{IDs: []string{id}, Fields: f}); !errors.Is(err, ErrInvalid) {
@@ -93,11 +93,11 @@ func TestMIDICueBasics(t *testing.T) {
 	}
 	// Test: sends without starting.
 	if err := c.Execute(TestMIDICue{ID: id}); err != nil || c.Snapshot().Active[id] {
-		t.Fatalf("prova: %v", err)
+		t.Fatalf("test: %v", err)
 	}
 	// Not in phones.
 	if err := c.Execute(TogglePreviewCue{ID: id}); err == nil {
-		t.Fatal("una cue MIDI non va in cuffia")
+		t.Fatal("a MIDI cue does not play in phones")
 	}
 }
 
@@ -109,15 +109,15 @@ func TestMIDINoteOff(t *testing.T) {
 	c.SetMIDIOut(out)
 	id := addMIDI(t, c)
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{MIDINoteOffAfter: ptr(0.5)}})
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.3)
 	if !c.Snapshot().Active[id] || out.log() != "90 3c 7f;" {
-		t.Fatalf("attiva fino al Note Off: %s", out.log())
+		t.Fatalf("active until the Note Off: %s", out.log())
 	}
 	render(eng, 0.3)
-	eventually(t, "Note Off alla fine", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
+	eventually(t, "Note Off at the end", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
 
 	// Early stop (stop all too): Note Off immediately.
 	out.sent = nil
@@ -125,10 +125,10 @@ func TestMIDINoteOff(t *testing.T) {
 	render(eng, 0.1)
 	_ = c.Execute(StopAll{})
 	render(eng, 0.05)
-	eventually(t, "Note Off allo stop", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
+	eventually(t, "Note Off on stop", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
 	_ = c.Execute(CutAll{}) // the voice was still in the panic fade
 	render(eng, 0.05)
-	eventually(t, "ferma", func() bool { return !c.Snapshot().Active[id] })
+	eventually(t, "stopped", func() bool { return !c.Snapshot().Active[id] })
 
 	// Restart with the note pending: Note Off first.
 	out.sent = nil
@@ -136,21 +136,21 @@ func TestMIDINoteOff(t *testing.T) {
 	render(eng, 0.1)
 	_ = c.Execute(StartCue{ID: id})
 	if out.log() != "90 3c 7f;80 3c 00;90 3c 7f;" {
-		t.Fatalf("riavvio: %s", out.log())
+		t.Fatalf("restart: %s", out.log())
 	}
 	render(eng, 0.2)
 	if out.log() != "90 3c 7f;80 3c 00;90 3c 7f;" {
-		t.Fatalf("la voce vecchia non manda un altro Note Off: %s", out.log())
+		t.Fatalf("the old voice does not send another Note Off: %s", out.log())
 	}
 	// Stop audio does not stop it.
 	_ = c.Execute(StopAudio{})
 	render(eng, 0.05)
 	if !c.Snapshot().Active[id] {
-		t.Fatal("stop audio non tocca le cue MIDI")
+		t.Fatal("stop audio does not touch MIDI cues")
 	}
 	_ = c.Execute(CutAll{})
 	render(eng, 0.05)
-	eventually(t, "chiusa", func() bool { return out.log() == "90 3c 7f;80 3c 00;90 3c 7f;80 3c 00;" })
+	eventually(t, "closed", func() bool { return out.log() == "90 3c 7f;80 3c 00;90 3c 7f;80 3c 00;" })
 }
 
 // Chaining: "after" starts immediately; with "with" and a delay longer than the
@@ -163,7 +163,7 @@ func TestMIDIFollow(t *testing.T) {
 	tones := addTones(t, c, 1)
 	next := tones[len(tones)-1]
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Follow: ptr(show.FollowAfter)}})
-	eventually(t, "pronte", func() bool {
+	eventually(t, "ready", func() bool {
 		s := c.Snapshot()
 		return s.Status[id] == StatusReady && s.Status[next] == StatusReady
 	})
@@ -172,20 +172,20 @@ func TestMIDIFollow(t *testing.T) {
 	eventually(t, "after", func() bool { return c.Snapshot().Active[next] })
 	_ = c.Execute(CutAll{})
 	render(eng, 0.05)
-	eventually(t, "fermo", func() bool { return len(c.Snapshot().Active) == 0 })
+	eventually(t, "stopped", func() bool { return len(c.Snapshot().Active) == 0 })
 
 	out.sent = nil
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Follow: ptr(show.FollowWith), FollowDelay: ptr(0.6),
 		MIDINoteOffAfter: ptr(0.2)}})
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.3)
-	eventually(t, "Note Off al suo tempo", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
+	eventually(t, "Note Off at its time", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
 	if c.Snapshot().Active[next] {
-		t.Fatal("la successiva aspetta il ritardo")
+		t.Fatal("the next one waits for the delay")
 	}
 	render(eng, 0.4)
-	eventually(t, "with dopo il ritardo", func() bool { return c.Snapshot().Active[next] })
+	eventually(t, "with after the delay", func() bool { return c.Snapshot().Active[next] })
 	_ = c.Execute(CutAll{})
 }
 
@@ -193,17 +193,17 @@ func TestMIDIFollow(t *testing.T) {
 func TestMIDINoOutput(t *testing.T) {
 	c, eng := newTestCore(t)
 	id := addMIDI(t, c)
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	events := c.Subscribe()
 	if err := c.Execute(ToggleCue{ID: id}); err != nil {
 		t.Fatal(err)
 	}
 	if ev := waitEvent(t, events, EvWarning); ev.Message == "" {
-		t.Fatal("avviso")
+		t.Fatal("warning")
 	}
 	render(eng, 0.1)
-	eventually(t, "finita", func() bool { return !c.Snapshot().Active[id] })
+	eventually(t, "ended", func() bool { return !c.Snapshot().Active[id] })
 	if err := c.Execute(TestMIDICue{ID: id}); err == nil {
-		t.Fatal("prova senza uscita: errore")
+		t.Fatal("test without an output: error")
 	}
 }

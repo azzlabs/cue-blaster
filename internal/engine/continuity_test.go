@@ -24,7 +24,7 @@ func TestToneContinuousAcrossBlocks(t *testing.T) {
 		for i := 0; i < len(buf); i += Channels {
 			if n > 10 { // after the initial ramps
 				if d := math.Abs(float64(buf[i] - prev)); d > maxStep {
-					t.Fatalf("blocco %d campione %d: salto %.4f > %.4f", n, i/Channels, d, maxStep)
+					t.Fatalf("block %d sample %d: jump %.4f > %.4f", n, i/Channels, d, maxStep)
 				}
 			}
 			prev = buf[i]

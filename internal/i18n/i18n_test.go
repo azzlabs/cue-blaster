@@ -16,7 +16,7 @@ import (
 
 // Tests run in Italian, whatever the system language.
 func TestMain(m *testing.M) {
-	if err := SetLanguage("it"); err != nil {
+	if err := SetLanguage("en"); err != nil {
 		panic(err)
 	}
 	os.Exit(m.Run())
@@ -26,11 +26,11 @@ func TestTranslate(t *testing.T) {
 	if got := T("transport.go"); got != "GO" {
 		t.Fatalf("T(transport.go) = %q", got)
 	}
-	if got := T("transport.next", "2 · Ingresso"); got != "Prossima: 2 · Ingresso" {
-		t.Fatalf("formattazione: %q", got)
+	if got := T("transport.next", "2 · Entrance"); got != "Next: 2 · Entrance" {
+		t.Fatalf("formatting: %q", got)
 	}
-	if got := T("chiave.inesistente"); got != "chiave.inesistente" {
-		t.Fatalf("chiave mancante deve restituire la chiave, ho %q", got)
+	if got := T("missing.key"); got != "missing.key" {
+		t.Fatalf("a missing key must return the key, got %q", got)
 	}
 }
 
@@ -69,7 +69,7 @@ func TestAllUsedKeysExist(t *testing.T) {
 			}
 			key, _ := strconv.Unquote(lit.Value)
 			if !known[key] {
-				t.Errorf("%s: chiave %q assente nelle traduzioni", fset.Position(lit.Pos()), key)
+				t.Errorf("%s: key %q missing from the translations", fset.Position(lit.Pos()), key)
 			}
 			return true
 		})
@@ -98,16 +98,16 @@ func TestLanguagesMatch(t *testing.T) {
 		for k, v := range base {
 			w, ok := m[k]
 			if !ok {
-				t.Errorf("%s: manca %q", l.Code, k)
+				t.Errorf("%s: missing %q", l.Code, k)
 				continue
 			}
 			if a, b := verbRe.FindAllString(v, -1), verbRe.FindAllString(w, -1); !slices.Equal(a, b) {
-				t.Errorf("%s: %q ha i verbi %v invece di %v", l.Code, k, b, a)
+				t.Errorf("%s: %q has the verbs %v instead of %v", l.Code, k, b, a)
 			}
 		}
 		for k := range m {
 			if _, ok := base[k]; !ok {
-				t.Errorf("%s: chiave in più %q", l.Code, k)
+				t.Errorf("%s: extra key %q", l.Code, k)
 			}
 		}
 	}
@@ -120,7 +120,7 @@ func TestResolve(t *testing.T) {
 		{"it", "en", "it"}, {"en", "it", "en"}, {"xx", "it", "it"},
 	} {
 		if got := Resolve(c.pref, c.sys); got != c.want {
-			t.Errorf("Resolve(%q, %q) = %q, atteso %q", c.pref, c.sys, got, c.want)
+			t.Errorf("Resolve(%q, %q) = %q, want %q", c.pref, c.sys, got, c.want)
 		}
 	}
 }
@@ -128,14 +128,14 @@ func TestResolve(t *testing.T) {
 // Sentinel errors are translated when they are read.
 func TestErrorFollowsLanguage(t *testing.T) {
 	e := NewError("dialog.cancel")
-	defer SetLanguage("it")
-	if e.Error() != "Annulla" {
-		t.Fatalf("it: %q", e.Error())
-	}
-	if err := SetLanguage("en"); err != nil {
-		t.Fatal(err)
-	}
+	defer SetLanguage("en")
 	if e.Error() != "Cancel" {
 		t.Fatalf("en: %q", e.Error())
+	}
+	if err := SetLanguage("it"); err != nil {
+		t.Fatal(err)
+	}
+	if e.Error() != "Annulla" {
+		t.Fatalf("it: %q", e.Error())
 	}
 }

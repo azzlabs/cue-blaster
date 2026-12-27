@@ -28,10 +28,10 @@ func TestPrepareStuckSourceFails(t *testing.T) {
 	select {
 	case err := <-done:
 		if !errors.Is(err, decode.ErrCorrupt) {
-			t.Fatalf("atteso ErrCorrupt, avuto %v", err)
+			t.Fatalf("want ErrCorrupt, got %v", err)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("la preparazione non torna")
+		t.Fatal("preparation does not return")
 	}
 }
 
@@ -70,6 +70,6 @@ func TestStalledVoiceEndsWithError(t *testing.T) {
 	render(e, int((PrerollSeconds+StallSeconds+1)*testRate))
 	ev := waitEvent(t, e, EventEnded, id)
 	if ev.Reason != EndError || !errors.Is(ev.Err, ErrStalled) {
-		t.Fatalf("fine %v %v, attesa EndError ErrStalled", ev.Reason, ev.Err)
+		t.Fatalf("end %v %v, want EndError ErrStalled", ev.Reason, ev.Err)
 	}
 }

@@ -10,7 +10,7 @@ import (
 // Tests run in Italian (texts and decimal comma), whatever the
 // system language.
 func TestMain(m *testing.M) {
-	if err := i18n.SetLanguage("it"); err != nil {
+	if err := i18n.SetLanguage("en"); err != nil {
 		panic(err)
 	}
 	os.Exit(m.Run())

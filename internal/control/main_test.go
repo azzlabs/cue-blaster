@@ -10,7 +10,7 @@ import (
 // Tests also check message texts: they run in Italian,
 // whatever the system language.
 func TestMain(m *testing.M) {
-	if err := i18n.SetLanguage("it"); err != nil {
+	if err := i18n.SetLanguage("en"); err != nil {
 		panic(err)
 	}
 	os.Exit(m.Run())

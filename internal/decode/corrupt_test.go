@@ -30,10 +30,10 @@ func TestCorruptHeaderIsAnError(t *testing.T) {
 	src, err := OpenReader(memFile{bytes.NewReader(data)}, WAV, 48000)
 	if err == nil {
 		src.Close()
-		t.Fatal("atteso un errore")
+		t.Fatal("expected an error")
 	}
 	if !errors.Is(err, ErrCorrupt) {
-		t.Fatalf("atteso ErrCorrupt, avuto %v", err)
+		t.Fatalf("want ErrCorrupt, got %v", err)
 	}
 }
 
@@ -53,12 +53,12 @@ type panicStreamer struct{ stuckStreamer }
 func (panicStreamer) Stream([][2]float64) (int, bool) { panic("index out of range") }
 
 func TestStuckOrPanickingDecoderIsAnError(t *testing.T) {
-	for name, dec := range map[string]beep.StreamSeekCloser{"bloccato": stuckStreamer{}, "panic": panicStreamer{}} {
+	for name, dec := range map[string]beep.StreamSeekCloser{"stuck": stuckStreamer{}, "panic": panicStreamer{}} {
 		s := &beepSource{dec: dec, srcRate: 48000, outRate: 48000, gain: 1, info: Info{SampleRate: 48000, Frames: 48000}}
 		s.resetStream()
 		n, err := s.Read(make([]float32, 1024))
 		if n != 0 || !errors.Is(err, ErrCorrupt) {
-			t.Errorf("%s: n=%d err=%v, atteso ErrCorrupt", name, n, err)
+			t.Errorf("%s: n=%d err=%v, want ErrCorrupt", name, n, err)
 		}
 	}
 }

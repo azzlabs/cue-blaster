@@ -15,27 +15,27 @@ func TestMenuSignature(t *testing.T) {
 
 	base := menuSignature(mm)
 	if menuSignature(mm) != base {
-		t.Fatal("la firma di un menu invariato deve restare uguale")
+		t.Fatal("the signature of an unchanged menu must stay the same")
 	}
 	changes := []struct {
 		name   string
 		change func()
 		undo   func()
 	}{
-		{"disabilitata", func() { a.Disabled = true }, func() { a.Disabled = false }},
-		{"spuntata", func() { a.Checked = true }, func() { a.Checked = false }},
-		{"etichetta", func() { a.Label = "A2" }, func() { a.Label = "A" }},
-		{"sottomenu", func() { sub.Items = append(sub.Items, fyne.NewMenuItem("y", nil)) }, func() { sub.Items = sub.Items[:1] }},
-		{"voce del sottomenu", func() { sub.Items[0].Disabled = true }, func() { sub.Items[0].Disabled = false }},
+		{"disabled", func() { a.Disabled = true }, func() { a.Disabled = false }},
+		{"checked", func() { a.Checked = true }, func() { a.Checked = false }},
+		{"label", func() { a.Label = "A2" }, func() { a.Label = "A" }},
+		{"submenu", func() { sub.Items = append(sub.Items, fyne.NewMenuItem("y", nil)) }, func() { sub.Items = sub.Items[:1] }},
+		{"submenu item", func() { sub.Items[0].Disabled = true }, func() { sub.Items[0].Disabled = false }},
 	}
 	for _, c := range changes {
 		c.change()
 		if menuSignature(mm) == base {
-			t.Errorf("%s: la firma non è cambiata", c.name)
+			t.Errorf("%s: the signature did not change", c.name)
 		}
 		c.undo()
 		if menuSignature(mm) != base {
-			t.Errorf("%s: annullata la modifica, la firma deve tornare quella di prima", c.name)
+			t.Errorf("%s: with the change undone, the signature must go back to the previous one", c.name)
 		}
 	}
 }

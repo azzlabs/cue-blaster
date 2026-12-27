@@ -29,7 +29,7 @@ func TestFillLookup(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := c.Lookup(src); ok {
-		t.Fatal("cache vuota: trovato")
+		t.Fatal("empty cache: found")
 	}
 	var prog float64
 	e, err := c.Fill(src, fakeExtractor(1000, true), func(p float64) { prog = p })
@@ -44,33 +44,33 @@ func TestFillLookup(t *testing.T) {
 	later := time.Now().Add(time.Hour)
 	_ = os.Chtimes(src, later, later)
 	if _, ok := c.Lookup(src); ok {
-		t.Fatal("file cambiato: trovato")
+		t.Fatal("file changed: found")
 	}
 	// Video without audio.
 	mute := filepath.Join(dir, "m.mp4")
 	_ = os.WriteFile(mute, []byte("m"), 0o644)
 	e, err = c.Fill(mute, fakeExtractor(0, false), nil)
 	if err != nil || e.HasAudio || e.Audio != "" {
-		t.Fatalf("muto: %+v %v", e, err)
+		t.Fatalf("silent: %+v %v", e, err)
 	}
 	if got, ok := c.Lookup(mute); !ok || got.HasAudio || got.Duration != 8 {
-		t.Fatalf("muto Lookup: %+v %v", got, ok)
+		t.Fatalf("silent Lookup: %+v %v", got, ok)
 	}
 	// Error: no entry.
 	bad := filepath.Join(dir, "b.mp4")
 	_ = os.WriteFile(bad, []byte("b"), 0o644)
 	_, err = c.Fill(bad, func(src, dst string, p func(float64)) (float64, bool, error) {
 		_ = os.WriteFile(dst, []byte("x"), 0o644)
-		return 0, false, errors.New("rotto")
+		return 0, false, errors.New("broken")
 	}, nil)
 	if err == nil {
-		t.Fatal("errore perso")
+		t.Fatal("error lost")
 	}
 	if _, ok := c.Lookup(bad); ok {
-		t.Fatal("voce dopo un errore")
+		t.Fatal("entry after an error")
 	}
 	if err := c.Clear(); err != nil || c.Size() != 0 {
-		t.Fatalf("Clear: %v, %d byte", err, c.Size())
+		t.Fatalf("Clear: %v, %d bytes", err, c.Size())
 	}
 }
 
@@ -93,16 +93,16 @@ func TestTrimLRU(t *testing.T) {
 	}
 	// Three ~1 KB entries with a 2.5 KB limit: at the third the first is gone.
 	if _, ok := c.Lookup(srcs[0]); ok {
-		t.Fatal("la più vecchia è rimasta")
+		t.Fatal("the oldest one is still there")
 	}
 	if _, ok := c.Lookup(srcs[2]); !ok {
-		t.Fatal("l'ultima è stata eliminata")
+		t.Fatal("the last one was deleted")
 	}
 	c.SetLimit(1500)
 	if _, ok := c.Lookup(srcs[1]); ok {
-		t.Fatal("dopo SetLimit resta la meno recente")
+		t.Fatal("after SetLimit the least recent remains")
 	}
 	if _, ok := c.Lookup(srcs[2]); !ok {
-		t.Fatal("dopo SetLimit eliminata la più recente")
+		t.Fatal("after SetLimit the most recent was deleted")
 	}
 }

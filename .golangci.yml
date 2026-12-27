@@ -3,8 +3,8 @@ version: "2"
 linters:
   default: standard
   enable:
-    # no misspell: it checks English spelling, and test messages
-    # are in Italian ("comando" → "commando", "momento" → "memento").
+    # misspell is not enabled yet: comments and messages used to be in
+    # Italian ("comando" → "commando", "momento" → "memento").
     - unconvert
     - errorlint
   exclusions:

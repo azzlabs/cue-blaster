@@ -68,16 +68,16 @@ func TestDecodeFormats(t *testing.T) {
 			}
 			// Duration ~1 s (MP3s have a few frames of padding).
 			if d := info.Duration(); d < 0.99 || d > 1.1 {
-				t.Fatalf("durata %.3f s", d)
+				t.Fatalf("duration %.3f s", d)
 			}
 			if l := s.Len(); l < 47500 || l > 52800 {
-				t.Fatalf("Len alla frequenza di uscita = %d", l)
+				t.Fatalf("Len at the output rate = %d", l)
 			}
 
 			pcm := readAll(t, s)
 			frames := len(pcm) / Channels
 			if math.Abs(float64(frames)-float64(s.Len())) > 1200 {
-				t.Fatalf("frame letti %d, Len %d", frames, s.Len())
+				t.Fatalf("frames read %d, Len %d", frames, s.Len())
 			}
 			want := 0.125 * monoGain
 			// Ignore the edges (resampling and codec padding).
@@ -89,15 +89,15 @@ func TestDecodeFormats(t *testing.T) {
 				tol = 0.02
 			}
 			if math.Abs(peak-want) > tol {
-				t.Errorf("picco %.4f, voglio %.4f", peak, want)
+				t.Errorf("peak %.4f, want %.4f", peak, want)
 			}
 			if math.Abs(rms-want/math.Sqrt2) > tol {
-				t.Errorf("rms %.4f, voglio %.4f", rms, want/math.Sqrt2)
+				t.Errorf("rms %.4f, want %.4f", rms, want/math.Sqrt2)
 			}
 			// L and R equal (mono or identical stereo sources).
 			for i := 0; i < len(mid); i += 2 {
 				if math.Abs(float64(mid[i]-mid[i+1])) > 1e-3 {
-					t.Fatalf("L≠R al frame %d", i/2)
+					t.Fatalf("L≠R at frame %d", i/2)
 				}
 			}
 		})
@@ -118,7 +118,7 @@ func TestSeek(t *testing.T) {
 			}
 			rest := len(readAll(t, s)) / Channels
 			if math.Abs(float64(rest-(total-24000))) > 1200 {
-				t.Fatalf("dopo il seek a metà: %d frame, attesi ~%d", rest, total-24000)
+				t.Fatalf("after the seek to halfway: %d frames, want ~%d", rest, total-24000)
 			}
 		})
 	}
@@ -126,10 +126,10 @@ func TestSeek(t *testing.T) {
 
 func TestUnsupported(t *testing.T) {
 	if _, err := Open(filepath.Join(td, "not-audio.mp3"), 48000); err == nil {
-		t.Fatal("un file non audio deve dare errore")
+		t.Fatal("a non-audio file must give an error")
 	}
-	if _, err := Open(filepath.Join(td, "non-esiste.wav"), 48000); err == nil {
-		t.Fatal("un file inesistente deve dare errore")
+	if _, err := Open(filepath.Join(td, "does-not-exist.wav"), 48000); err == nil {
+		t.Fatal("a nonexistent file must give an error")
 	}
 }
 
@@ -143,10 +143,10 @@ func TestSniff(t *testing.T) {
 	}
 	for head, want := range cases {
 		if got, ok := Sniff([]byte(head)); !ok || got != want {
-			t.Errorf("Sniff(%q) = %v %v, voglio %v", head, got, ok, want)
+			t.Errorf("Sniff(%q) = %v %v, want %v", head, got, ok, want)
 		}
 	}
-	if _, ok := Sniff([]byte("ciao")); ok {
-		t.Error("testo riconosciuto come audio")
+	if _, ok := Sniff([]byte("hello")); ok {
+		t.Error("text recognized as audio")
 	}
 }

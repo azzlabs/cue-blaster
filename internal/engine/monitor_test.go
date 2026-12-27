@@ -65,26 +65,26 @@ func TestMonitorTracksDrift(t *testing.T) {
 		dstRate, dstBlock int
 		drift             float64
 	}{
-		{"stessa frequenza, +0,1 %", 48000, 512, 48000, 512, 0.001},
-		{"stessa frequenza, −0,1 %", 48000, 512, 48000, 256, -0.001},
-		{"48 → 44,1 kHz, blocchi diversi", 48000, 1024, 44100, 441, 0.0005},
+		{"same rate, +0.1 %", 48000, 512, 48000, 512, 0.001},
+		{"same rate, −0.1 %", 48000, 512, 48000, 256, -0.001},
+		{"48 → 44.1 kHz, different blocks", 48000, 1024, 44100, 441, 0.0005},
 		{"44,1 → 48 kHz", 44100, 256, 48000, 2048, -0.0005},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, mon := simulateMonitor(t, tc.srcRate, tc.srcBlock, tc.dstRate, tc.dstBlock, tc.drift, 30)
 			if mon.Underruns != 0 {
-				t.Fatalf("buffer vuoto %d volte", mon.Underruns)
+				t.Fatalf("buffer empty %d times", mon.Underruns)
 			}
 			// 440 Hz sine with amplitude 0.5: between two samples at 44.1 kHz the
 			// maximum jump is ~0.031. A gap or a jump would show.
 			if j := maxJump(out, tc.dstRate); j > 0.04 {
-				t.Fatalf("discontinuità: salto %.3f", j)
+				t.Fatalf("discontinuity: jump %.3f", j)
 			}
 			// The fill stays close to the target (the drift moves it
 			// a little: the correction is proportional).
 			target := mon.targetFrames(tc.dstBlock)
 			if math.Abs(mon.fill-target) > 0.5*target {
-				t.Fatalf("riempimento %.0f lontano dall'obiettivo %.0f", mon.fill, target)
+				t.Fatalf("fill %.0f far from the target %.0f", mon.fill, target)
 			}
 		})
 	}
@@ -117,23 +117,23 @@ func TestMonitorRecoversFromStall(t *testing.T) {
 		mon.Mix(dst)
 	}
 	if mon.Underruns == 0 || mon.running {
-		t.Fatal("senza dati il monitor si ferma")
+		t.Fatal("without data the monitor stops")
 	}
 	if dst[len(dst)-1] != 0 {
-		t.Fatal("fermo: silenzio")
+		t.Fatal("stopped: silence")
 	}
 	// The writer restarts with a huge backlog: restart from the target.
 	feed(200)
 	clear(dst)
 	mon.Mix(dst)
 	if !mon.running {
-		t.Fatal("riparte quando torna l'audio")
+		t.Fatal("it restarts when the audio comes back")
 	}
 	if avail := tap.Available(); float64(avail) > 2*mon.targetFrames(512) {
-		t.Fatalf("arretrato non scartato: %d frame", avail)
+		t.Fatalf("backlog not discarded: %d frames", avail)
 	}
 	if dst[0] > 0.01 {
-		t.Fatal("ripartenza con dissolvenza, non a gradino")
+		t.Fatal("restart with a fade, not a step")
 	}
 }
 
@@ -143,13 +143,13 @@ func TestTapInactiveDoesNotCopy(t *testing.T) {
 	bus.SetTap(tap)
 	bus.Process(make([]float32, 512*Channels))
 	if tap.Available() != 0 {
-		t.Fatal("senza lettore la presa non copia")
+		t.Fatal("without a reader the tap does not copy")
 	}
 	tap.SetActive(true)
 	for range 10 { // overflows: the extra blocks are discarded
 		bus.Process(make([]float32, 512*Channels))
 	}
 	if !tap.Overflowed() || tap.Available() > tap.CapacityFrames() {
-		t.Fatal("overflow segnalato, capacità rispettata")
+		t.Fatal("overflow reported, capacity respected")
 	}
 }

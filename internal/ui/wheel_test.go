@@ -31,13 +31,13 @@ func TestWheelEntry(t *testing.T) {
 	}
 	scroll(-200 * wheelNotch)
 	if e.Text != "-100" {
-		t.Fatalf("limite: %q", e.Text)
+		t.Fatalf("limit: %q", e.Text)
 	}
-	e.bind([]string{"q", "r"}, "", "valori diversi")
+	e.bind([]string{"q", "r"}, "", "mixed values")
 	n := len(got)
 	scroll(wheelNotch)
 	if len(got) != n || e.Text != "" {
-		t.Fatalf("valori diversi: %q %v", e.Text, got[n:])
+		t.Fatalf("mixed values: %q %v", e.Text, got[n:])
 	}
 }
 
@@ -54,21 +54,21 @@ func TestWheelSlider(t *testing.T) {
 	scroll := func(dy float32) { test.Scroll(w.Canvas(), fyne.NewPos(20, 10), 0, dy) }
 	scroll(wheelNotch)
 	if s.Value != -12 {
-		t.Fatalf("da −12,5 un passo su: %v", s.Value)
+		t.Fatalf("from −12.5 one step up: %v", s.Value)
 	}
 	scroll(-wheelNotch / 2)
 	scroll(-wheelNotch / 2)
 	scroll(-wheelNotch)
 	if s.Value != -14 || len(got) != 3 {
-		t.Fatalf("due passi giù: %v %v", s.Value, got)
+		t.Fatalf("two steps down: %v %v", s.Value, got)
 	}
 	scroll(100 * wheelNotch)
 	if s.Value != 6 {
-		t.Fatalf("limite: %v", s.Value)
+		t.Fatalf("limit: %v", s.Value)
 	}
 	s.Disable()
 	scroll(-wheelNotch)
 	if s.Value != 6 {
-		t.Fatal("disattivato")
+		t.Fatal("disabled")
 	}
 }

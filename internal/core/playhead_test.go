@@ -19,13 +19,13 @@ func TestGoAdvancesAndRestarts(t *testing.T) {
 	ids := addTones(t, c, 3)
 	col := firstCollection(c).ID
 	if playheadOf(c) != ids[0] {
-		t.Fatal("playhead iniziale sulla prima cue")
+		t.Fatal("initial playhead on the first cue")
 	}
 	if err := c.Execute(Go{CollectionID: col}); err != nil {
 		t.Fatal(err)
 	}
 	if !c.Snapshot().Active[ids[0]] || playheadOf(c) != ids[1] {
-		t.Fatal("GO avvia la cue e sposta il playhead")
+		t.Fatal("GO starts the cue and moves the playhead")
 	}
 	render(eng, 0.3)
 
@@ -35,19 +35,19 @@ func TestGoAdvancesAndRestarts(t *testing.T) {
 	render(eng, 0.05)
 	live := c.Live()
 	if len(live) != 1 || live[0].CueID != ids[0] || live[0].Position > 0.2 {
-		t.Fatalf("riavvio: %+v", live)
+		t.Fatalf("restart: %+v", live)
 	}
 	if n := len(eng.Voices()); n != 2 {
-		t.Fatalf("durante il riavvio la voce vecchia sfuma: %d voci", n)
+		t.Fatalf("during the restart the old voice fades out: %d voices", n)
 	}
 
 	// At the end of the list the playhead stops.
 	_ = c.Execute(MovePlayhead{CollectionID: col, Delta: 10})
 	if playheadOf(c) != "" {
-		t.Fatal("playhead dopo l'ultima")
+		t.Fatal("playhead after the last")
 	}
 	if err := c.Execute(Go{CollectionID: col}); !errors.Is(err, ErrEndOfList) {
-		t.Fatalf("GO a fine lista: %v", err)
+		t.Fatalf("GO at the end of the list: %v", err)
 	}
 }
 
@@ -61,10 +61,10 @@ func TestGoOnMissingFileStillAdvances(t *testing.T) {
 	waitReady(t, c, ids...)
 	removeFile(t, f)
 	if err := c.Execute(Go{CollectionID: firstCollection(c).ID}); err == nil {
-		t.Fatal("la cue senza file non parte")
+		t.Fatal("the cue without a file does not start")
 	}
 	if playheadOf(c) != ids[1] {
-		t.Fatal("il playhead avanza comunque")
+		t.Fatal("the playhead advances anyway")
 	}
 }
 
@@ -75,16 +75,16 @@ func TestPlayheadFollowsEdits(t *testing.T) {
 	_ = c.Execute(SetPlayhead{CollectionID: col, CueID: ids[1]})
 	_ = c.Execute(RemoveCues{IDs: []string{ids[1]}})
 	if playheadOf(c) != ids[2] {
-		t.Fatal("cue eliminata: il playhead passa alla successiva")
+		t.Fatal("cue deleted: the playhead moves to the next one")
 	}
 	_ = c.Execute(MoveCue{ID: ids[2], Delta: -1})
 	if playheadOf(c) != ids[2] {
-		t.Fatal("il playhead segue la cue spostata")
+		t.Fatal("the playhead follows the moved cue")
 	}
 	_ = c.Execute(MovePlayhead{CollectionID: col, Delta: 5})
 	more := addTones(t, c, 1)
 	if playheadOf(c) != more[len(more)-1] {
-		t.Fatal("playhead a fine lista: raggiunge la cue aggiunta in fondo")
+		t.Fatal("playhead at the end of the list: it reaches the cue added at the end")
 	}
 }
 
@@ -102,12 +102,12 @@ func TestFollowAfterNaturalEnd(t *testing.T) {
 	ids := chain(t, c, 0)
 	_ = c.Execute(Go{CollectionID: firstCollection(c).ID}) // playhead → 2
 	render(eng, 1.1)
-	eventually(t, "parte la successiva", func() bool { return c.Snapshot().Active[ids[1]] })
+	eventually(t, "the next one starts", func() bool { return c.Snapshot().Active[ids[1]] })
 	if c.Snapshot().Active[ids[2]] {
-		t.Fatal("la seconda non è concatenata")
+		t.Fatal("the second one is not chained")
 	}
 	if playheadOf(c) != ids[2] {
-		t.Fatal("il playhead segue la catena")
+		t.Fatal("the playhead follows the chain")
 	}
 }
 
@@ -116,12 +116,12 @@ func TestFollowOverlapStartsBeforeEnd(t *testing.T) {
 	ids := chain(t, c, 0.5)
 	_ = c.Execute(ToggleCue{ID: ids[0]}) // direct start: the playhead does not move
 	render(eng, 0.6)
-	eventually(t, "sovrapposizione", func() bool {
+	eventually(t, "overlap", func() bool {
 		s := c.Snapshot()
 		return s.Active[ids[0]] && s.Active[ids[1]]
 	})
 	if playheadOf(c) != ids[0] {
-		t.Fatal("con avvio diretto il playhead resta dov'era")
+		t.Fatal("with a direct start the playhead stays where it was")
 	}
 }
 
@@ -132,10 +132,10 @@ func TestStopCancelsFollow(t *testing.T) {
 	render(eng, 0.3)
 	_ = c.Execute(StopCue{ID: ids[0]})
 	render(eng, 1.0)
-	eventually(t, "fine", func() bool { return !c.Snapshot().Active[ids[0]] })
+	eventually(t, "end", func() bool { return !c.Snapshot().Active[ids[0]] })
 	render(eng, 0.1)
 	if c.Snapshot().Active[ids[1]] {
-		t.Fatal("lo stop manuale annulla la concatenazione")
+		t.Fatal("the manual stop cancels chaining")
 	}
 
 	// In loop there is no natural end: the next one starts only when the loop is removed.
@@ -144,12 +144,12 @@ func TestStopCancelsFollow(t *testing.T) {
 	_ = c.Execute(ToggleCue{ID: ids[0]})
 	render(eng, 1.5)
 	if c.Snapshot().Active[ids[1]] {
-		t.Fatal("in loop non si concatena")
+		t.Fatal("no chaining while looping")
 	}
 	off := false
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Loop: &off}})
 	render(eng, 1.1)
-	eventually(t, "loop tolto: parte la successiva", func() bool { return c.Snapshot().Active[ids[1]] })
+	eventually(t, "loop removed: the next one starts", func() bool { return c.Snapshot().Active[ids[1]] })
 }
 
 func TestSceneModeBlocksEdits(t *testing.T) {
@@ -184,16 +184,16 @@ func TestAutosaveAndRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := c.RecoveryFile(path); ok {
-		t.Fatal("appena salvato non c'è recupero")
+		t.Fatal("right after saving there is no recovery")
 	}
 
-	_ = c.Execute(UpdateCues{IDs: []string{firstCollection(c).Cues[0].ID}, Fields: CueFields{Name: ptr("Modificata")}})
+	_ = c.Execute(UpdateCues{IDs: []string{firstCollection(c).Cues[0].ID}, Fields: CueFields{Name: ptr("Edited")}})
 	if err := c.Autosave(); err != nil {
 		t.Fatal(err)
 	}
 	auto, ok := c.RecoveryFile(path)
 	if !ok || auto != path+AutosaveSuffix {
-		t.Fatal("dopo le modifiche c'è il recupero")
+		t.Fatal("after edits there is a recovery")
 	}
 
 	// Another core (the app reopened after a crash) recovers it.
@@ -203,14 +203,14 @@ func TestAutosaveAndRecovery(t *testing.T) {
 	}
 	s := c2.Snapshot()
 	q := s.Show.Collections[0].Cues[0]
-	if q.Name != "Modificata" || !s.Dirty || s.Path != path || *q.AudioFile != audio {
-		t.Fatalf("recupero: %q dirty=%v path=%q file=%q", q.Name, s.Dirty, s.Path, *q.AudioFile)
+	if q.Name != "Edited" || !s.Dirty || s.Path != path || *q.AudioFile != audio {
+		t.Fatalf("recovery: %q dirty=%v path=%q file=%q", q.Name, s.Dirty, s.Path, *q.AudioFile)
 	}
 	if err := c2.Execute(SaveShow{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path + AutosaveSuffix); !os.IsNotExist(err) {
-		t.Fatal("salvando il recupero sparisce")
+		t.Fatal("saving makes the recovery disappear")
 	}
 
 	// Reopening without recovering discards it.
@@ -218,7 +218,7 @@ func TestAutosaveAndRecovery(t *testing.T) {
 	_ = c.Autosave()
 	_ = c2.Execute(OpenShow{Path: path})
 	if _, err := os.Stat(path + AutosaveSuffix); !os.IsNotExist(err) {
-		t.Fatal("recupero rifiutato: il file sparisce")
+		t.Fatal("recovery declined: the file disappears")
 	}
 }
 
@@ -235,26 +235,26 @@ func TestFollowWithStartsTogether(t *testing.T) {
 	c, eng := newTestCore(t)
 	ids := withChain(t, c, 0)
 	if !cue(c, ids[0]).StopOnOtherStart || !cue(c, ids[1]).StopOnOtherStart {
-		t.Fatal("le cue nuove si fermano quando ne parte un'altra")
+		t.Fatal("new cues stop when another one starts")
 	}
 	_ = c.Execute(Go{CollectionID: firstCollection(c).ID})
 	s := c.Snapshot()
 	if !s.Active[ids[0]] || !s.Active[ids[1]] || s.Active[ids[2]] {
-		t.Fatalf("GO su una cue with: parte anche la successiva (attive %v)", s.Active)
+		t.Fatalf("GO on a with cue: the next one starts too (active %v)", s.Active)
 	}
 	if playheadOf(c) != ids[2] {
-		t.Fatal("il playhead va dopo la catena")
+		t.Fatal("the playhead goes after the chain")
 	}
 	render(eng, 0.2)
 	s = c.Snapshot()
 	if !s.Active[ids[0]] || !s.Active[ids[1]] {
-		t.Fatal("le cue dello stesso lancio non si fermano tra loro")
+		t.Fatal("cues of the same launch do not stop each other")
 	}
 
 	// A separate launch stops the cues that ask for it.
 	_ = c.Execute(ToggleCue{ID: ids[2]})
 	render(eng, 0.1)
-	eventually(t, "lancio separato", func() bool {
+	eventually(t, "separate launch", func() bool {
 		s := c.Snapshot()
 		return !s.Active[ids[0]] && !s.Active[ids[1]] && s.Active[ids[2]]
 	})
@@ -266,19 +266,19 @@ func TestFollowWithDelay(t *testing.T) {
 	_ = c.Execute(ToggleCue{ID: ids[0]})
 	render(eng, 0.15)
 	if c.Snapshot().Active[ids[1]] {
-		t.Fatal("prima del ritardo la successiva non parte")
+		t.Fatal("before the delay the next one does not start")
 	}
 	render(eng, 0.25)
-	eventually(t, "dopo il ritardo", func() bool { return c.Snapshot().Active[ids[1]] })
+	eventually(t, "after the delay", func() bool { return c.Snapshot().Active[ids[1]] })
 	if !c.Snapshot().Active[ids[0]] {
-		t.Fatal("la cue with continua")
+		t.Fatal("the with cue continues")
 	}
 	if playheadOf(c) != ids[0] {
-		t.Fatal("con avvio diretto il playhead resta dov'era")
+		t.Fatal("with a direct start the playhead stays where it was")
 	}
 	_ = c.Execute(StopAll{})
 	render(eng, 1.5)
-	eventually(t, "tutto fermo", func() bool { return len(c.Snapshot().Active) == 0 })
+	eventually(t, "everything stopped", func() bool { return len(c.Snapshot().Active) == 0 })
 
 	// A stop before the delay cancels the next one.
 	_ = c.Execute(ToggleCue{ID: ids[0]})
@@ -287,7 +287,7 @@ func TestFollowWithDelay(t *testing.T) {
 	render(eng, 0.6)
 	eventually(t, "stop", func() bool { return !c.Snapshot().Active[ids[0]] })
 	if c.Snapshot().Active[ids[1]] {
-		t.Fatal("lo stop prima del ritardo annulla la successiva")
+		t.Fatal("a stop before the delay cancels the next one")
 	}
 
 	// Pause suspends the delay.
@@ -296,11 +296,11 @@ func TestFollowWithDelay(t *testing.T) {
 	_ = c.Execute(PauseCue{ID: ids[0]})
 	render(eng, 0.5)
 	if c.Snapshot().Active[ids[1]] {
-		t.Fatal("in pausa il ritardo non scorre")
+		t.Fatal("while paused the delay does not run")
 	}
 	_ = c.Execute(PauseCue{ID: ids[0]})
 	render(eng, 0.3)
-	eventually(t, "ripresa", func() bool { return c.Snapshot().Active[ids[1]] })
+	eventually(t, "resumed", func() bool { return c.Snapshot().Active[ids[1]] })
 }
 
 func TestFollowWithDelayLongerThanCue(t *testing.T) {
@@ -308,7 +308,7 @@ func TestFollowWithDelayLongerThanCue(t *testing.T) {
 	ids := withChain(t, c, 30)
 	_ = c.Execute(ToggleCue{ID: ids[0]})
 	render(eng, 1.2)
-	eventually(t, "parte alla fine", func() bool { return c.Snapshot().Active[ids[1]] })
+	eventually(t, "starts at the end", func() bool { return c.Snapshot().Active[ids[1]] })
 }
 
 func TestMixedChain(t *testing.T) {
@@ -318,11 +318,11 @@ func TestMixedChain(t *testing.T) {
 	_ = c.Execute(UpdateCues{IDs: ids[1:2], Fields: CueFields{Follow: &after}})
 	_ = c.Execute(Go{CollectionID: firstCollection(c).ID})
 	if playheadOf(c) != ids[2] {
-		t.Fatal("dopo il GO il playhead è sulla cue after")
+		t.Fatal("after GO the playhead is on the after cue")
 	}
 	render(eng, 1.2)
-	eventually(t, "la terza parte dopo la seconda", func() bool { return c.Snapshot().Active[ids[2]] })
+	eventually(t, "the third starts after the second", func() bool { return c.Snapshot().Active[ids[2]] })
 	if playheadOf(c) != "" {
-		t.Fatal("il playhead segue tutta la catena")
+		t.Fatal("the playhead follows the whole chain")
 	}
 }

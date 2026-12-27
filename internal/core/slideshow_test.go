@@ -16,12 +16,12 @@ import (
 // ignore (subfolder, hidden file, non-image).
 func slideFolder(t *testing.T, names ...string) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "Foto foyer")
+	dir := filepath.Join(t.TempDir(), "Foyer photos")
 	for _, n := range names {
 		writePNG(t, filepath.Join(dir, n))
 	}
-	writePNG(t, filepath.Join(dir, "sotto", "x.png"))
-	writePNG(t, filepath.Join(dir, ".nascosta.png"))
+	writePNG(t, filepath.Join(dir, "sub", "x.png"))
+	writePNG(t, filepath.Join(dir, ".hidden.png"))
 	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -42,23 +42,23 @@ func TestAddSlideshow(t *testing.T) {
 	dir := slideFolder(t, "10.png", "2.png", "1.jpg")
 	id := addSlideshow(t, c, dir)
 	q := cue(c, id)
-	if q.Kind() != show.KindSlideshow || q.Name != "Foto foyer" || q.Visual.File != dir || q.Loop {
+	if q.Kind() != show.KindSlideshow || q.Name != "Foyer photos" || q.Visual.File != dir || q.Loop {
 		t.Fatalf("cue: %+v %+v", q, q.Visual)
 	}
 	s := c.Snapshot()
 	if len(s.Show.Settings.VideoOutputs) != 1 {
-		t.Fatal("la prima cue visiva crea la finestra")
+		t.Fatal("the first visual cue creates the window")
 	}
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	if n := c.Snapshot().Slides[id]; n != 3 {
-		t.Fatalf("immagini: %d", n)
+		t.Fatalf("images: %d", n)
 	}
 	if err := c.Execute(AddSlideshow{CollectionID: firstCollection(c).ID, Folder: filepath.Join(dir, "1.jpg")}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("un file non è una cartella: %v", err)
+		t.Fatalf("a file is not a folder: %v", err)
 	}
 	_ = c.Execute(Undo{})
 	if s := c.Snapshot().Show; len(firstCollection(c).Cues) != 0 || len(s.Settings.VideoOutputs) != 0 {
-		t.Fatal("annulla in un passo")
+		t.Fatal("undo in one step")
 	}
 }
 
@@ -68,9 +68,9 @@ func TestSlideshowPlayback(t *testing.T) {
 	id := addSlideshow(t, c, dir)
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{
 		SlideDuration: ptr(0.5), SlideCrossfade: ptr(0.2), SlideLoop: ptr(false), FadeIn: ptr(0.0), FadeOut: ptr(0.0)}})
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	if d, ok := cue(c, id).SlideshowDuration(2); !ok || d != 1 {
-		t.Fatalf("durata senza loop: %v %v", d, ok)
+		t.Fatalf("duration without loop: %v %v", d, ok)
 	}
 	if err := c.Execute(ToggleCue{ID: id}); err != nil {
 		t.Fatal(err)
@@ -79,18 +79,18 @@ func TestSlideshowPlayback(t *testing.T) {
 	render(eng, 0.1)
 	v := c.Visuals()
 	if len(v) != 1 || v[0].Kind != show.VisualSlideshow || v[0].File != a || v[0].NextFile != b || v[0].Cross != 0 {
-		t.Fatalf("prima immagine: %+v", v)
+		t.Fatalf("first image: %+v", v)
 	}
 	render(eng, 0.3) // 0.4 s: halfway through the crossfade
 	if v := c.Visuals(); v[0].File != a || v[0].Cross < 0.3 || v[0].Cross > 0.7 {
-		t.Fatalf("dissolvenza: %+v", v[0])
+		t.Fatalf("crossfade: %+v", v[0])
 	}
 	render(eng, 0.2) // 0.6 s: second and last, without a next one
 	if v := c.Visuals(); v[0].File != b || v[0].NextFile != "" || v[0].Cross != 0 {
-		t.Fatalf("seconda: %+v", v[0])
+		t.Fatalf("second: %+v", v[0])
 	}
 	render(eng, 0.5) // 1.1 s: without loop it ends
-	eventually(t, "fine", func() bool { return !c.Snapshot().Active[id] })
+	eventually(t, "end", func() bool { return !c.Snapshot().Active[id] })
 
 	// In loop it lasts until stopped and starts again from the first.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{SlideLoop: ptr(true)}})
@@ -100,44 +100,44 @@ func TestSlideshowPlayback(t *testing.T) {
 		t.Fatalf("loop: %+v", v)
 	}
 	if l := c.Live(); len(l) != 1 || l[0].Length != 0 {
-		t.Fatalf("in loop: durata infinita: %+v", l)
+		t.Fatalf("looping: infinite duration: %+v", l)
 	}
 	// A jump immediately shows the right image.
 	if err := c.Execute(SeekCue{ID: id, Position: 0.7}); err != nil {
 		t.Fatal(err)
 	}
 	render(eng, 0.05)
-	eventually(t, "salto", func() bool { v := c.Visuals(); return len(v) == 1 && v[0].File == b })
+	eventually(t, "jump", func() bool { v := c.Visuals(); return len(v) == 1 && v[0].File == b })
 	_ = c.Execute(CutAll{})
 }
 
 func TestSlideshowFolderProblems(t *testing.T) {
 	c, _ := newTestCore(t)
-	empty := filepath.Join(t.TempDir(), "vuota")
+	empty := filepath.Join(t.TempDir(), "empty")
 	if err := os.MkdirAll(empty, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	id := addSlideshow(t, c, empty)
-	eventually(t, "errore", func() bool { return c.Snapshot().Status[id] == StatusError })
+	eventually(t, "error", func() bool { return c.Snapshot().Status[id] == StatusError })
 	if err := c.Execute(ToggleCue{ID: id}); !errors.Is(err, ErrNoImages) {
-		t.Fatalf("cartella vuota: %v", err)
+		t.Fatalf("empty folder: %v", err)
 	}
 
 	// Even with audio a folder without images does not start.
 	tone := filepath.Join(td, "tone-48k-stereo.wav")
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{AudioFile: &tone}})
 	if k := cue(c, id).Kind(); k != show.KindSlideshowAudio {
-		t.Fatalf("tipo: %s", k)
+		t.Fatalf("type: %s", k)
 	}
 	if err := c.Execute(ToggleCue{ID: id}); !errors.Is(err, ErrNoImages) {
-		t.Fatalf("con audio: %v", err)
+		t.Fatalf("with audio: %v", err)
 	}
 
 	// Missing folder: "missing", can be relinked.
 	dir := slideFolder(t, "a.png")
 	id2 := addSlideshow(t, c, dir)
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id2] == StatusReady })
-	moved := filepath.Join(t.TempDir(), "spostate", filepath.Base(dir))
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id2] == StatusReady })
+	moved := filepath.Join(t.TempDir(), "moved", filepath.Base(dir))
 	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -146,18 +146,18 @@ func TestSlideshowFolderProblems(t *testing.T) {
 	}
 	c.RefreshSlides(id2)
 	if st := c.Snapshot().Status[id2]; st != StatusMissing {
-		t.Fatalf("mancante: %v", st)
+		t.Fatalf("missing: %v", st)
 	}
 	if got := c.MissingFiles(); len(got) != 1 || got[0] != id2 {
-		t.Fatalf("file mancanti: %v", got)
+		t.Fatalf("missing files: %v", got)
 	}
 	if err := c.Execute(RelinkMissing{Folder: filepath.Dir(filepath.Dir(moved))}); err != nil {
 		t.Fatal(err)
 	}
 	if f := cue(c, id2).Visual.File; f != moved {
-		t.Fatalf("ricollegata: %s", f)
+		t.Fatalf("relinked: %s", f)
 	}
-	eventually(t, "di nuovo pronta", func() bool { return c.Snapshot().Status[id2] == StatusReady })
+	eventually(t, "ready again", func() bool { return c.Snapshot().Status[id2] == StatusReady })
 }
 
 func TestSlideshowWithAudio(t *testing.T) {
@@ -167,15 +167,15 @@ func TestSlideshowWithAudio(t *testing.T) {
 	tone := filepath.Join(td, "tone-48k-stereo.wav") // 1 s
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{AudioFile: &tone, SlideDuration: ptr(0.5),
 		SlideCrossfade: ptr(0.0), SlideLoop: ptr(false), FadeIn: ptr(0.0)}})
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.6)
 	if v := c.Visuals(); len(v) != 1 || v[0].File != filepath.Join(dir, "b.png") {
-		t.Fatalf("seconda sopra la musica: %+v", v)
+		t.Fatalf("second over the music: %+v", v)
 	}
 	render(eng, 0.2) // the last one stays as long as the music plays
 	if v := c.Visuals(); len(v) != 1 || v[0].File != filepath.Join(dir, "b.png") {
-		t.Fatalf("ultima: %+v", v)
+		t.Fatalf("last: %+v", v)
 	}
 	_ = c.Execute(CutAll{})
 }
@@ -193,11 +193,11 @@ func TestSlideFieldsValidation(t *testing.T) {
 	dir := slideFolder(t, "x.png")
 	_ = c.Execute(UpdateCues{IDs: []string{img}, Fields: CueFields{SlideshowFolder: &dir}})
 	if q := cue(c, img); q.Kind() != show.KindSlideshow || q.Visual.File != dir {
-		t.Fatalf("immagine → slideshow: %+v", q.Visual)
+		t.Fatalf("image → slideshow: %+v", q.Visual)
 	}
 	_ = c.Execute(Undo{})
 	if q := cue(c, img); q.Kind() != show.KindImage {
-		t.Fatalf("annulla: %+v", q.Visual)
+		t.Fatalf("undo: %+v", q.Visual)
 	}
 }
 
@@ -209,17 +209,17 @@ func TestSlideshowStep(t *testing.T) {
 	id := addSlideshow(t, c, dir)
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{SlideDuration: ptr(1.0), SlideCrossfade: ptr(0.4),
 		FadeIn: ptr(0.0), FadeOut: ptr(0.0)}})
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	clock := time.Now()
 	c.play.now = func() time.Time { return clock }
 	img := func(n string) string { return filepath.Join(dir, n) }
 	if err := c.Execute(StepSlideshow{Delta: 1}); !errors.Is(err, ErrNoSlideshow) {
-		t.Fatalf("niente in riproduzione: %v", err)
+		t.Fatalf("nothing playing: %v", err)
 	}
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.1)
 	if l := c.Live(); len(l) != 1 || !l[0].Slideshow {
-		t.Fatalf("riga dello slideshow: %+v", l)
+		t.Fatalf("slideshow row: %+v", l)
 	}
 
 	if err := c.Execute(StepSlideshow{Delta: 1}); err != nil { // "" = the last started
@@ -230,16 +230,16 @@ func TestSlideshowStep(t *testing.T) {
 	v := c.Visuals()
 	if len(v) != 1 || !v[0].Paused || v[0].File != img("a.png") || v[0].NextFile != img("b.png") ||
 		v[0].Cross < 0.45 || v[0].Cross > 0.55 {
-		t.Fatalf("a metà del cambio a mano: %+v", v)
+		t.Fatalf("halfway through the manual change: %+v", v)
 	}
 	clock = clock.Add(300 * time.Millisecond)
 	if v := c.Visuals(); v[0].File != img("b.png") || v[0].Cross != 0 {
-		t.Fatalf("dopo il cambio: %+v", v[0])
+		t.Fatalf("after the change: %+v", v[0])
 	}
 	// While paused it stays (even beyond the time per image).
 	render(eng, 1.5)
 	if v := c.Visuals(); v[0].File != img("b.png") {
-		t.Fatalf("in pausa: %+v", v[0])
+		t.Fatalf("paused: %+v", v[0])
 	}
 	// Back twice: in loop from the first we go to the last.
 	_ = c.Execute(StepSlideshow{ID: id, Delta: -1})
@@ -248,17 +248,17 @@ func TestSlideshowStep(t *testing.T) {
 	render(eng, 0.05)
 	clock = clock.Add(time.Second)
 	if v := c.Visuals(); v[0].File != img("c.png") {
-		t.Fatalf("indietro in loop: %+v", v[0])
+		t.Fatalf("back while looping: %+v", v[0])
 	}
 	// Pause: resumes the automatic advance from c, with its full time.
 	_ = c.Execute(PauseCue{ID: id})
 	render(eng, 0.5)
 	if v := c.Visuals(); v[0].Paused || v[0].File != img("c.png") {
-		t.Fatalf("ripresa: %+v", v[0])
+		t.Fatalf("resumed: %+v", v[0])
 	}
 	render(eng, 0.6)
 	if v := c.Visuals(); v[0].File != img("a.png") {
-		t.Fatalf("dopo c viene a: %+v", v[0])
+		t.Fatalf("after c comes a: %+v", v[0])
 	}
 
 	// Without loop it stops at the first and the last.
@@ -269,7 +269,7 @@ func TestSlideshowStep(t *testing.T) {
 	render(eng, 0.05)
 	clock = clock.Add(time.Second)
 	if v := c.Visuals(); v[0].File != img("a.png") {
-		t.Fatalf("senza loop si resta sulla prima: %+v", v[0])
+		t.Fatalf("without loop it stays on the first: %+v", v[0])
 	}
 	_ = c.Execute(CutAll{})
 }
@@ -282,7 +282,7 @@ func TestSlideshowStepWithAudio(t *testing.T) {
 	tone := filepath.Join(td, "tone-48k-stereo.wav")
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{AudioFile: &tone, SlideDuration: ptr(0.5),
 		SlideCrossfade: ptr(0.0), FadeIn: ptr(0.0)}})
-	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
+	eventually(t, "ready", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.2)
 	before := c.Live()[0].Position
@@ -290,16 +290,16 @@ func TestSlideshowStepWithAudio(t *testing.T) {
 	render(eng, 0.05)
 	l := c.Live()[0]
 	if l.State != engine.StatePaused || math.Abs(l.Position-before) > 0.06 {
-		t.Fatalf("la musica non salta: %v → %+v", before, l)
+		t.Fatalf("the music does not jump: %v → %+v", before, l)
 	}
 	if v := c.Visuals(); v[0].File != filepath.Join(dir, "c.png") {
-		t.Fatalf("immagine scelta: %+v", v[0])
+		t.Fatalf("chosen image: %+v", v[0])
 	}
 	// On resume the images continue from c (then, in loop, a).
 	_ = c.Execute(PauseCue{ID: id})
 	render(eng, 0.2)
 	if v := c.Visuals(); v[0].File != filepath.Join(dir, "c.png") {
-		t.Fatalf("ripresa da c: %+v", v[0])
+		t.Fatalf("resumed from c: %+v", v[0])
 	}
 	render(eng, 0.35)
 	if v := c.Visuals(); v[0].File != filepath.Join(dir, "a.png") {

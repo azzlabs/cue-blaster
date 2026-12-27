@@ -23,18 +23,18 @@ func TestCompressorStaticCurve(t *testing.T) {
 		in   float64 // dB
 		want float64 // dB
 	}{
-		{"sotto soglia", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -24, -24},
-		{"sopra soglia 3:1", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -6, -14},
+		{"below threshold", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -24, -24},
+		{"above threshold 3:1", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -6, -14},
 		{"∞:1", CompParams{ThresholdDB: -18, Ratio: 20, AttackMS: 10, ReleaseMS: 150}, -6, -18},
 		{"makeup", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, MakeupDB: 4}, -6, -10},
-		{"ginocchio sulla soglia", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -18, -18.5},
-		{"oltre il ginocchio", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -6, -14},
+		{"knee at the threshold", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -18, -18.5},
+		{"beyond the knee", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -6, -14},
 		{"1:1", CompParams{ThresholdDB: -40, Ratio: 1, AttackMS: 10, ReleaseMS: 150}, -6, -6},
 	}
 	for _, x := range cases {
 		c := NewCompressor(x.p, 48000)
 		if got := steady(c, DBToLinear(x.in)); math.Abs(got-x.want) > 0.01 {
-			t.Errorf("%s: %.3f dB, voglio %.3f", x.name, got, x.want)
+			t.Errorf("%s: %.3f dB, want %.3f", x.name, got, x.want)
 		}
 	}
 }
@@ -49,20 +49,20 @@ func TestCompressorTimeConstants(t *testing.T) {
 		c.Process(float32(DBToLinear(-6)), 0)
 	}
 	if got := c.Reduction(); math.Abs(got-8*(1-math.Exp(-1))) > 0.05 {
-		t.Errorf("attacco: riduzione %.3f dB", got)
+		t.Errorf("attack: reduction %.3f dB", got)
 	}
 	steady(c, DBToLinear(-6))
 	for range 100 * rate / 1000 {
 		c.Process(float32(DBToLinear(-30)), 0)
 	}
 	if got := c.Reduction(); math.Abs(got-8*math.Exp(-1)) > 0.05 {
-		t.Errorf("rilascio: riduzione %.3f dB", got)
+		t.Errorf("release: reduction %.3f dB", got)
 	}
 	if m := c.TakeMaxReduction(); math.Abs(m-8) > 0.01 {
-		t.Errorf("riduzione massima %.3f", m)
+		t.Errorf("maximum reduction %.3f", m)
 	}
 	if m := c.TakeMaxReduction(); m > 3 {
-		t.Errorf("dopo la lettura il massimo riparte dal valore corrente: %.3f", m)
+		t.Errorf("after reading, the maximum restarts from the current value: %.3f", m)
 	}
 }
 
@@ -73,7 +73,7 @@ func TestCompressorLinked(t *testing.T) {
 		s := float32(0.8 * math.Sin(float64(i)*0.05))
 		l, r := c.Process(s, s/4)
 		if s != 0 && math.Abs(float64(l/r)-4) > 1e-4 {
-			t.Fatalf("immagine stereo spostata: %v %v", l, r)
+			t.Fatalf("stereo image shifted: %v %v", l, r)
 		}
 	}
 }
@@ -101,10 +101,10 @@ func TestLimiterCeiling(t *testing.T) {
 		}
 	}
 	if maxOut > ceil*(1+1e-6) {
-		t.Fatalf("picco in uscita %.6f oltre il ceiling %.6f", maxOut, ceil)
+		t.Fatalf("output peak %.6f above the ceiling %.6f", maxOut, ceil)
 	}
 	if r := l.TakeMaxReduction(); r < 6 {
-		t.Fatalf("riduzione massima %.2f dB", r)
+		t.Fatalf("maximum reduction %.2f dB", r)
 	}
 }
 
@@ -114,7 +114,7 @@ func TestLimiterTransparentAndDelayed(t *testing.T) {
 		l.SetEnabled(enabled)
 		lat := l.Latency()
 		if lat != 72 {
-			t.Fatalf("lookahead %d frame", lat)
+			t.Fatalf("lookahead %d frames", lat)
 		}
 		in := make([]float32, 4800*2)
 		for i := range 4800 {
@@ -128,11 +128,11 @@ func TestLimiterTransparentAndDelayed(t *testing.T) {
 		l.Process(out)
 		for i := lat; i < 4800; i++ {
 			if out[2*i] != in[2*(i-lat)] || out[2*i+1] != in[2*(i-lat)+1] {
-				t.Fatalf("acceso=%v: frame %d diverso (%v, voglio %v)", enabled, i, out[2*i], in[2*(i-lat)])
+				t.Fatalf("enabled=%v: frame %d differs (%v, want %v)", enabled, i, out[2*i], in[2*(i-lat)])
 			}
 		}
 		if r := l.TakeMaxReduction(); r != 0 {
-			t.Fatalf("riduzione senza bisogno: %v", r)
+			t.Fatalf("reduction without need: %v", r)
 		}
 	}
 }
