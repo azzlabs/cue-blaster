@@ -269,6 +269,8 @@ Linux)
 	# AppStream metadata: name, description and version in software centers
 	# (GNOME Software, KDE Discover) and in tools like AppImageLauncher.
 	# Release date: the commit's, the same on all machines.
+	# Only tags known to appstreamcli 0.15 (Ubuntu 22.04, where the release is
+	# built): no <developer> or url type="vcs-browser", which make it fail.
 	reldate=$(git -C "$root" log -1 --format=%cs 2>/dev/null || date +%F)
 	mkdir -p "$appdir/usr/share/metainfo"
 	cat >"$appdir/usr/share/metainfo/$appid.appdata.xml" <<-EOF
@@ -278,14 +280,11 @@ Linux)
 		  <metadata_license>CC0-1.0</metadata_license>
 		  <project_license>GPL-3.0-or-later</project_license>
 		  <url type="homepage">https://github.com/azzlabs/cue-blaster</url>
-		  <url type="vcs-browser">https://github.com/azzlabs/cue-blaster</url>
 		  <url type="bugtracker">https://github.com/azzlabs/cue-blaster/issues</url>
 		  <name>$name</name>
 		  <summary>Cue player for theatre shows and live events</summary>
 		  <summary xml:lang="it">Riproduttore di cue audio e video per spettacoli ed eventi</summary>
-		  <developer id="com.azzlabs">
-		    <name>azzlabs</name>
-		  </developer>
+		  <developer_name>azzlabs</developer_name>
 		  <description>
 		    <p>Cue Blaster plays the sound, image and video cues of a show: collections of cues in a show file, a GO button to run them in order, several cues playing at once with fades, start and end points, chaining and crossfades.</p>
 		    <p>It levels loudness automatically, has a compressor and a graphic EQ per cue, can preview on headphones, shows images and videos on separate output windows, and can be controlled from MIDI, OSC and a web page on a phone or tablet.</p>
