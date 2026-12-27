@@ -6,6 +6,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Voci in cuffia (vedi specs/04-cue-riproduzione.md#avvio-in-cuffia): non
@@ -13,7 +15,7 @@ import (
 // mostrano visivi. Tutti i metodi *Locked vanno chiamati con c.mu bloccato.
 
 // ErrNoPreview indica un comando di preascolto con il preascolto spento.
-var ErrNoPreview = errors.New("preascolto spento")
+var ErrNoPreview = i18n.NewError("err.no_preview")
 
 type previewPlayer struct {
 	c         *Core
@@ -84,7 +86,7 @@ func (p *previewPlayer) playLocked(q *show.Cue, from, to float64, params engine.
 	}
 	path, _ := p.c.play.audioFileLocked(q)
 	if path == "" {
-		return fmt.Errorf("la cue %q non ha audio da ascoltare", q.Name)
+		return i18n.Errorf("err.nothing_to_hear", q.Name)
 	}
 	if _, _, ok := fileStamp(path); !ok {
 		return fmt.Errorf("%w: %s", ErrMissingFile, path)
@@ -129,7 +131,7 @@ func (p *previewPlayer) toggleLocked(cueID string) error {
 		return ErrNotFound
 	}
 	if q.IsMIDI() {
-		return fmt.Errorf("%w: una cue MIDI non si ascolta in cuffia", ErrInvalid)
+		return i18n.Errorf("err.midi_no_preview", ErrInvalid)
 	}
 	return p.playLocked(q, q.Start, q.EndSeconds(), voiceParams(q))
 }

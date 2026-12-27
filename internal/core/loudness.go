@@ -14,6 +14,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/loudness"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Analisi loudness e livellamento (vedi specs/06-dinamica-livellamento.md).
@@ -345,7 +347,7 @@ func levelThroughProcessing(j loudJob, stop <-chan struct{}) (gain, lufs float64
 			}
 		})
 		if err == nil && !r.HasLoudness {
-			err = errors.New("nessun loudness misurabile")
+			err = i18n.NewError("err.no_loudness")
 		}
 		return r.IntegratedLUFS, err
 	}
@@ -441,7 +443,7 @@ func (c *Core) levelLocked(ids []string) error {
 	a.checkLevelsLocked()
 	if slices.Contains(a.levels, req) {
 		c.emit(Event{Kind: EvAnalysis})
-		c.emit(Event{Kind: EvInfo, Message: fmt.Sprintf("analisi di %d cue prima del livellamento…", max(waiting, req.waiting))})
+		c.emit(Event{Kind: EvInfo, Message: i18n.T("msg.analysis_before_level", max(waiting, req.waiting))})
 	}
 	return nil
 }
@@ -474,7 +476,7 @@ func (a *analyzer) checkLevelsLocked() {
 	a.levels = keep
 	for _, req := range ready {
 		if a.c.locked {
-			a.c.emit(Event{Kind: EvWarning, Message: "livellamento annullato: " + ErrLocked.Error()})
+			a.c.emit(Event{Kind: EvWarning, Message: i18n.T("msg.level_cancelled", ErrLocked)})
 			continue
 		}
 		if err := a.c.applyLevelLocked(req.ids, req.comp); err != nil {
@@ -543,12 +545,12 @@ func (c *Core) applyLevelLocked(ids []string, comp map[string]compResult) error 
 			return err
 		}
 	}
-	msg := fmt.Sprintf("livellate %d cue a %s LUFS", leveled, strings.Replace(fmt.Sprintf("%g", target), "-", "−", 1))
+	msg := i18n.T("msg.leveled", leveled, strings.Replace(fmt.Sprintf("%g", target), "-", "−", 1))
 	if limited > 0 {
-		msg += fmt.Sprintf(" (%d limitate dal picco o dal massimo di +%g dB)", limited, MaxLevelGainDB)
+		msg += i18n.T("msg.leveled_limited", limited, MaxLevelGainDB)
 	}
 	if len(skipped) > 0 {
-		msg += fmt.Sprintf("; senza misura (silenzio, troppo corte, file illeggibili o modificate durante l'analisi): %s", strings.Join(skipped, ", "))
+		msg += i18n.T("msg.leveled_skipped", strings.Join(skipped, ", "))
 		c.emit(Event{Kind: EvWarning, Message: msg})
 	} else {
 		c.emit(Event{Kind: EvInfo, Message: msg})

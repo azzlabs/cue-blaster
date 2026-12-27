@@ -31,6 +31,7 @@ Dispositivo di uscita della sala (il pulsante ↻ rilegge l'elenco se hai appena
 
 - **Tema**: scuro (consigliato in regia), chiaro o come il sistema.
 - **Dimensione dell'interfaccia**: da 90% a 150%, per leggere meglio da lontano o su schermi piccoli ad alta risoluzione.
+- **Lingua**: automatica (quella del sistema, se è italiano o inglese; altrimenti inglese), italiano o inglese. La nuova lingua si usa dal prossimo avvio dell'app. La guida e l'interfaccia web seguono la lingua dell'app.
 
 ## In scena
 

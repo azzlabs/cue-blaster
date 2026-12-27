@@ -65,6 +65,8 @@ Le finestre di uscita richiedono **X11**: in una sessione Wayland funzionano tra
 
 Se la scheda viene scollegata mentre l'app è aperta, l'audio passa all'uscita predefinita e compare un avviso.
 
-## Aspetto
+## Aspetto e lingua
 
 Il tema è scuro di default, pensato per lavorare al buio. **Vista → Tema chiaro** passa al tema chiaro (utile alla luce del giorno durante la preparazione); la scelta viene ricordata.
+
+L'app parte nella lingua del sistema se è disponibile (italiano o inglese), altrimenti in inglese. La lingua si sceglie in **Show → Impostazioni… → Aspetto**: la nuova lingua si usa dal prossimo avvio dell'app.

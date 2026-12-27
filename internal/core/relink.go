@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Ricollegamento dei file mancanti (vedi specs/02-modello-dati.md#regole).
@@ -74,13 +76,13 @@ func mediaPath(q *show.Cue, visual bool) string {
 
 func (c *Core) relinkMissing(folder string) error {
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
-		return fmt.Errorf("%w: %s non è una cartella", ErrInvalid, folder)
+		return i18n.Errorf("err.not_folder", ErrInvalid, folder)
 	}
 	c.mu.Lock()
 	missing := c.missingLocked()
 	if len(missing) == 0 {
 		c.mu.Unlock()
-		c.emit(Event{Kind: EvInfo, Message: "nessun file mancante"})
+		c.emit(Event{Kind: EvInfo, Message: i18n.T("msg.no_missing_files")})
 		return nil
 	}
 
@@ -134,15 +136,15 @@ func (c *Core) relinkMissing(folder string) error {
 			return err
 		}
 	}
-	msg := fmt.Sprintf("ricollegati %d file", len(g))
+	msg := i18n.T("msg.relinked", len(g))
 	switch {
 	case len(g) == 0:
-		msg = fmt.Sprintf("nessuno dei %d file mancanti trovato in %s", len(missing), filepath.Base(folder))
+		msg = i18n.T("msg.relink_none", len(missing), filepath.Base(folder))
 	case left > 0:
-		msg += fmt.Sprintf(", %d ancora mancanti", left)
+		msg += i18n.T("msg.relink_left", left)
 	}
 	if truncated {
-		msg += " (cartella troppo grande: ricerca interrotta)"
+		msg += i18n.T("msg.relink_too_big")
 	}
 	kind := EvInfo
 	if left > 0 {

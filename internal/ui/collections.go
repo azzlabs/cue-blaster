@@ -11,7 +11,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // collectionsPanel è la barra laterale delle collezioni.

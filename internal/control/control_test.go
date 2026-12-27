@@ -151,7 +151,7 @@ func TestRouterMIDI(t *testing.T) {
 	}
 	// Canale sbagliato: niente.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 2, Number: 60, Value: 100})
-	if lastLog(r).Result != noMatch {
+	if lastLog(r).Result != errNoMatch.Error() {
 		t.Fatal("canale diverso")
 	}
 	// CC su qualsiasi canale, solo al passaggio sopra 64.
@@ -160,7 +160,7 @@ func TestRouterMIDI(t *testing.T) {
 		t.Fatal("CC su qualsiasi canale")
 	}
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 9, Number: 20, Value: 120})
-	if lastLog(r).Result != noMatch {
+	if lastLog(r).Result != errNoMatch.Error() {
 		t.Fatal("CC già premuto: nessuna nuova pressione")
 	}
 
@@ -217,7 +217,7 @@ func TestRouterOSC(t *testing.T) {
 	if e := send("/cue/9/start"); !strings.Contains(e.Result, "non trovata") {
 		t.Fatalf("cue inesistente: %+v", e)
 	}
-	if e := send("/boh"); e.Result != noMatch {
+	if e := send("/boh"); e.Result != errNoMatch.Error() {
 		t.Fatal("indirizzo sconosciuto")
 	}
 	if e := send("/master"); !strings.Contains(e.Result, "manca") {

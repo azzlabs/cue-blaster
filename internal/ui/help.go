@@ -14,7 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/docs"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Finestra Guida (menu Aiuto): le guide di docs/, incorporate nel binario,
@@ -38,15 +38,16 @@ var helpLinkRe = regexp.MustCompile(`\[([^\]]*)\]\(([^)]*)\)`)
 
 // loadHelp legge le guide nell'ordine dell'indice (README per primo).
 func loadHelp() []*helpDoc {
+	files := docs.ForLanguage(i18n.Current()) // le guide nella lingua dell'interfaccia
 	var docsList []*helpDoc
 	byFile := map[string]*helpDoc{}
-	entries, _ := fs.ReadDir(docs.Files, ".")
+	entries, _ := fs.ReadDir(files, ".")
 	for _, e := range entries {
 		name := e.Name()
 		if slices.Contains(docs.Excluded, name) {
 			continue
 		}
-		data, err := fs.ReadFile(docs.Files, name)
+		data, err := fs.ReadFile(files, name)
 		if err != nil {
 			continue
 		}
@@ -113,6 +114,11 @@ func parseHelpDoc(file, text string) *helpDoc {
 			cur.inner = append(cur.inner, helpSlug(strings.TrimSpace(line[4:])))
 		}
 		if slices.ContainsFunc(docs.Excluded, func(x string) bool { return strings.Contains(line, "("+x) }) {
+			continue
+		}
+		// I rimandi alla guida nell'altra lingua (../it/, ../en/): nell'app la
+		// guida è quella della lingua dell'interfaccia.
+		if slices.ContainsFunc(i18n.Languages, func(l i18n.Language) bool { return strings.Contains(line, "](../"+l.Code+"/") }) {
 			continue
 		}
 		b.WriteString(line)

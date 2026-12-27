@@ -2,18 +2,18 @@ package show
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Extension è l'estensione dei file di show.
 const Extension = ".cueshow"
 
 // ErrTooNew indica un file scritto da una versione più recente dell'app.
-var ErrTooNew = errors.New("file creato da una versione più recente di Cue Blaster")
+var ErrTooNew = i18n.NewError("err.show_too_new")
 
 // migrations[v] porta un documento dalla versione v alla v+1. Lavora sul JSON
 // generico, così le vecchie strutture non servono più nel codice.
@@ -34,13 +34,13 @@ func Parse(data []byte) (*Show, error) {
 		Version int `json:"version"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
-		return nil, fmt.Errorf("file di show non valido: %w", err)
+		return nil, i18n.Errorf("err.show_invalid", err)
 	}
 	if head.Version > FormatVersion {
-		return nil, fmt.Errorf("%w (formato %d, supportato fino a %d)", ErrTooNew, head.Version, FormatVersion)
+		return nil, i18n.Errorf("err.show_format", ErrTooNew, head.Version, FormatVersion)
 	}
 	if head.Version < 1 {
-		return nil, fmt.Errorf("file di show non valido: versione %d", head.Version)
+		return nil, i18n.Errorf("err.show_version", head.Version)
 	}
 	if head.Version < FormatVersion {
 		var doc map[string]any
@@ -50,10 +50,10 @@ func Parse(data []byte) (*Show, error) {
 		for v := head.Version; v < FormatVersion; v++ {
 			m, ok := migrations[v]
 			if !ok {
-				return nil, fmt.Errorf("migrazione dal formato %d mancante", v)
+				return nil, i18n.Errorf("err.show_migration_missing", v)
 			}
 			if err := m(doc); err != nil {
-				return nil, fmt.Errorf("migrazione dal formato %d: %w", v, err)
+				return nil, i18n.Errorf("err.show_migration", v, err)
 			}
 		}
 		doc["version"] = FormatVersion
@@ -65,7 +65,7 @@ func Parse(data []byte) (*Show, error) {
 	}
 	var s Show
 	if err := json.Unmarshal(data, &s); err != nil {
-		return nil, fmt.Errorf("file di show non valido: %w", err)
+		return nil, i18n.Errorf("err.show_invalid", err)
 	}
 	s.normalize()
 	return &s, nil

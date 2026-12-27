@@ -13,8 +13,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // outputsPanel è la scheda "Uscite video" della barra laterale (vedi

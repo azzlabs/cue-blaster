@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // PIN e sessioni (vedi specs/09-rete.md#server-e-sicurezza).
@@ -244,8 +246,9 @@ func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		numeric := numericPIN(s.cfg.PIN)
 		s.mu.Unlock()
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "numeric": numeric})
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "numeric": numeric, "lang": i18n.Current()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	// lang: la pagina usa la lingua dell'app.
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "lang": i18n.Current()})
 }

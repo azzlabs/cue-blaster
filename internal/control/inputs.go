@@ -1,7 +1,6 @@
 package control
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -11,6 +10,8 @@ import (
 	"time"
 
 	"gitlab.com/gomidi/midi/v2/drivers/rtmididrv/imported/rtmidi"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // ---------------------------------------------------------------- MIDI
@@ -106,7 +107,7 @@ func (mi *MIDIInputs) loop() {
 
 // ErrNoSequencer: su Linux manca il sequencer ALSA (/dev/snd/seq), di
 // solito perché il modulo snd-seq non è caricato.
-var ErrNoSequencer = errors.New("sequencer ALSA non disponibile (/dev/snd/seq)")
+var ErrNoSequencer = i18n.NewError("err.no_sequencer")
 
 // listPorts elenca gli ingressi con un client usa e getta.
 func listPorts() ([]string, error) {

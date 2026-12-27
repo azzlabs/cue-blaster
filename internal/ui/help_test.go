@@ -1,10 +1,14 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/azzlabs/cue-blaster/docs"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 func TestHelpDocs(t *testing.T) {
@@ -93,5 +97,47 @@ func TestHelpFixLinks(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(texts, "|"), "specifiche") {
 		t.Fatal("il link alle specifiche diventa testo")
+	}
+}
+
+// Le guide esistono in ogni lingua dell'app, con l'indice per primo, senza la
+// guida alla compilazione e con i link interni che portano a guide e
+// paragrafi esistenti (le ancore dipendono dai titoli, diversi per lingua).
+func TestHelpAllLanguages(t *testing.T) {
+	defer i18n.SetLanguage("it")
+	for _, l := range i18n.Languages {
+		if err := i18n.SetLanguage(l.Code); err != nil {
+			t.Fatal(err)
+		}
+		h := &helpWindow{docs: loadHelp()}
+		if len(h.docs) < 7 || h.docs[0].file != "README.md" {
+			t.Fatalf("%s: %d guide, prima %q", l.Code, len(h.docs), h.docs[0].file)
+		}
+		for _, d := range h.docs {
+			if slices.Contains(docs.Excluded, d.file) {
+				t.Errorf("%s: %s non va nell'app", l.Code, d.file)
+			}
+			for _, s := range d.sections {
+				for _, m := range helpLinkRe.FindAllStringSubmatch(s.text, -1) {
+					target := m[2]
+					if strings.Contains(target, "://") || strings.HasPrefix(target, "../") {
+						continue
+					}
+					file, slug, _ := strings.Cut(target, "#")
+					if file == "" {
+						file = d.file
+					}
+					if !h.has(file) {
+						t.Errorf("%s/%s: link a %q, guida inesistente", l.Code, d.file, target)
+						continue
+					}
+					if slug != "" {
+						if _, sec := h.node(file + "#" + slug); sec == nil {
+							t.Errorf("%s/%s: link a %q, paragrafo inesistente", l.Code, d.file, target)
+						}
+					}
+				}
+			}
+		}
 	}
 }

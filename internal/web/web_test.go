@@ -19,6 +19,7 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/engine"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // fakeHost registra le azioni globali.
@@ -445,5 +446,22 @@ func TestAlphanumericPIN(t *testing.T) {
 	}
 	if got := login(t, cl, e.ts.URL, "Palco2026"); got != http.StatusOK {
 		t.Fatalf("PIN giusto: %d", got)
+	}
+}
+
+// api/session indica la lingua dell'app, con e senza sessione: la pagina la usa.
+func TestSessionLanguage(t *testing.T) {
+	e := newEnv(t)
+	cl := e.client(t)
+	resp, err := cl.Get(e.ts.URL + "/web/api/session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var r struct {
+		Lang string `json:"lang"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Lang != i18n.Current() {
+		t.Fatalf("lang %q (attesa %q), err %v", r.Lang, i18n.Current(), err)
 	}
 }

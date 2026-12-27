@@ -1,13 +1,14 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/mediacache"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Audio dei video: estratto in background nella cache dei media e usato come
@@ -15,7 +16,7 @@ import (
 
 // ErrVideoUnavailable indica che i video non si possono riprodurre (libVLC
 // non c'è).
-var ErrVideoUnavailable = errors.New("video non disponibile: libVLC non trovata")
+var ErrVideoUnavailable = i18n.NewError("err.video_unavailable")
 
 // extractWorkers è il numero di estrazioni contemporanee.
 const extractWorkers = 2

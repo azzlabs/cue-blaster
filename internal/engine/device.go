@@ -1,12 +1,13 @@
 package engine
 
 import (
-	"errors"
 	"fmt"
 	"time"
 	"unsafe"
 
 	"github.com/gen2brain/malgo"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // DeviceInfo descrive un dispositivo di uscita.
@@ -25,7 +26,7 @@ type System struct {
 func NewSystem() (*System, error) {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	if err != nil {
-		return nil, fmt.Errorf("inizializzazione audio: %w", err)
+		return nil, i18n.Errorf("err.audio_init", err)
 	}
 	return &System{ctx: ctx}, nil
 }
@@ -43,7 +44,7 @@ func (s *System) Close() {
 func (s *System) PlaybackDevices() ([]DeviceInfo, error) {
 	infos, err := s.ctx.Devices(malgo.Playback)
 	if err != nil {
-		return nil, fmt.Errorf("elenco dispositivi: %w", err)
+		return nil, i18n.Errorf("err.device_list", err)
 	}
 	out := make([]DeviceInfo, 0, len(infos))
 	for _, d := range infos {
@@ -73,7 +74,7 @@ type Output struct {
 func (o *Output) Stats() Stats { return o.stats.snapshot() }
 
 // ErrNoDevice indica che il dispositivo richiesto non esiste.
-var ErrNoDevice = errors.New("dispositivo audio non trovato")
+var ErrNoDevice = i18n.NewError("err.no_device")
 
 // OpenOutput apre e avvia un'uscita stereo float32.
 func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
@@ -106,7 +107,7 @@ func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 		}
 		id, err := malgo.ParseDeviceID(cfg.DeviceID)
 		if err != nil {
-			return nil, fmt.Errorf("id dispositivo: %w", err)
+			return nil, i18n.Errorf("err.device_id", err)
 		}
 		dc.Playback.DeviceID = id.Pointer()
 	}
@@ -136,7 +137,7 @@ func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 
 	dev, err := malgo.InitDevice(s.ctx.Context, dc, callbacks)
 	if err != nil {
-		return nil, fmt.Errorf("apertura dispositivo: %w", err)
+		return nil, i18n.Errorf("err.device_open", err)
 	}
 	bus = NewBus(int(dev.SampleRate()))
 	o.dev, o.bus = dev, bus
@@ -146,7 +147,7 @@ func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 
 	if err := dev.Start(); err != nil {
 		dev.Uninit()
-		return nil, fmt.Errorf("avvio dispositivo: %w", err)
+		return nil, i18n.Errorf("err.device_start", err)
 	}
 	return o, nil
 }

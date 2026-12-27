@@ -9,6 +9,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Cue MIDI (vedi specs/10-controllo-esterno.md#cue-midi-m11g): una traccia
@@ -51,12 +53,12 @@ func midiTrackLength(q *show.Cue) float64 {
 func (c *Core) sendMIDILocked(q *show.Cue, b []byte) {
 	var err error
 	if c.midi == nil {
-		err = fmt.Errorf("uscita MIDI non disponibile")
+		err = i18n.Errorf("err.no_midi_output")
 	} else {
 		err = c.midi.Send(b)
 	}
 	if err != nil {
-		c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: %v (%s non inviato)", q.Name, err, q.MIDIOut.Describe())})
+		c.emit(Event{Kind: EvWarning, Message: i18n.T("msg.midi_not_sent", q.Name, err, q.MIDIOut.Describe())})
 	}
 }
 
@@ -144,10 +146,10 @@ func (c *Core) testMIDILocked(id string) error {
 		return ErrNotFound
 	}
 	if !q.IsMIDI() {
-		return fmt.Errorf("%w: non è una cue MIDI", ErrInvalid)
+		return i18n.Errorf("err.not_midi_cue", ErrInvalid)
 	}
 	if c.midi == nil {
-		return fmt.Errorf("uscita MIDI non disponibile")
+		return i18n.Errorf("err.no_midi_output")
 	}
 	if err := c.midi.Send(q.MIDIOut.Bytes()); err != nil {
 		return err
@@ -170,16 +172,16 @@ func validateMIDI(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
 	in := func(v *int, lo, hi int) bool { return v == nil || (*v >= lo && *v <= hi) }
 	if f.MIDIType != nil && !slices.Contains(show.MIDIOutTypes, *f.MIDIType) {
-		return bad("tipo di messaggio MIDI")
+		return bad(i18n.T("err.midi_type"))
 	}
 	if !in(f.MIDIChannel, 1, 16) {
-		return bad("il canale MIDI va da 1 a 16")
+		return bad(i18n.T("err.midi_channel"))
 	}
 	if !in(f.MIDINumber, 0, 127) || !in(f.MIDIValue, 0, 127) {
-		return bad("i valori MIDI vanno da 0 a 127")
+		return bad(i18n.T("err.midi_values"))
 	}
 	if d := f.MIDINoteOffAfter; d != nil && !(*d > 0 && !math.IsInf(*d, 0)) {
-		return bad("il Note Off deve partire dopo un tempo positivo")
+		return bad(i18n.T("err.midi_note_off"))
 	}
 	return nil
 }
@@ -189,12 +191,12 @@ func validateMIDI(f CueFields) error {
 func checkMIDI(q *show.Cue, f CueFields) error {
 	if q.IsMIDI() {
 		if (f.AudioFile != nil && *f.AudioFile != "") || f.VisualFile != nil || f.SlideshowFolder != nil || f.Visual != nil {
-			return fmt.Errorf("%w: una cue MIDI non ha audio né visivo", ErrInvalid)
+			return i18n.Errorf("err.midi_no_audio", ErrInvalid)
 		}
 		return nil
 	}
 	if f.midiEdited() {
-		return fmt.Errorf("%w: %s non è una cue MIDI", ErrInvalid, q.Name)
+		return i18n.Errorf("err.cue_not_midi", ErrInvalid, q.Name)
 	}
 	return nil
 }

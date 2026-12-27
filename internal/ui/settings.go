@@ -16,8 +16,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // Finestra delle impostazioni dell'app (vedi specs/05-interfaccia.md#impostazioni).
@@ -562,7 +562,46 @@ func (s *settingsWindow) appearance() fyne.CanvasObject {
 		newSectionHeader(i18n.T("prefs.scale")).obj,
 		formItems(fi(i18n.T("prefs.scale_label"), scale)),
 		hint(i18n.T("prefs.scale_hint")),
+		newSectionHeader(i18n.T("prefs.language")).obj,
+		formItems(fi(i18n.T("prefs.language_label"), s.languageSelect())),
+		hint(i18n.T("prefs.language_hint")),
 	)
+}
+
+// languageSelect sceglie la lingua: automatica (quella del sistema) o una
+// delle disponibili. Vale dal prossimo avvio: i testi si leggono quando si
+// costruisce l'interfaccia.
+func (s *settingsWindow) languageSelect() *widget.Select {
+	codes := []string{""}
+	sys := i18n.Resolve("", i18n.SystemLanguage())
+	sysName := sys
+	labels := []string{""}
+	for _, l := range i18n.Languages {
+		codes = append(codes, l.Code)
+		labels = append(labels, l.Name)
+		if l.Code == sys {
+			sysName = l.Name
+		}
+	}
+	labels[0] = i18n.T("prefs.language_auto", sysName)
+	sel := widget.NewSelect(labels, nil)
+	cur := s.p.String(i18n.PrefLanguage)
+	if i := slices.Index(codes, cur); i >= 0 {
+		sel.SetSelectedIndex(i)
+	} else {
+		sel.SetSelectedIndex(0)
+	}
+	sel.OnChanged = func(string) {
+		i := sel.SelectedIndex()
+		if i < 0 || codes[i] == s.p.String(i18n.PrefLanguage) {
+			return
+		}
+		s.p.SetString(i18n.PrefLanguage, codes[i])
+		if i18n.Resolve(codes[i], i18n.SystemLanguage()) != i18n.Current() {
+			dialog.ShowInformation(i18n.T("prefs.language"), i18n.T("prefs.language_restart"), s.win)
+		}
+	}
+	return sel
 }
 
 // ---------------------------------------------------------------- In scena

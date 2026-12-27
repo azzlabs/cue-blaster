@@ -17,8 +17,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/dsp"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // Compressore e limiter nella UI (vedi specs/06-dinamica-livellamento.md).

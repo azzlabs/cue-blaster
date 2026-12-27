@@ -1,13 +1,13 @@
 package core
 
 import (
-	"errors"
-	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Preascolto in cuffia (vedi specs/03-motore-audio.md#uscite): un secondo
@@ -32,7 +32,7 @@ const (
 )
 
 // ErrSameDevice indica un preascolto sullo stesso dispositivo della sala.
-var ErrSameDevice = errors.New("il preascolto deve usare un dispositivo diverso da quello della sala")
+var ErrSameDevice = i18n.NewError("err.same_device")
 
 // previewTapFrames è la capacità della presa sulla sala (≈ 1 s a 96 kHz).
 const previewTapFrames = 96000
@@ -171,7 +171,7 @@ func (p *PreviewOutput) Configure(enabled bool, deviceID string) error {
 	if err != nil {
 		p.mu.Unlock()
 		p.shutdown()
-		return fmt.Errorf("cuffia: %w", err)
+		return i18n.Errorf("err.phones", err)
 	}
 	p.out, p.deviceID, p.enabled = out, deviceID, true
 	var old *engine.Engine

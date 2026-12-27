@@ -8,7 +8,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Copia/incolla e preset dello show di compressore ed EQ (vedi

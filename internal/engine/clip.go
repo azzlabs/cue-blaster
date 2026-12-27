@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/decode"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // PrerollSeconds è la durata decodificata in anticipo per l'avvio istantaneo
@@ -20,14 +22,14 @@ const StallSeconds = 2.0
 
 // ErrStalled indica una voce rimasta senza dati: di solito un file
 // danneggiato che il decoder legge a fatica, o un disco che non risponde.
-var ErrStalled = errors.New("lettura del file bloccata (file danneggiato o disco troppo lento)")
+var ErrStalled = i18n.NewError("err.stalled")
 
 // maxEmptyReads è quante letture di fila senza frame e senza errore si
 // accettano prima di dichiarare la sorgente bloccata.
 const maxEmptyReads = 8
 
 // errNoProgress è l'errore di una sorgente che non avanza.
-var errNoProgress = fmt.Errorf("%w (la lettura non avanza)", decode.ErrCorrupt)
+var errNoProgress = i18n.Wrap("err.no_progress", decode.ErrCorrupt)
 
 // SourceOpener apre una nuova sorgente PCM alla frequenza del motore. Viene
 // chiamata una volta per la preparazione e una per ogni lettura (avvio, seek).
@@ -75,13 +77,13 @@ func (e *Engine) PrepareSource(open SourceOpener, startFrame, endFrame int64) (*
 	}
 	startFrame = max(startFrame, 0)
 	if startFrame >= endFrame {
-		return nil, fmt.Errorf("punto di inizio oltre la fine (%d ≥ %d)", startFrame, endFrame)
+		return nil, i18n.Errorf("err.start_past_end", startFrame, endFrame)
 	}
 	c := &Clip{open: open, start: startFrame, end: endFrame, info: src.Info()}
 
 	if startFrame > 0 {
 		if err := src.SeekFrame(startFrame); err != nil {
-			return nil, fmt.Errorf("seek all'inizio: %w", err)
+			return nil, i18n.Errorf("err.seek_start", err)
 		}
 	}
 	frames := min(int64(e.preroll*float64(e.rate)), c.Length())

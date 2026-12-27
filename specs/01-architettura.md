@@ -34,7 +34,7 @@
 ```
 cue-blaster/
 ├── specs/                    # queste specifiche
-├── docs/                     # guide utente (installazione, uso in scena)
+├── docs/                     # guide utente, una cartella per lingua (it/, en/)
 ├── cmd/
 │   └── cueblaster/           # main: avvio app, wiring dei moduli
 ├── internal/

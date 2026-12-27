@@ -10,8 +10,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/control"
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // triggerSection è la sezione "Controllo esterno" dell'inspector: trigger

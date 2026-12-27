@@ -2,13 +2,14 @@ package core
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/decode"
 	"github.com/azzlabs/cue-blaster/internal/engine"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // File danneggiati: un file che il decoder non riesce a leggere (errore a metà,
@@ -18,11 +19,11 @@ import (
 // (dimensione o data) o si riapre lo show.
 
 // ErrDamaged indica una cue il cui file è segnato come danneggiato.
-var ErrDamaged = errors.New("file audio danneggiato")
+var ErrDamaged = i18n.NewError("err.corrupt")
 
 // errSlowFile: la preparazione o l'analisi di un file non finisce entro il
 // tempo concesso (di solito un file danneggiato).
-var errSlowFile = errors.New("lettura del file troppo lenta (file danneggiato?)")
+var errSlowFile = i18n.NewError("err.slow_file")
 
 const (
 	// syncPrepareTimeout è quanto un avvio aspetta la preparazione di una cue
@@ -39,7 +40,7 @@ type damagedError struct{ cause error }
 
 func (e damagedError) Error() string {
 	if errors.Is(e.cause, decode.ErrCorrupt) {
-		return e.cause.Error() // dice già "file audio danneggiato"
+		return e.cause.Error() // dice già i18n.T("err.corrupt")
 	}
 	return ErrDamaged.Error() + ": " + e.cause.Error()
 }
@@ -109,7 +110,7 @@ func (p *player) markCueDamagedLocked(cueID string, err error) string {
 	if terr != nil || !p.markDamagedLocked(t.path, err) {
 		return ""
 	}
-	return fmt.Sprintf("%s: %v. La cue non partirà finché il file non cambia.", q.Name, p.damaged[t.path].err)
+	return i18n.T("msg.damaged_warning", q.Name, p.damaged[t.path].err)
 }
 
 // prepareNowLocked prepara una cue durante un avvio, con c.mu bloccato, ma

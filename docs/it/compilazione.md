@@ -125,7 +125,7 @@ L'AppImage parte solo su distribuzioni con una glibc uguale o più recente di qu
 
 ## Pacchetti per tutti i sistemi
 
-I pacchetti ufficiali si costruiscono su GitHub Actions ([`.github/workflows/release.yml`](../.github/workflows/release.yml)), una macchina per sistema:
+I pacchetti ufficiali si costruiscono su GitHub Actions ([`.github/workflows/release.yml`](../../.github/workflows/release.yml)), una macchina per sistema:
 
 - **tag `vX.Y.Z`**: costruisce i tre pacchetti e li pubblica in una release GitHub. Conviene usare la versione del commit, quella che stampa `make version`:
 
@@ -137,19 +137,19 @@ I pacchetti ufficiali si costruiscono su GitHub Actions ([`.github/workflows/rel
 
 ## Versione
 
-Le versioni sono `major.minor.patch` e si calcolano con [`scripts/version.sh`](../scripts/version.sh) (`make version` le stampa):
+Le versioni sono `major.minor.patch` e si calcolano con [`scripts/version.sh`](../../scripts/version.sh) (`make version` le stampa):
 
-- il file [`VERSION`](../VERSION) contiene la versione del commit che l'ha modificato per ultimo (per esempio `1.3.0`);
+- il file [`VERSION`](../../VERSION) contiene la versione del commit che l'ha modificato per ultimo (per esempio `1.3.0`);
 - ogni commit successivo aggiunge 1 alla patch: tre commit dopo, la versione è `1.3.3`;
 - il **numero di build** è il numero totale di commit, e cresce sempre, anche quando la patch torna a 0.
 
 La versione dipende solo dal commit, quindi i pacchetti costruiti sui tre sistemi (in locale o in CI) hanno la stessa patch. Serve la storia git completa: in un clone superficiale lo script si ferma (`git fetch --unshallow`).
 
-Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4` a `1.4.0`) nello stesso commit della nuova funzionalità, e da quel commit la patch riparte da 0. Le regole su quando farlo sono in [`CLAUDE.md`](../CLAUDE.md); la roadmap ([07](../specs/07-roadmap.md)) indica la versione di ogni milestone.
+Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4` a `1.4.0`) nello stesso commit della nuova funzionalità, e da quel commit la patch riparte da 0. Le regole su quando farlo sono in [`CLAUDE.md`](../../CLAUDE.md); la roadmap ([07](../../specs/07-roadmap.md)) indica la versione di ogni milestone.
 
 - `make run` e `make build` scrivono nel binario la versione, con `-dirty` se ci sono modifiche non committate (per esempio `1.3.3-dirty`).
 - `make package` usa `PKG_VERSION` (`make package PKG_VERSION=1.3.0`) o la variabile `VERSION` se impostate, altrimenti quella calcolata; il numero di build viene da `BUILD_NUMBER` o è quello calcolato.
-- `fyne package` riscrive [`cmd/cueblaster/FyneApp.toml`](../cmd/cueblaster/FyneApp.toml) (incrementa `Build`): `scripts/package.sh` lo rimette com'era, quindi dopo un pacchetto non c'è niente da committare.
+- `fyne package` riscrive [`cmd/cueblaster/FyneApp.toml`](../../cmd/cueblaster/FyneApp.toml) (incrementa `Build`): `scripts/package.sh` lo rimette com'era, quindi dopo un pacchetto non c'è niente da committare.
 
 ## Problemi comuni
 
@@ -160,7 +160,7 @@ Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4
 | `comando fyne non trovato` | `go install fyne.io/tools/cmd/fyne@v1.7.5`. |
 | `VLC non trovata (VLC_DIR), pacchetto senza video` | Passa `VLC_DIR=$(scripts/fetch-vlc.sh <cartella>)`, oppure su macOS installa VLC in `/Applications`. Con `NO_VLC=1` lo script crea apposta il pacchetto senza video e non mostra l'avviso. |
 | `libVLC solo arm64` (o `x86_64`) su macOS | Il VLC installato non è universale: usa `fetch-vlc.sh` come sopra. |
-| Fuori da MSYS2 l'exe dice che `libstdc++-6.dll`, `libgcc_s_seh-1.dll` o `libwinpthread-1.dll` non è stato trovato (Windows) | Il runtime di MinGW non è stato collegato staticamente. [`cmd/cueblaster/link_windows.go`](../cmd/cueblaster/link_windows.go) lo fa con `-static`; `scripts/package.sh` controlla con `objdump` che l'exe importi solo DLL di sistema. Ricompila con il sorgente aggiornato. |
+| Fuori da MSYS2 l'exe dice che `libstdc++-6.dll`, `libgcc_s_seh-1.dll` o `libwinpthread-1.dll` non è stato trovato (Windows) | Il runtime di MinGW non è stato collegato staticamente. [`cmd/cueblaster/link_windows.go`](../../cmd/cueblaster/link_windows.go) lo fa con `-static`; `scripts/package.sh` controlla con `objdump` che l'exe importi solo DLL di sistema. Ricompila con il sorgente aggiornato. |
 | `git non trovato: serve per calcolare la versione` (Windows) | La shell UCRT64 di MSYS2 non vede Git for Windows. Installa git in MSYS2 (`pacman -S git`) oppure fai ereditare il `PATH` di Windows (`MSYS2_PATH_TYPE=inherit` in `C:\msys64\ucrt64.ini`). |
 | `7z: command not found` (Windows) | `pacman -S p7zip`, oppure installa 7-Zip e aggiungilo al `PATH`. |
 | Le cue video in sviluppo dicono che libVLC non c'è | VLC 3 non è installato nei percorsi standard: indica la cartella che contiene la libreria con `CUEBLASTER_LIBVLC=<cartella> make run`. |

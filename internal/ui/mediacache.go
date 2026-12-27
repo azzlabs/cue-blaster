@@ -11,8 +11,8 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/mediacache"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // Cache dei media: l'audio estratto dai video (vedi

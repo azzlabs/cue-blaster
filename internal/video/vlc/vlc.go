@@ -4,7 +4,6 @@
 package vlc
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -14,10 +13,12 @@ import (
 	"unsafe"
 
 	"github.com/ebitengine/purego"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // ErrNotFound indica che libVLC non è installata o non si carica.
-var ErrNotFound = errors.New("libVLC non trovata")
+var ErrNotFound = i18n.NewError("err.vlc_not_found")
 
 // Opzioni di libvlc_video_set_adjust_* (libvlc_video_adjust_option_t).
 const (
@@ -166,7 +167,7 @@ func load() (*Lib, error) {
 	}
 	l.Version = l.getVersion()
 	if !strings.HasPrefix(l.Version, "3.0") {
-		return nil, fmt.Errorf("%w: serve libVLC 3.0.x, trovata %s", ErrNotFound, l.Version)
+		return nil, i18n.Errorf("err.vlc_version", ErrNotFound, l.Version)
 	}
 	args := []string{"--no-video-title-show", "--no-snapshot-preview", "--quiet"}
 	if os.Getenv("CUEBLASTER_VLC_VERBOSE") != "" { // diagnostica: log di libVLC su stderr
@@ -182,7 +183,7 @@ func load() (*Lib, error) {
 func register(fptr any, handle uintptr, name string) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			err = fmt.Errorf("%w: simbolo %s mancante (%v)", ErrNotFound, name, r)
+			err = i18n.Errorf("err.vlc_symbol", ErrNotFound, name, r)
 		}
 	}()
 	purego.RegisterLibFunc(fptr, handle, name)

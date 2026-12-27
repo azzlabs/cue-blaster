@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // DefaultLimit è il limite di default della cache (5 GB).
@@ -257,7 +259,7 @@ func (c *Cache) Clear(keep ...string) error {
 		}
 		c.remove(f.key)
 		if _, err := os.Stat(c.AudioPath(f.key)); err == nil {
-			errs = append(errs, fmt.Errorf("%s: non eliminato", f.key))
+			errs = append(errs, i18n.Errorf("err.cache_not_deleted", f.key))
 		}
 	}
 	return errors.Join(errs...)

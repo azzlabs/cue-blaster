@@ -10,6 +10,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/mediacache"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // CueStatus è lo stato di preparazione di una cue (non salvato nel file).
@@ -237,7 +239,7 @@ func (p *player) trackLocked(q *show.Cue) (track, CueStatus, error) {
 	case q.Kind() == show.KindVideo:
 		return p.videoTrackLocked(q)
 	}
-	return track{}, StatusError, fmt.Errorf("la cue %q non ha né audio né visivo", q.Name)
+	return track{}, StatusError, i18n.Errorf("err.cue_nothing", q.Name)
 }
 
 func clipKey(q *show.Cue, t track) string {
@@ -518,7 +520,7 @@ func (p *player) startLocked(cueID string) error {
 		clip, err, ok := p.prepareNowLocked(cueID, e, t, q.Start, q.EndSeconds())
 		if !ok {
 			p.c.emit(Event{Kind: EvCueStatus})
-			return fmt.Errorf("%s: il file è lento da leggere, la cue è ancora in preparazione", q.Name)
+			return i18n.Errorf("err.slow_prepare", q.Name)
 		}
 		if warn := p.storeClipLocked(cueID, e, clip, err); warn != "" {
 			p.c.emit(Event{Kind: EvWarning, Message: warn})
@@ -577,14 +579,14 @@ func (p *player) startLocked(cueID string) error {
 		delete(p.slideShift, q.ID) // un riavvio riparte dalla prima
 		delete(p.slideFade, q.ID)
 		if vmiss {
-			what := "immagine non trovata"
+			what := i18n.T("msg.image_missing")
 			if q.IsSlideshow() {
-				what = "cartella dello slideshow non trovata"
+				what = i18n.T("msg.slideshow_missing")
 			}
 			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: %s (%s)", q.Name, what, q.Visual.File)})
 		}
 		if muted {
-			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: audio del video ancora in estrazione, parte muto", q.Name)})
+			p.c.emit(Event{Kind: EvWarning, Message: i18n.T("msg.video_muted", q.Name)})
 		}
 	}
 	return nil

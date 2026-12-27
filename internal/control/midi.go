@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // MIDIMessage è un messaggio MIDI riconosciuto.
@@ -60,13 +62,13 @@ func NoteName(n int) string { return show.NoteName(n) }
 
 // Describe descrive un trigger per l'interfaccia: "Nota 60 (C3) · can. 1".
 func Describe(t show.MIDITrigger) string {
-	ch := fmt.Sprintf("can. %d", t.Channel)
+	ch := i18n.T("msg.midi_channel", t.Channel)
 	if t.Channel == 0 {
-		ch = "tutti i canali"
+		ch = i18n.T("msg.midi_all_channels")
 	}
 	switch t.Type {
 	case show.MIDINote:
-		return fmt.Sprintf("Nota %d (%s) · %s", t.Number, NoteName(t.Number), ch)
+		return i18n.T("msg.midi_note", t.Number, NoteName(t.Number), ch)
 	case show.MIDICC:
 		return fmt.Sprintf("CC %d · %s", t.Number, ch)
 	case show.MIDIProgram:
@@ -84,7 +86,7 @@ func describeMessage(m MIDIMessage) string {
 	case m.Type == show.MIDINote:
 		s += fmt.Sprintf(" · vel. %d", m.Value)
 	case m.Type == show.MIDICC:
-		s += fmt.Sprintf(" · valore %d", m.Value)
+		s += i18n.T("msg.midi_value", m.Value)
 	}
 	return s
 }

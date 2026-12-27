@@ -1,11 +1,10 @@
 package core
 
 import (
-	"errors"
-	"fmt"
-
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // AuditionSeconds è la durata di "Ascolta inizio/fine".
@@ -15,7 +14,7 @@ const AuditionSeconds = 5.0
 const auditionFade = 0.3
 
 // ErrNotPlaying indica un'azione che richiede la cue in riproduzione.
-var ErrNotPlaying = errors.New("la cue non è in riproduzione")
+var ErrNotPlaying = i18n.NewError("err.not_playing")
 
 // voiceStatus restituisce lo stato della voce di una cue.
 func (p *player) voiceStatus(cueID string) (engine.VoiceStatus, bool) {
@@ -150,14 +149,14 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	}
 	path, _ := p.audioFileLocked(q)
 	if path == "" {
-		return fmt.Errorf("la cue %q non ha un file audio", q.Name)
+		return i18n.Errorf("err.no_audio_file", q.Name)
 	}
 	end := q.EndSeconds()
 	if end <= 0 {
 		end = p.fileDurationLocked(q)
 	}
 	if end <= 0 {
-		return fmt.Errorf("durata del file sconosciuta: %w", ErrMissingFile)
+		return i18n.Errorf("err.unknown_duration", ErrMissingFile)
 	}
 	from, to := q.Start, min(q.Start+AuditionSeconds, end)
 	if atEnd {

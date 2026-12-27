@@ -4,7 +4,6 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -17,6 +16,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/decode"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // EventKind è il tipo di un evento del nucleo.
@@ -45,13 +46,13 @@ type Event struct {
 
 // Errori.
 var (
-	ErrNoPath       = errors.New("lo show non è ancora stato salvato")
-	ErrNotFound     = errors.New("elemento non trovato")
-	ErrMissingFile  = errors.New("file non trovato")
-	ErrNoImages     = errors.New("nessuna immagine nella cartella")
-	ErrNoAudio      = errors.New("uscita audio non disponibile")
-	ErrNoCollection = errors.New("nessuna collezione")
-	ErrLocked       = errors.New("modalità scena: modifiche bloccate")
+	ErrNoPath       = i18n.NewError("err.no_path")
+	ErrNotFound     = i18n.NewError("err.not_found")
+	ErrMissingFile  = i18n.NewError("err.missing_file")
+	ErrNoImages     = i18n.NewError("err.no_images")
+	ErrNoAudio      = i18n.NewError("err.no_audio")
+	ErrNoCollection = i18n.NewError("err.no_collection")
+	ErrLocked       = i18n.NewError("err.locked")
 )
 
 // Core è il nucleo dell'applicazione.
@@ -518,7 +519,7 @@ func (c *Core) openShow(path string, recover bool) error {
 
 	if c.audio != nil && device != c.audio.DeviceID() {
 		if err := c.audio.SelectDevice(device); err != nil {
-			c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("dispositivo dello show non disponibile (%v): uso quello attuale", err)})
+			c.emit(Event{Kind: EvWarning, Message: i18n.T("msg.show_device_unavailable", err)})
 			_ = c.audio.SelectDevice("")
 		}
 		c.emit(Event{Kind: EvAudio})
@@ -569,7 +570,7 @@ func (c *Core) setOutputDevice(id string) error {
 type IgnoredFilesError struct{ Files []string }
 
 func (e *IgnoredFilesError) Error() string {
-	return fmt.Sprintf("%d file ignorati (formato non supportato): %s", len(e.Files), strings.Join(e.Files, ", "))
+	return i18n.T("msg.ignored_files", len(e.Files), strings.Join(e.Files, ", "))
 }
 
 func (c *Core) addFilesLocked(x AddFiles) error {
@@ -627,7 +628,7 @@ func (c *Core) addSlideshowLocked(x AddSlideshow) error {
 		col = c.show.Collections[0]
 	}
 	if info, err := os.Stat(x.Folder); err != nil || !info.IsDir() {
-		return fmt.Errorf("%w: %s non è una cartella", ErrInvalid, x.Folder)
+		return i18n.Errorf("err.not_folder", ErrInvalid, x.Folder)
 	}
 	at := len(col.Cues)
 	if x.AfterCueID != "" {

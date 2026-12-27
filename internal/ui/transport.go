@@ -13,7 +13,7 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/dsp"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // transportBar: GO (da M4), stop tutto, stop dei soli audio / visivi,

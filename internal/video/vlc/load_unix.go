@@ -8,6 +8,8 @@ import (
 
 	"fyne.io/fyne/v2/driver"
 	"github.com/ebitengine/purego"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 const drawableSymbol = "libvlc_media_player_set_xwindow"
@@ -35,7 +37,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 func Drawable(ctx any) (uintptr, error) {
 	xc, ok := ctx.(driver.X11WindowContext)
 	if !ok || xc.WindowHandle == 0 {
-		return 0, fmt.Errorf("serve X11 (anche XWayland): contesto %T", ctx)
+		return 0, i18n.Errorf("err.vlc_x11", ctx)
 	}
 	return xc.WindowHandle, nil
 }

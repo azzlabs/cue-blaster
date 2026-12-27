@@ -3,6 +3,8 @@ package show
 import (
 	"fmt"
 	"math"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Cue MIDI (M11g, vedi specs/10-controllo-esterno.md#cue-midi-m11g).
@@ -101,7 +103,7 @@ func NoteName(n int) string { return fmt.Sprintf("%s%d", noteNames[((n%12)+12)%1
 // Describe descrive il messaggio per l'interfaccia: "Nota 60 (C3) · vel. 127
 // · can. 1", "CC 7 = 100 · can. 2", "PC 5 · can. 1".
 func (m MIDIOut) Describe() string {
-	ch := fmt.Sprintf("can. %d", m.Channel)
+	ch := i18n.T("msg.midi_channel", m.Channel)
 	switch m.Type {
 	case MIDIOutNoteOff:
 		return fmt.Sprintf("Note Off %d (%s) · %s", m.Number, NoteName(m.Number), ch)
@@ -110,5 +112,5 @@ func (m MIDIOut) Describe() string {
 	case MIDIOutProgram:
 		return fmt.Sprintf("PC %d · %s", m.Number, ch)
 	}
-	return fmt.Sprintf("Nota %d (%s) · vel. %d · %s", m.Number, NoteName(m.Number), m.Value, ch)
+	return i18n.T("msg.midi_note_vel", m.Number, NoteName(m.Number), m.Value, ch)
 }

@@ -11,8 +11,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/control"
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // Controllo esterno: MIDI e OSC (vedi specs/10-controllo-esterno.md).

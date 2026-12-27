@@ -15,8 +15,8 @@ import (
 	"fyne.io/fyne/v2/app"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/ui"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 // version viene impostata in compilazione: -ldflags "-X main.version=…".
@@ -33,11 +33,13 @@ var iconPNG []byte
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 
-	if err := i18n.SetLanguage(i18n.DefaultLanguage); err != nil {
+	a := app.NewWithID(appID)
+	// Lingua: quella delle impostazioni, o in automatico quella del sistema
+	// (inglese se non è tra le disponibili). Prima di costruire l'interfaccia.
+	lang := i18n.Resolve(a.Preferences().String(i18n.PrefLanguage), i18n.SystemLanguage())
+	if err := i18n.SetLanguage(lang); err != nil {
 		slog.Error("traduzioni", "err", err)
 	}
-
-	a := app.NewWithID(appID)
 	a.SetIcon(fyne.NewStaticResource("Icon.png", iconPNG))
 	if md := a.Metadata(); version == "dev" && md.Release && md.Version != "" {
 		version = md.Version // pacchetto di `fyne package --release --app-version …`

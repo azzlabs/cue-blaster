@@ -11,6 +11,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Core è la parte del nucleo usata dal router.
@@ -151,7 +153,8 @@ func (r *Router) addLog(source, text, result string) {
 	}
 }
 
-const noMatch = "nessuna corrispondenza"
+// errNoMatch: il messaggio non corrisponde a nessun comando né cue.
+var errNoMatch = i18n.NewError("err.no_match")
 
 // ---------------------------------------------------------------- MIDI
 
@@ -211,12 +214,12 @@ func (r *Router) HandleMIDI(m MIDIMessage) {
 		return
 	}
 	if !press && !release {
-		r.addLog("MIDI", text, noMatch)
+		r.addLog("MIDI", text, errNoMatch.Error())
 		return
 	}
 	ids, names := r.cueTriggers(m)
 	if len(ids) == 0 {
-		r.addLog("MIDI", text, noMatch)
+		r.addLog("MIDI", text, errNoMatch.Error())
 		return
 	}
 	err := r.core.Execute(core.TriggerCues{IDs: ids, Release: release})
@@ -239,7 +242,7 @@ func (r *Router) cueTriggers(m MIDIMessage) (ids, names []string) {
 
 func result(ok string, err error) string {
 	if err != nil {
-		return "errore: " + err.Error()
+		return i18n.T("msg.ctl_error") + err.Error()
 	}
 	return ok
 }
@@ -255,13 +258,11 @@ func (r *Router) HandleOSC(m OSCMessage) {
 	res, err := r.osc(m)
 	switch {
 	case errors.Is(err, errNoMatch):
-		r.addLog("OSC", text, noMatch)
+		r.addLog("OSC", text, errNoMatch.Error())
 	default:
 		r.addLog("OSC", text, result(res, err))
 	}
 }
-
-var errNoMatch = errors.New(noMatch)
 
 func (r *Router) osc(m OSCMessage) (string, error) {
 	parts := strings.Split(strings.Trim(m.Address, "/"), "/")
@@ -309,25 +310,25 @@ func (r *Router) osc(m OSCMessage) (string, error) {
 			return "", err
 		}
 		r.host.SelectCollection(col.ID)
-		return "collezione " + col.Name, nil
+		return i18n.T("msg.ctl_collection") + col.Name, nil
 	case len(parts) == 1 && parts[0] == "master":
 		db, ok := argNumber(arg(0))
 		if !ok {
-			return "", errors.New("manca il volume (dB)")
+			return "", i18n.NewError("err.missing_volume")
 		}
-		return fmt.Sprintf("sala %.1f dB", db), r.core.Execute(core.SetMasterVolume{DB: clampDB(db)})
+		return i18n.T("msg.ctl_room", db), r.core.Execute(core.SetMasterVolume{DB: clampDB(db)})
 	case len(parts) == 2 && parts[0] == "preview" && parts[1] == "master":
 		db, ok := argNumber(arg(0))
 		if !ok {
-			return "", errors.New("manca il volume (dB)")
+			return "", i18n.NewError("err.missing_volume")
 		}
-		return fmt.Sprintf("cuffia %.1f dB", db), r.core.Execute(core.SetPreviewVolume{DB: clampDB(db)})
+		return i18n.T("msg.ctl_phones", db), r.core.Execute(core.SetPreviewVolume{DB: clampDB(db)})
 	case len(parts) == 2 && parts[0] == "preview" && parts[1] == "room":
 		on, ok := argBool(arg(0))
 		if !ok {
-			return "", errors.New("manca acceso/spento")
+			return "", i18n.NewError("err.missing_onoff")
 		}
-		return "sala in cuffia", r.core.Execute(core.SetPreviewRoom{On: on})
+		return i18n.T("msg.ctl_room_in_phones"), r.core.Execute(core.SetPreviewRoom{On: on})
 	case len(parts) == 3 && parts[0] == "cue":
 		return r.oscCue(r.host.ActiveCollection(), parts[1], parts[2], arg(0))
 	case len(parts) == 5 && parts[0] == "collection" && parts[2] == "cue":
@@ -369,14 +370,14 @@ func (r *Router) findCue(colID, number string) (*show.Cue, error) {
 	s := r.core.Snapshot()
 	col, _ := s.Show.Collection(colID)
 	if col == nil {
-		return nil, errors.New("nessuna collezione attiva")
+		return nil, i18n.NewError("err.no_active_collection")
 	}
 	for _, q := range col.Cues {
 		if q.Number == number {
 			return q, nil
 		}
 	}
-	return nil, fmt.Errorf("cue %q non trovata in %s", number, col.Name)
+	return nil, i18n.Errorf("err.cue_not_found_in", number, col.Name)
 }
 
 // findCollection trova una collezione per posizione (da 1) o per nome (senza
@@ -392,7 +393,7 @@ func (r *Router) findCollection(key string) (*show.Collection, error) {
 			return col, nil
 		}
 	}
-	return nil, fmt.Errorf("collezione %q non trovata", key)
+	return nil, i18n.Errorf("err.collection_not_found", key)
 }
 
 func unescape(s string) string {

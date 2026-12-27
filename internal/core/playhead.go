@@ -6,12 +6,14 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Playhead, GO e concatenazione (vedi specs/04-cue-riproduzione.md).
 
 // ErrEndOfList indica un GO con il playhead oltre l'ultima cue.
-var ErrEndOfList = errors.New("il playhead è a fine lista")
+var ErrEndOfList = i18n.NewError("err.end_of_list")
 
 // playhead è la posizione del playhead in una collezione: la cue e il suo
 // indice. Se la cue sparisce, il playhead passa a quella che ne ha preso il

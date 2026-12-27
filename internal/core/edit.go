@@ -1,7 +1,6 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -11,6 +10,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Modifiche al modello come operazioni invertibili (vedi
@@ -19,7 +20,7 @@ import (
 // applica l'inversa e ne ricava l'operazione da mettere nella pila di ripeti.
 
 // ErrInvalid indica un valore non accettabile per un campo.
-var ErrInvalid = errors.New("valore non valido")
+var ErrInvalid = i18n.NewError("err.invalid")
 
 const (
 	historyLimit  = 500
@@ -78,7 +79,7 @@ func (c *Core) undoLocked(redo bool) error {
 	inv, err := e.inv.apply(c)
 	if err != nil {
 		c.changedLocked()
-		return fmt.Errorf("impossibile annullare: %w", err)
+		return i18n.Errorf("err.cannot_undo", err)
 	}
 	*to = append(*to, historyEntry{inv: inv, at: time.Now()})
 	c.changedLocked()
@@ -127,10 +128,10 @@ func validateFields(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
 	nonNeg := func(v *float64) bool { return v == nil || (*v >= 0 && !math.IsNaN(*v) && !math.IsInf(*v, 0)) }
 	if !nonNeg(f.FadeIn) || !nonNeg(f.FadeOut) || !nonNeg(f.Start) || !nonNeg(f.End) || !nonNeg(f.FollowOverlap) || !nonNeg(f.FollowDelay) {
-		return bad("i tempi non possono essere negativi")
+		return bad(i18n.T("err.negative_times"))
 	}
 	if f.VolumeDB != nil && (math.IsNaN(*f.VolumeDB) || *f.VolumeDB > maxVolumeDB) {
-		return bad(fmt.Sprintf("volume oltre +%g dB", maxVolumeDB))
+		return bad(i18n.T("err.volume_max", maxVolumeDB))
 	}
 	if f.FadeCurve != nil {
 		if _, ok := dsp.ParseCurve(*f.FadeCurve); !ok {
@@ -150,16 +151,16 @@ func validateFields(f CueFields) error {
 		return bad("trigger MIDI")
 	}
 	if f.TriggerMode != nil && !slices.Contains(show.TriggerModes, *f.TriggerMode) {
-		return bad("comportamento del trigger")
+		return bad(i18n.T("err.trigger_mode"))
 	}
 	if f.Color != nil && !slices.Contains(show.CueColors, *f.Color) {
 		return bad("colore")
 	}
 	if f.LevelGainDB != nil && (math.IsNaN(*f.LevelGainDB) || math.Abs(*f.LevelGainDB) > 60) {
-		return bad("guadagno di livellamento")
+		return bad(i18n.T("err.level_gain"))
 	}
 	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
-		return bad("il nome non può essere vuoto")
+		return bad(i18n.T("err.name_empty"))
 	}
 	if err := validateVisual(f); err != nil {
 		return err
@@ -182,10 +183,10 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		end = *f.End
 	}
 	if end > 0 && end <= start {
-		return nil, fmt.Errorf("%w: la fine deve venire dopo l'inizio", ErrInvalid)
+		return nil, i18n.Errorf("err.end_before_start", ErrInvalid)
 	}
 	if q.Analysis != nil && q.Analysis.Duration > 0 && start >= q.Analysis.Duration {
-		return nil, fmt.Errorf("%w: l'inizio è oltre la fine del file", ErrInvalid)
+		return nil, i18n.Errorf("err.start_past_file", ErrInvalid)
 	}
 
 	var inv CueFields
@@ -586,11 +587,11 @@ type opSetSettings struct{ f ShowSettingsFields }
 func (o opSetSettings) apply(c *Core) (op, error) {
 	f := o.f
 	if v := f.LoudnessTargetLUFS; v != nil && !(*v >= MinTargetLUFS && *v <= MaxTargetLUFS) {
-		return nil, fmt.Errorf("%w: il target va da %g a %g LUFS", ErrInvalid, MinTargetLUFS, MaxTargetLUFS)
+		return nil, i18n.Errorf("err.target_range", ErrInvalid, MinTargetLUFS, MaxTargetLUFS)
 	}
 	for _, v := range []*float64{f.PanicFade, f.DefaultFadeIn, f.DefaultFadeOut} {
 		if v != nil && !(*v >= 0 && *v <= 60) {
-			return nil, fmt.Errorf("%w: i tempi vanno da 0 a 60 s", ErrInvalid)
+			return nil, i18n.Errorf("err.times_range", ErrInvalid)
 		}
 	}
 	s := &c.show.Settings

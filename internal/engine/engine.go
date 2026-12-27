@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // MaxVoices è il numero massimo di voci contemporanee.
@@ -51,7 +53,7 @@ type VoiceStatus struct {
 }
 
 // ErrNoVoice indica una voce inesistente o già finita.
-var ErrNoVoice = errors.New("voce non trovata")
+var ErrNoVoice = i18n.NewError("err.no_voice")
 
 type cmdKind uint8
 
@@ -382,7 +384,7 @@ func (e *Engine) drain() {
 func (e *Engine) apply(c command) {
 	if c.kind == cmdStart {
 		if len(e.voices) >= MaxVoices {
-			c.v.finish(EndRejected, errors.New("troppe voci contemporanee"))
+			c.v.finish(EndRejected, i18n.NewError("err.too_many_voices"))
 			e.emit(Event{Kind: EventEnded, Voice: c.v.id, Reason: EndRejected, Err: c.v.err})
 			e.retire(c.v.stream)
 			return

@@ -2,9 +2,10 @@ package control
 
 import (
 	"encoding/binary"
-	"errors"
 	"math"
 	"strings"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // OSCMessage è un messaggio OSC 1.0 decodificato. Gli argomenti sono int32,
@@ -14,7 +15,7 @@ type OSCMessage struct {
 	Args    []any
 }
 
-var errOSC = errors.New("pacchetto OSC malformato")
+var errOSC = i18n.NewError("err.osc_malformed")
 
 // ParseOSC decodifica un pacchetto OSC (messaggio o bundle, anche annidato).
 // I timetag dei bundle si ignorano.

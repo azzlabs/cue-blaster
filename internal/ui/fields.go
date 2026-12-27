@@ -11,6 +11,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // errBadNumber è l'errore dei campi numerici non interpretabili.
@@ -90,13 +92,15 @@ func formatTimeMS(sec float64) string {
 	return fmt.Sprintf("%d:%02d.%03d", m, s, f)
 }
 
-// formatNumber scrive un numero con la virgola decimale, senza zeri inutili.
+// formatNumber scrive un numero con il separatore decimale della lingua
+// (virgola in italiano, punto in inglese), senza zeri inutili. I campi
+// accettano comunque entrambi (parseSeconds).
 func formatNumber(v float64, decimals int) string {
 	s := strconv.FormatFloat(v, 'f', decimals, 64)
 	if strings.Contains(s, ".") {
 		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
 	}
-	return strings.ReplaceAll(s, ".", ",")
+	return strings.ReplaceAll(s, ".", i18n.Decimal())
 }
 
 // ---------------------------------------------------------------- campo

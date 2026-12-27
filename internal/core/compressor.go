@@ -1,13 +1,14 @@
 package core
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Compressore per cue (vedi specs/06-dinamica-livellamento.md#compressore-per-cue).
@@ -60,7 +61,7 @@ var compRanges = []struct {
 func validateCompressor(f CueFields) error {
 	for _, r := range compRanges {
 		if v := r.get(f); v != nil && !(*v >= r.min && *v <= r.max) {
-			return fmt.Errorf("%w: %s del compressore da %g a %g", ErrInvalid, r.name, r.min, r.max)
+			return i18n.Errorf("err.comp_range", ErrInvalid, r.name, r.min, r.max)
 		}
 	}
 	if c := f.Compressor; c != nil {
@@ -135,19 +136,19 @@ func compActive(q *show.Cue) bool { return q.Compressor != nil && q.Compressor.E
 // validateEQ controlla i campi dell'EQ.
 func validateEQ(f CueFields) error {
 	if f.EQBand != nil && (*f.EQBand < 0 || *f.EQBand >= show.EQBandCount) {
-		return fmt.Errorf("%w: banda dell'EQ", ErrInvalid)
+		return i18n.Errorf("err.eq_band", ErrInvalid)
 	}
 	if (f.EQBand == nil) != (f.EQBandDB == nil) {
-		return fmt.Errorf("%w: banda e guadagno dell'EQ vanno insieme", ErrInvalid)
+		return i18n.Errorf("err.eq_band_gain", ErrInvalid)
 	}
 	inRange := func(v float64) bool { return v >= -dsp.EQMaxDB && v <= dsp.EQMaxDB }
 	if f.EQBandDB != nil && !inRange(*f.EQBandDB) {
-		return fmt.Errorf("%w: le bande dell'EQ vanno da %g a +%g dB", ErrInvalid, -dsp.EQMaxDB, dsp.EQMaxDB)
+		return i18n.Errorf("err.eq_range", ErrInvalid, -dsp.EQMaxDB, dsp.EQMaxDB)
 	}
 	if f.EQ != nil {
 		for _, v := range f.EQ.GainsDB {
 			if !inRange(v) {
-				return fmt.Errorf("%w: le bande dell'EQ vanno da %g a +%g dB", ErrInvalid, -dsp.EQMaxDB, dsp.EQMaxDB)
+				return i18n.Errorf("err.eq_range", ErrInvalid, -dsp.EQMaxDB, dsp.EQMaxDB)
 			}
 		}
 	}
@@ -220,7 +221,7 @@ var EQPresets = []EQPreset{
 func (c *Core) saveCompPresetLocked(x SaveCompressorPreset) error {
 	name := strings.TrimSpace(x.Name)
 	if name == "" {
-		return fmt.Errorf("%w: il preset deve avere un nome", ErrInvalid)
+		return i18n.Errorf("err.preset_name", ErrInvalid)
 	}
 	list := slices.Clone(c.show.Settings.CompPresets)
 	p := show.CompPreset{Name: name, Compressor: x.Compressor}
@@ -236,7 +237,7 @@ func (c *Core) saveCompPresetLocked(x SaveCompressorPreset) error {
 func (c *Core) saveEQPresetLocked(x SaveEQPreset) error {
 	name := strings.TrimSpace(x.Name)
 	if name == "" {
-		return fmt.Errorf("%w: il preset deve avere un nome", ErrInvalid)
+		return i18n.Errorf("err.preset_name", ErrInvalid)
 	}
 	if err := validateEQ(CueFields{EQ: &x.EQ}); err != nil {
 		return err

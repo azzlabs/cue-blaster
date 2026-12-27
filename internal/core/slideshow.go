@@ -1,12 +1,13 @@
 package core
 
 import (
-	"errors"
 	"math"
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Slideshow a mano (vedi specs/08-video.md#slideshow-m11f): avanti e
@@ -14,7 +15,7 @@ import (
 // riprende lo scorrimento automatico da lì.
 
 // ErrNoSlideshow: nessuno slideshow in riproduzione.
-var ErrNoSlideshow = errors.New("nessuno slideshow in riproduzione")
+var ErrNoSlideshow = i18n.NewError("err.no_slideshow")
 
 // slideFade è un cambio d'immagine a mano in corso: dall'immagine from, a
 // partire da at (orologio di sistema: la voce è in pausa).

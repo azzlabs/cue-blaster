@@ -21,6 +21,8 @@ import (
 	"github.com/gopxl/beep/v2/mp3"
 	"github.com/gopxl/beep/v2/vorbis"
 	"github.com/gopxl/beep/v2/wav"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Channels è il numero di canali delle sorgenti (sempre stereo).
@@ -47,14 +49,14 @@ const (
 )
 
 // ErrUnsupported indica un formato non riconosciuto.
-var ErrUnsupported = errors.New("formato audio non supportato")
+var ErrUnsupported = i18n.NewError("err.unsupported_format")
 
 // ErrCorrupt indica un file danneggiato: il decoder ha dato un errore a metà
 // file, è andato in panic o non avanza più. I decoder di beep (go-mp3,
 // mewkiz/flac, wav) possono andare in panic su dati rovinati: qui il panic
 // diventa un errore, così non fa cadere l'app (le letture girano in
 // goroutine).
-var ErrCorrupt = errors.New("file audio danneggiato")
+var ErrCorrupt = i18n.NewError("err.corrupt")
 
 // maxEmptyReads è quante letture di fila senza frame (e senza errore) si
 // accettano prima di considerare il decoder bloccato.
@@ -180,7 +182,7 @@ func OpenReader(rc ReadSeekCloser, format Format, outRate int) (Source, error) {
 	}
 	if bf.NumChannels < 1 || bf.NumChannels > 2 {
 		_ = dec.Close()
-		return nil, fmt.Errorf("%d canali: %w", bf.NumChannels, ErrUnsupported)
+		return nil, i18n.Errorf("err.channels", bf.NumChannels, ErrUnsupported)
 	}
 	s := &beepSource{
 		dec:     dec,
@@ -261,7 +263,7 @@ func (s *beepSource) Read(dst []float32) (n int, err error) {
 			break
 		}
 		if empty >= maxEmptyReads { // nessun frame, nessun errore, nessuna fine: bloccato
-			return 0, fmt.Errorf("%w (il decoder non avanza)", ErrCorrupt)
+			return 0, i18n.Errorf("err.decoder_stuck", ErrCorrupt)
 		}
 	}
 	for i := range n {

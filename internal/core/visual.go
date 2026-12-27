@@ -7,6 +7,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Cue visive: modifiche e stato per le finestre di uscita (vedi
@@ -19,28 +21,28 @@ const imageForever = 24 * 3600.0
 func validateVisual(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
 	if f.VisualFile != nil && show.VisualKindOf(*f.VisualFile) == "" {
-		return bad("il visivo deve essere un'immagine o un video")
+		return bad(i18n.T("err.visual_kind"))
 	}
 	if f.VisualFit != nil && *f.VisualFit != "" && !slices.Contains(show.Fits, *f.VisualFit) {
 		return bad("adattamento")
 	}
 	if d := f.ImageDuration; d != nil && !(*d > 0 && !math.IsInf(*d, 0)) {
-		return bad("la durata dell'immagine deve essere positiva")
+		return bad(i18n.T("err.image_duration"))
 	}
 	if err := validateFraming(f.VisualX, f.VisualY, f.VisualZoom); err != nil {
 		return err
 	}
 	if b := f.Brightness; b != nil && !(*b >= 0 && *b <= 1) {
-		return bad("la luminosità va da 0 a 100 %")
+		return bad(i18n.T("err.brightness"))
 	}
 	if f.SlideshowFolder != nil && *f.SlideshowFolder == "" {
-		return bad("manca la cartella dello slideshow")
+		return bad(i18n.T("err.slide_folder"))
 	}
 	if d := f.SlideDuration; d != nil && !(*d >= show.MinSlideDuration && !math.IsInf(*d, 0)) {
-		return bad(fmt.Sprintf("il tempo per immagine deve essere almeno %g s", show.MinSlideDuration))
+		return bad(i18n.T("err.slide_duration", show.MinSlideDuration))
 	}
 	if d := f.SlideCrossfade; d != nil && !(*d >= 0 && !math.IsInf(*d, 0)) {
-		return bad("la dissolvenza non può essere negativa")
+		return bad(i18n.T("err.crossfade"))
 	}
 	return nil
 }
@@ -49,10 +51,10 @@ func validateVisual(f CueFields) error {
 func validateFraming(x, y, zoom *float64) error {
 	off := func(v *float64) bool { return v != nil && !(*v >= -show.MaxOffset && *v <= show.MaxOffset) }
 	if off(x) || off(y) {
-		return fmt.Errorf("%w: lo spostamento va da −100 a 100 %%", ErrInvalid)
+		return i18n.Errorf("err.framing_shift", ErrInvalid)
 	}
 	if zoom != nil && !(*zoom >= show.MinZoom && *zoom <= show.MaxZoom) {
-		return fmt.Errorf("%w: lo zoom va da %.0f a %.0f %%", ErrInvalid, show.MinZoom*100, show.MaxZoom*100)
+		return i18n.Errorf("err.framing_zoom", ErrInvalid, show.MinZoom*100, show.MaxZoom*100)
 	}
 	return nil
 }
@@ -114,10 +116,10 @@ func checkMedia(q *show.Cue, f CueFields) error {
 		kind = f.Visual.Kind
 	}
 	if !audio && kind == "" {
-		return fmt.Errorf("%w: la cue deve avere almeno un file audio o un visivo", ErrInvalid)
+		return i18n.Errorf("err.cue_needs_media", ErrInvalid)
 	}
 	if audio && kind == show.VisualVideo {
-		return fmt.Errorf("%w: un video non può avere anche un file audio", ErrInvalid)
+		return i18n.Errorf("err.video_with_audio", ErrInvalid)
 	}
 	return nil
 }
@@ -358,12 +360,12 @@ func (c *Core) setCollectionBackgroundLocked(x SetCollectionBackground) error {
 		return c.doLocked(opSetCollectionBackground{id: x.ID}, "")
 	}
 	if show.VisualKindOf(x.File) == "" {
-		return fmt.Errorf("%w: lo sfondo deve essere un'immagine o un video", ErrInvalid)
+		return i18n.Errorf("err.bg_kind", ErrInvalid)
 	}
 	bg := &show.CollectionBackground{File: x.File}
 	if x.Output != nil && *x.Output != "" {
 		if o, _ := c.show.VideoOutput(*x.Output); o == nil {
-			return fmt.Errorf("%w: finestra di uscita sconosciuta", ErrInvalid)
+			return i18n.Errorf("err.unknown_output", ErrInvalid)
 		}
 		id := *x.Output
 		bg.Output = &id

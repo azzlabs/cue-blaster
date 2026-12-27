@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Finestre di uscita video (vedi specs/08-video.md#finestre-di-uscita-video).
@@ -17,7 +19,7 @@ const DefaultOutputName = "Uscita %d"
 const MirrorOutputName = "%s (specchio)"
 
 // ErrNoOutput indica una finestra di uscita inesistente.
-var ErrNoOutput = fmt.Errorf("%w: finestra di uscita", ErrNotFound)
+var ErrNoOutput = i18n.Wrap("err.no_output", ErrNotFound)
 
 type opInsertOutput struct {
 	index int
@@ -106,10 +108,10 @@ func (o opSetOutput) apply(c *Core) (op, error) {
 func (c *Core) updateOutputLocked(x UpdateVideoOutput) error {
 	f := x.Fields
 	if f.Fit != nil && !slices.Contains(show.Fits, *f.Fit) {
-		return fmt.Errorf("%w: adattamento %q", ErrInvalid, *f.Fit)
+		return i18n.Errorf("err.output_fit", ErrInvalid, *f.Fit)
 	}
 	if f.Name != nil && strings.TrimSpace(*f.Name) == "" {
-		return fmt.Errorf("%w: nome vuoto", ErrInvalid)
+		return i18n.Errorf("err.empty_name", ErrInvalid)
 	}
 	if err := validateFraming(f.FramingX, f.FramingY, f.FramingZoom); err != nil {
 		return err
@@ -127,9 +129,9 @@ func (c *Core) updateOutputLocked(x UpdateVideoOutput) error {
 		case target == nil:
 			return ErrNoOutput
 		case target.ID == x.ID || target.IsMirror():
-			return fmt.Errorf("%w: uno specchio deve copiare una finestra normale", ErrInvalid)
+			return i18n.Errorf("err.mirror_normal", ErrInvalid)
 		case len(c.show.MirrorsOf(x.ID)) > 0:
-			return fmt.Errorf("%w: una finestra con specchi non può diventare uno specchio", ErrInvalid)
+			return i18n.Errorf("err.mirror_has_mirrors", ErrInvalid)
 		}
 	}
 	key := ""

@@ -2,7 +2,7 @@
 
 ## Versioni
 
-Le versioni sono `major.minor.patch` (vedi [docs/compilazione.md](docs/compilazione.md#versione)):
+Le versioni sono `major.minor.patch` (vedi [docs/it/compilazione.md](docs/it/compilazione.md#versione)):
 
 - il file `VERSION` contiene la versione del commit che l'ha modificato per ultimo;
 - **la patch cresce da sola**: ogni commit successivo aggiunge 1 ([`scripts/version.sh`](scripts/version.sh)). Non va mai cambiata a mano;

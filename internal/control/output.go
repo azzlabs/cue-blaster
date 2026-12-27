@@ -1,7 +1,6 @@
 package control
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -9,12 +8,14 @@ import (
 	"time"
 
 	"gitlab.com/gomidi/midi/v2/drivers/rtmididrv/imported/rtmidi"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Uscita MIDI per le cue MIDI (vedi specs/10-controllo-esterno.md#cue-midi-m11g).
 
 // ErrNoMIDIOutput: nessuna uscita MIDI scelta, o quella scelta non c'è.
-var ErrNoMIDIOutput = errors.New("uscita MIDI non disponibile")
+var ErrNoMIDIOutput = i18n.NewError("err.no_midi_output")
 
 // outPort è un'uscita aperta; outDriver elenca e apre le uscite (rtmidi, o
 // finte nei test).

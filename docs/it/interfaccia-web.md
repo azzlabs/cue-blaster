@@ -20,6 +20,8 @@ Il PIN resta lo stesso a ogni avvio. All'inizio è un numero di 6 cifre scelto a
 
 Cambiare il PIN, in un modo o nell'altro, scollega tutti i dispositivi: fallo se il PIN è finito in mani sbagliate.
 
+La pagina usa la lingua dell'app (italiano o inglese).
+
 ## Dal menu Strumenti
 
 - **Avvia l'interfaccia web** / **Ferma l'interfaccia web**: accende o spegne il server, come la spunta nella scheda Rete.

@@ -2,13 +2,14 @@ package vlc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unsafe"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // Tipi di traccia (libvlc_track_type_t).
@@ -49,14 +50,14 @@ func (l *Lib) Probe(ctx context.Context, path string) (Info, error) {
 	}
 	defer l.mediaRelease(m)
 	if l.mediaParse(m, 0 /* solo locale */, 10000) != 0 {
-		return Info{}, fmt.Errorf("analisi di %q: %s", path, l.errmsg())
+		return Info{}, i18n.Errorf("err.vlc_analysis", path, l.errmsg())
 	}
 	for {
 		switch l.mediaParsedStatus(m) {
 		case parsedDone:
 			return l.info(m), nil
 		case parsedSkipped, parsedFailed, parsedTimeout:
-			return Info{}, fmt.Errorf("analisi di %q non riuscita", path)
+			return Info{}, i18n.Errorf("err.vlc_analysis_failed", path)
 		}
 		select {
 		case <-ctx.Done():
@@ -88,7 +89,7 @@ func (l *Lib) info(m uintptr) Info {
 }
 
 // ErrNoAudio indica che il media non ha una traccia audio.
-var ErrNoAudio = errors.New("il video non ha audio")
+var ErrNoAudio = i18n.NewError("err.vlc_no_audio")
 
 // ExtractAudio estrae la traccia audio di src in un WAV PCM 16 bit stereo
 // (dst), più veloce del tempo reale. progress riceve l'avanzamento (0…1).
@@ -124,7 +125,7 @@ func (l *Lib) ExtractAudio(ctx context.Context, src, dst string, progress func(f
 		l.playerRelease(mp)
 	}()
 	if l.playerPlay(mp) != 0 {
-		return in, fmt.Errorf("estrazione di %q: %s", src, l.errmsg())
+		return in, i18n.Errorf("err.vlc_extract", src, l.errmsg())
 	}
 	t := time.NewTicker(50 * time.Millisecond)
 	defer t.Stop()
@@ -142,12 +143,12 @@ func (l *Lib) ExtractAudio(ctx context.Context, src, dst string, progress func(f
 				progress(1)
 			}
 			if fi, err := os.Stat(dst); err != nil || fi.Size() <= 44 {
-				return in, fmt.Errorf("estrazione di %q: file vuoto", src)
+				return in, i18n.Errorf("err.vlc_extract_empty", src)
 			}
 			return in, nil
 		case StateError:
 			_ = os.Remove(dst)
-			return in, fmt.Errorf("estrazione di %q: %s", src, l.errmsg())
+			return in, i18n.Errorf("err.vlc_extract", src, l.errmsg())
 		}
 		if progress != nil {
 			progress(float64(min(max(l.playerGetPos(mp), 0), 1)))

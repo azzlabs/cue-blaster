@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Versione di Cue Blaster, calcolata da VERSION e dalla storia git
-# (vedi docs/compilazione.md#versione).
+# (vedi docs/it/compilazione.md#versione).
 #
 #   scripts/version.sh           # x.y.z, es. 1.2.4
 #   scripts/version.sh --build   # numero di build: commit totali fino a HEAD
