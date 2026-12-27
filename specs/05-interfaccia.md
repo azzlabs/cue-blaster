@@ -79,6 +79,7 @@ Menu legati al loudness (M5):
 - **Strumenti → Analizza loudness** › cue selezionate / collezione / tutto lo show (rimisura anche quelle già misurate).
 - **Strumenti → Livella…** (`Cmd/Ctrl+Shift+L`): sceglie l'ambito (selezione, collezione attiva, show) e ricorda target e limiti. Il risultato ("livellate N cue…", cue limitate o senza misura) va nella barra di stato.
 - **Strumenti → Analizza automaticamente le cue aggiunte**: spunta, impostazione dell'app (default attiva). Vale per le cue aggiunte e per quelle a cui cambiano file, inizio o fine; all'apertura di uno show non si analizza nulla da solo.
+- **Strumenti → Avvia / Ferma l'interfaccia web**: come la spunta "Attiva" della scheda Rete. A server acceso segue una voce di stato ("Web attivo · PIN … · dispositivi: N", o l'errore se non è partito) che apre la scheda Rete. Vedi [09](09-rete.md#interfaccia-web-m11h).
 - **Show → Impostazioni dello show…** (`Cmd/Ctrl+Shift+,`): target loudness con le scorciatoie −23 / −16 / −14 e "Usa come target per i nuovi show"; fade di panico; fade-in e fade-out proposti alle nuove cue; limiter master della sala. Le modifiche si annullano con `Cmd/Ctrl+Z`. Se il target cambia e ci sono cue livellate, chiede "Rilivellare le N cue già livellate?".
 - Durante le analisi la barra di stato mostra "Analisi loudness 3/12".
 

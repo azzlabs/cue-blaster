@@ -66,9 +66,26 @@ func (t appTheme) Color(name fyne.ThemeColorName, v fyne.ThemeVariant) color.Col
 	case v == theme.VariantLight && name == theme.ColorNameDisabled:
 		// Il grigio di Fyne sul bianco è quasi invisibile (etichette secondarie).
 		return color.NRGBA{A: 0x80}
+	case name == theme.ColorNameSeparator:
+		// Separatori più chiari di quelli di Fyne (nero pieno sul tema scuro).
+		// Traslucidi, così restano leggeri sia sullo sfondo della finestra
+		// sia su quello, più chiaro, dei menu.
+		if v == theme.VariantLight {
+			return color.NRGBA{A: 0x14}
+		}
+		return color.NRGBA{R: 0xff, G: 0xff, B: 0xff, A: 0x1a}
 	}
 	return t.Theme.Color(name, v)
 }
+
+// compactInnerPadding riduce il margine interno di Fyne (8): voci dei menu,
+// pulsanti, campi ed elenchi un po' più bassi.
+const compactInnerPadding = 0.75
+
+// compactPadding riduce lo spazio tra gli elementi di Fyne (4 → 3): tra le
+// voci dei menu (che Fyne impila con questo spazio, senza una misura solo
+// loro) e, di conseguenza, in tutti i layout.
+const compactPadding = 0.75
 
 func (t appTheme) Size(name fyne.ThemeSizeName) float32 {
 	if name == sizeNameSection {
@@ -77,6 +94,12 @@ func (t appTheme) Size(name fyne.ThemeSizeName) float32 {
 		// (rimasto nascosto per un po'): senza questo il tema di base
 		// risponderebbe 0 e il titolo della sezione sparirebbe.
 		return t.Theme.Size(theme.SizeNameText)*t.scale + 3
+	}
+	switch name {
+	case theme.SizeNameInnerPadding:
+		return t.Theme.Size(name) * compactInnerPadding * t.scale
+	case theme.SizeNamePadding:
+		return t.Theme.Size(name) * compactPadding * t.scale
 	}
 	return t.Theme.Size(name) * t.scale
 }
@@ -118,7 +141,7 @@ var imageAudioIcon = theme.NewThemedResource(fyne.NewStaticResource("image-audio
 // headphonesIcon segna le voci in cuffia (preascolto).
 var headphonesIcon = theme.NewThemedResource(fyne.NewStaticResource("headphones.svg", []byte(
 	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
-		`<path fill="none" stroke="#000" stroke-width="2" d="M4 15v-3a8 8 0 0 1 16 0v3"/>`+
+		`<path fill="#000" d="M3 15v-3a9 9 0 0 1 18 0v3h-2v-3a7 7 0 0 0-14 0v3z"/>`+ // archetto pieno: Fyne ricolora il fill, non lo stroke
 		`<rect fill="#000" x="3" y="13" width="5" height="8" rx="1.5"/>`+
 		`<rect fill="#000" x="16" y="13" width="5" height="8" rx="1.5"/></svg>`)))
 

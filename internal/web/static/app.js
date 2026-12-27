@@ -30,6 +30,16 @@
     $("#login").prop("hidden", false);
     $("#login-error").text(msg || "");
     $("#pin").val("").trigger("focus");
+    updatePINKeyboard();
+  }
+
+  // updatePINKeyboard sceglie la tastiera del campo PIN: tastierino numerico
+  // per un PIN di sole cifre, tastiera completa per uno alfanumerico.
+  function updatePINKeyboard() {
+    $.ajax({ url: "api/session", method: "GET", cache: false }).fail(function (x) {
+      var r = x.responseJSON || {};
+      if (x.status === 401) { $("#pin").attr("inputmode", r.numeric === false ? "text" : "numeric"); }
+    });
   }
 
   function showApp() {

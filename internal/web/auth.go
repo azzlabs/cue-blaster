@@ -31,6 +31,40 @@ type Store interface {
 	SaveSessions(map[string]int64)
 }
 
+// Lunghezza ammessa per un PIN scelto a mano.
+const (
+	MinPINLength = 4
+	MaxPINLength = 32
+)
+
+// ValidPIN dice se p va bene come PIN: da MinPINLength a MaxPINLength
+// lettere o cifre ASCII (niente spazi né simboli, scomodi sulle tastiere dei
+// telefoni). Maiuscole e minuscole contano.
+func ValidPIN(p string) bool {
+	if len(p) < MinPINLength || len(p) > MaxPINLength {
+		return false
+	}
+	for _, c := range p {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
+// numericPIN dice se il PIN è di sole cifre: la pagina mostra il tastierino.
+func numericPIN(p string) bool {
+	if p == "" {
+		return false
+	}
+	for _, c := range p {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // NewPIN genera un PIN di 6 cifre.
 func NewPIN() string {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
@@ -152,7 +186,7 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// handleLogin: POST {"pin": "123456"}.
+// handleLogin: POST {"pin": "..."}.
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "", http.StatusMethodNotAllowed)
@@ -206,7 +240,11 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	if !s.session(w, r) {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false})
+		// numeric: la pagina sceglie il tastierino numerico o la tastiera completa.
+		s.mu.Lock()
+		numeric := numericPIN(s.cfg.PIN)
+		s.mu.Unlock()
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "numeric": numeric})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

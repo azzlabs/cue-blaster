@@ -7,6 +7,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 	"github.com/azzlabs/cue-blaster/internal/web"
 )
 
@@ -25,9 +26,10 @@ const (
 
 // webCtl tiene il server web e il suo indicatore nella barra di stato.
 type webCtl struct {
-	m     *MainWindow
-	s     *web.Server
-	label *tapLabel
+	m        *MainWindow
+	s        *web.Server
+	label    *tapLabel
+	lastMenu string // ultimo menuStatus mostrato nel menu
 }
 
 // webStore salva le sessioni nelle preferenze (solo gli hash dei token).
@@ -89,8 +91,13 @@ func (w *webCtl) apply() {
 	w.update()
 }
 
-// update aggiorna l'indicatore (WEB n, rosso se il server non è partito).
+// update aggiorna l'indicatore (WEB n, rosso se il server non è partito) e,
+// se lo stato è cambiato (client collegati, errore), la voce del menu.
 func (w *webCtl) update() {
+	if st := w.menuStatus(); st != w.lastMenu {
+		w.lastMenu = st
+		w.m.refreshMenu()
+	}
 	if !w.label.Visible() {
 		return
 	}
@@ -107,11 +114,40 @@ func (w *webCtl) update() {
 	}
 }
 
-// regeneratePIN cambia il PIN e chiude le sessioni.
-func (w *webCtl) regeneratePIN() {
-	w.m.app.Preferences().SetString(prefWebPIN, web.NewPIN())
+// regeneratePIN cambia il PIN con uno casuale e chiude le sessioni.
+func (w *webCtl) regeneratePIN() { w.setPIN(web.NewPIN()) }
+
+// setPIN cambia il PIN (già controllato con web.ValidPIN) e chiude le
+// sessioni. Resta salvato nelle preferenze, uguale tra una sessione e l'altra.
+func (w *webCtl) setPIN(pin string) {
+	w.m.app.Preferences().SetString(prefWebPIN, pin)
 	w.apply()
 	w.s.RevokeSessions()
+	w.m.refreshMenu() // la voce di stato mostra il PIN
+}
+
+// toggle avvia o ferma il server (menu Strumenti).
+func (w *webCtl) toggle() {
+	p := w.m.app.Preferences()
+	p.SetBool(prefWebEnabled, !p.BoolWithFallback(prefWebEnabled, false))
+	w.apply()
+	w.m.refreshMenu()
+}
+
+// menuStatus è il testo della voce di stato del menu Strumenti, vuoto se il
+// server è spento (la voce sparisce).
+func (w *webCtl) menuStatus() string {
+	p := w.m.app.Preferences()
+	if !p.BoolWithFallback(prefWebEnabled, false) {
+		return ""
+	}
+	if w.s.Err() != nil {
+		return i18n.T("menu.tools.web_status_error")
+	}
+	if !w.s.Running() {
+		return ""
+	}
+	return i18n.T("menu.tools.web_status", p.String(prefWebPIN), w.s.Clients())
 }
 
 func (w *webCtl) close() { w.s.Close() }

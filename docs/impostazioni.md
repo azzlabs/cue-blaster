@@ -54,4 +54,4 @@ Tutte le azioni di riproduzione e di modifica si possono legare ai tasti che pre
 
 ## Rete
 
-L'**interfaccia web**: una pagina per telefoni e tablet sulla stessa rete, per lanciare le cue e fermarle. Qui la attivi e trovi l'indirizzo, il QR code, il PIN (con **Rigenera**), la porta, il permesso di cambiare il volume master e l'opzione senza cifratura. Tutto in [Interfaccia web](interfaccia-web.md).
+L'**interfaccia web**: una pagina per telefoni e tablet sulla stessa rete, per lanciare le cue e fermarle. Qui la attivi e trovi l'indirizzo, il QR code, il PIN (da scrivere a mano o con **Rigenera**), la porta, il permesso di cambiare il volume master e l'opzione senza cifratura. Tutto in [Interfaccia web](interfaccia-web.md).

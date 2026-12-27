@@ -273,3 +273,29 @@ func wheelStep(v float64, n int, step, lo, hi float64) float64 {
 	}
 	return min(max(v, lo), hi)
 }
+
+// trimVLayout toglie al contenuto parte del margine sopra e sotto: lo
+// allunga di trimV() per lato oltre la propria area, così il testo
+// delle etichette (che hanno un margine interno ampio) resta centrato in una
+// riga più bassa. Solo per contenuti non interattivi, come la barra di stato.
+type trimVLayout struct{}
+
+func (trimVLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
+	t := trimV()
+	for _, o := range objs {
+		o.Move(fyne.NewPos(0, -t))
+		o.Resize(fyne.NewSize(size.Width, size.Height+2*t))
+	}
+}
+
+func (trimVLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
+	s := fyne.NewSize(0, 0)
+	for _, o := range objs {
+		s = s.Max(o.MinSize())
+	}
+	return fyne.NewSize(s.Width, max(s.Height-2*trimV(), 0))
+}
+
+// trimV è quanto trimVLayout toglie per lato: due terzi del margine interno
+// delle etichette.
+func trimV() float32 { return theme.InnerPadding() * 2 / 3 }

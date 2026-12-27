@@ -6,12 +6,24 @@ Dal web si comanda e basta: non si modifica lo show.
 
 ## Attivarla
 
-1. **Show → Impostazioni… → Rete**, spunta **Attiva l'interfaccia web**.
+1. **Show → Impostazioni… → Rete**, spunta **Attiva l'interfaccia web**. In alternativa: **Strumenti → Avvia l'interfaccia web**.
 2. Sotto compaiono l'indirizzo della pagina (es. `https://192.168.1.20:7710/`) e il suo **QR code**: inquadralo con la fotocamera del telefono.
 3. La prima volta il browser avvisa che il certificato non è verificato. È normale: il certificato l'ha creato Cue Blaster sul tuo computer. Accetta l'avviso, una volta per dispositivo. Se vuoi esserne sicuro, confronta l'impronta del certificato mostrata dal browser con quella della scheda Rete.
-4. Inserisci il **PIN** di 6 cifre che vedi nella scheda Rete.
+4. Inserisci il **PIN** che vedi nella scheda Rete (o nel menu Strumenti, vedi sotto).
 
-Il dispositivo resta collegato per 30 giorni dall'ultimo uso, anche se riavvii l'app. **Rigenera** cambia il PIN e scollega tutti i dispositivi: fallo se il PIN è finito in mani sbagliate.
+Il dispositivo resta collegato per 30 giorni dall'ultimo uso, anche se riavvii l'app.
+
+Il PIN resta lo stesso a ogni avvio. All'inizio è un numero di 6 cifre scelto a caso; puoi:
+
+- **scriverne uno tuo** nel campo PIN della scheda Rete e premere Invio: da 4 a 32 lettere o cifre, senza spazi né simboli. Maiuscole e minuscole contano. Con un PIN di sole cifre il telefono mostra il tastierino numerico, altrimenti la tastiera completa;
+- **Rigenera**: un nuovo numero di 6 cifre a caso.
+
+Cambiare il PIN, in un modo o nell'altro, scollega tutti i dispositivi: fallo se il PIN è finito in mani sbagliate.
+
+## Dal menu Strumenti
+
+- **Avvia l'interfaccia web** / **Ferma l'interfaccia web**: accende o spegne il server, come la spunta nella scheda Rete.
+- Quando è acceso compare una seconda voce con lo stato, il PIN e i dispositivi collegati (es. "Web attivo · PIN 510654 · dispositivi: 2"). Un clic apre la scheda Rete, con indirizzo e QR code. Se il server non è partito, la voce lo dice.
 
 Nella barra di stato, in basso a destra, **WEB 2** indica quanti dispositivi sono collegati. Se l'indicatore è rosso, il server non è partito, di solito perché la porta è occupata. Un clic sull'indicatore apre la scheda Rete.
 

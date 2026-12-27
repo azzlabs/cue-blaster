@@ -49,7 +49,7 @@ type Config struct {
 	Enabled     bool
 	Port        int
 	HTTP        bool   // senza cifratura
-	PIN         string // 6 cifre
+	PIN         string // scelto a mano (ValidPIN) o generato (6 cifre)
 	AllowVolume bool   // il web può cambiare il volume master
 	CertDir     string // dove salvare il certificato
 }

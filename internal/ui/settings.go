@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
@@ -29,7 +30,7 @@ type settingsWindow struct {
 	refresh []func() // da richiamare quando lo stato cambia da fuori (menu)
 	keyRows []func()
 	poll    []func() // da richiamare periodicamente (ingressi MIDI, monitor)
-	tabs    *container.AppTabs
+	tabs    *navTabs
 }
 
 // DevOpenSettings apre le impostazioni sulla scheda tab (sviluppo).
@@ -51,19 +52,18 @@ func (m *MainWindow) openSettings() {
 	s := &settingsWindow{m: m, p: m.app.Preferences(), win: m.app.NewWindow(i18n.T("prefs.title"))}
 	m.settingsWin = s.win
 	m.settingsUI = s
-	tabs := container.NewAppTabs(
-		container.NewTabItemWithIcon(i18n.T("prefs.general"), theme.SettingsIcon(), s.page(s.general())),
-		container.NewTabItemWithIcon(i18n.T("prefs.defaults"), theme.DocumentCreateIcon(), s.page(s.defaults())),
-		container.NewTabItemWithIcon(i18n.T("prefs.audio"), theme.VolumeUpIcon(), s.page(s.audio())),
-		container.NewTabItemWithIcon(i18n.T("prefs.appearance"), theme.ColorPaletteIcon(), s.page(s.appearance())),
-		container.NewTabItemWithIcon(i18n.T("prefs.scene"), theme.MediaPlayIcon(), s.page(s.scene())),
-		container.NewTabItemWithIcon(i18n.T("prefs.keys"), theme.ComputerIcon(), s.page(s.shortcuts())),
-		container.NewTabItemWithIcon(i18n.T("prefs.external"), theme.MediaMusicIcon(), s.page(s.external())),
-		container.NewTabItemWithIcon(i18n.T("prefs.network"), theme.ComputerIcon(), s.page(s.network())),
+	tabs := newNavTabs(
+		navTab{i18n.T("prefs.general"), theme.SettingsIcon(), s.page(s.general())},
+		navTab{i18n.T("prefs.defaults"), theme.DocumentCreateIcon(), s.page(s.defaults())},
+		navTab{i18n.T("prefs.audio"), theme.VolumeUpIcon(), s.page(s.audio())},
+		navTab{i18n.T("prefs.appearance"), theme.ColorPaletteIcon(), s.page(s.appearance())},
+		navTab{i18n.T("prefs.scene"), theme.MediaPlayIcon(), s.page(s.scene())},
+		navTab{i18n.T("prefs.keys"), theme.ComputerIcon(), s.page(s.shortcuts())},
+		navTab{i18n.T("prefs.external"), theme.MediaMusicIcon(), s.page(s.external())},
+		navTab{i18n.T("prefs.network"), networkIcon, s.page(s.network())},
 	)
-	tabs.SetTabLocation(container.TabLocationLeading)
 	s.tabs = tabs
-	s.win.SetContent(tabs)
+	s.win.SetContent(tabs.obj)
 	s.win.Resize(fyne.NewSize(820, 600))
 	stopPoll := make(chan struct{})
 	go func() {
@@ -118,8 +118,32 @@ func (m *MainWindow) refreshSettings() {
 
 func (s *settingsWindow) page(objs ...fyne.CanvasObject) fyne.CanvasObject {
 	inset := insetLayout{left: 12, top: 4, right: theme.ScrollBarSize() + 12, bottom: 16}
-	return container.NewVScroll(container.NewThemeOverride(container.New(inset, container.NewVBox(objs...)), roomyTheme{}))
+	return newTabPage(container.NewVScroll(container.NewThemeOverride(container.New(inset, container.NewVBox(objs...)), roomyTheme{})))
 }
+
+// tabPage è una scheda delle impostazioni che non propaga Refresh al
+// contenuto. Mostrare un widget lo rinfresca (Show chiama Refresh), e
+// ThemeOverride a ogni Refresh crea un nuovo ambito del tema: font da
+// rileggere e testi da rimisurare in tutta la pagina, decine di millisecondi
+// a click (con AppTabs, che rinfrescava tutte le schede, centinaia). I
+// controlli si aggiornano da soli quando cambiano valore; il cambio di tema
+// arriva comunque, perché Fyne lo applica visitando l'albero degli oggetti,
+// non con Refresh.
+type tabPage struct {
+	widget.BaseWidget
+	content fyne.CanvasObject
+}
+
+func newTabPage(content fyne.CanvasObject) *tabPage {
+	p := &tabPage{content: content}
+	p.ExtendBaseWidget(p)
+	return p
+}
+
+func (p *tabPage) CreateRenderer() fyne.WidgetRenderer { return widget.NewSimpleRenderer(p.content) }
+
+// Refresh ridisegna la scheda senza rinfrescarne il contenuto.
+func (p *tabPage) Refresh() { canvas.Refresh(p) }
 
 // ---------------------------------------------------------------- controlli
 
@@ -326,8 +350,7 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 		defer func() { syncing = false }()
 		ids = []string{""}
 		labels := []string{i18n.T("menu.audio.device_default")}
-		devs, _ := m.audio.Devices()
-		for _, d := range devs {
+		for _, d := range m.devices {
 			ids = append(ids, d.ID)
 			labels = append(labels, d.Name)
 		}
@@ -343,7 +366,10 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 			m.exec(core.SetOutputDevice{ID: ids[i]})
 		}
 	}
-	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), loadDevices)
+	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), func() {
+		m.setDevices(m.scanDevices())
+		loadDevices()
+	})
 
 	bufLabels := make([]string, len(core.BufferSizes))
 	for i, n := range core.BufferSizes {
@@ -416,8 +442,7 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 		defer func() { syncing = false }()
 		ids = []string{""}
 		labels := []string{i18n.T("menu.audio.device_default")}
-		devs, _ := m.audio.Devices()
-		for _, d := range devs {
+		for _, d := range m.devices {
 			ids = append(ids, d.ID)
 			labels = append(labels, d.Name)
 		}
@@ -468,7 +493,10 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 			m.exec(core.UpdateShowSettings{Fields: core.ShowSettingsFields{PreviewLimiter: &on}})
 		}
 	}
-	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), loadDevices)
+	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), func() {
+		m.setDevices(m.scanDevices())
+		loadDevices()
+	})
 	loadDevices()
 	sync()
 	s.refresh = append(s.refresh, sync)

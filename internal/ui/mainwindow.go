@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -74,6 +75,8 @@ type MainWindow struct {
 	eqClip    *show.EQ         // EQ copiato
 
 	menu      *fyne.MainMenu
+	menuSig   string              // ultimo stato del menu applicato (vedi refreshMenu)
+	devices   []engine.DeviceInfo // dispositivi di uscita (vedi watchDevices)
 	sidebar   *collectionsPanel
 	outPanel  *outputsPanel
 	sideTabs  *container.AppTabs
@@ -115,6 +118,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo
 		stop:     make(chan struct{}),
 	}
 	m.openMediaCache()
+	m.devices = m.scanDevices()
 	m.snap = c.Snapshot()
 	m.win.SetContent(m.buildContent())
 	m.outputs = newOutputs(m)
@@ -132,6 +136,7 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo
 	events := c.Subscribe()
 	go m.listen(events)
 	go m.runLive()
+	go m.watchDevices(slices.Clone(m.devices))
 	m.refresh(true)
 	return m
 }
@@ -172,7 +177,7 @@ func (m *MainWindow) buildContent() fyne.CanvasObject {
 	m.status.Truncation = fyne.TextTruncateEllipsis
 	m.statusRight = container.NewHBox()
 	bottom := container.NewVBox(widget.NewSeparator(), m.transport.object(), widget.NewSeparator(),
-		container.NewBorder(nil, nil, nil, m.statusRight, m.status))
+		container.New(trimVLayout{}, container.NewBorder(nil, nil, nil, m.statusRight, m.status)))
 	return container.NewBorder(nil, bottom, nil, nil, main)
 }
 
@@ -389,6 +394,51 @@ func (m *MainWindow) runLive() {
 			})
 		}
 	}
+}
+
+// ---------------------------------------------------------------- dispositivi
+
+// devicePollTime è ogni quanto si rilegge l'elenco dei dispositivi audio.
+const devicePollTime = 2 * time.Second
+
+// scanDevices elenca i dispositivi di uscita. Su Windows (WASAPI) costa
+// diversi millisecondi, di più con molti dispositivi: non va chiamata a ogni
+// aggiornamento della UI, che userebbe il thread principale e ritarderebbe
+// click e tasti. I menu e le impostazioni leggono m.devices.
+func (m *MainWindow) scanDevices() []engine.DeviceInfo {
+	devs, err := m.audio.Devices()
+	if err != nil {
+		slog.Error("elenco dispositivi", "err", err)
+	}
+	return devs
+}
+
+// watchDevices rilegge i dispositivi in background e aggiorna m.devices (e i
+// menu) solo quando l'elenco cambia, per esempio collegando una scheda. last è
+// l'elenco iniziale (m.devices si legge solo dal thread principale). last è
+// l'elenco iniziale (m.devices si legge solo dal thread principale).
+func (m *MainWindow) watchDevices(last []engine.DeviceInfo) {
+	t := time.NewTicker(devicePollTime)
+	defer t.Stop()
+	for {
+		select {
+		case <-m.stop:
+			return
+		case <-t.C:
+			devs := m.scanDevices()
+			if slices.Equal(devs, last) {
+				continue
+			}
+			last = devs
+			fyne.Do(func() { m.setDevices(devs) })
+		}
+	}
+}
+
+// setDevices aggiorna l'elenco dei dispositivi mostrato da menu e impostazioni.
+func (m *MainWindow) setDevices(devs []engine.DeviceInfo) {
+	m.devices = devs
+	m.refreshMenu()
 }
 
 // ---------------------------------------------------------------- comandi

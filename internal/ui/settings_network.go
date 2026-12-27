@@ -29,13 +29,35 @@ func (s *settingsWindow) network() fyne.CanvasObject {
 	showPort := func() { port.SetText(strconv.Itoa(s.m.webPort())) }
 	showPort()
 
-	pin := widget.NewLabelWithStyle(s.p.String(prefWebPIN), fyne.TextAlignLeading, fyne.TextStyle{Bold: true, Monospace: true})
-	pin.Selectable = true
+	// PIN: si può scrivere a mano (resta salvato) o rigenerare a caso.
+	pin := widget.NewEntry()
+	pin.TextStyle = fyne.TextStyle{Monospace: true}
+	pin.SetPlaceHolder(i18n.T("web.pin_placeholder", web.MinPINLength, web.MaxPINLength))
+	pin.SetText(s.p.String(prefWebPIN))
+	resetPIN := func() { pin.SetText(s.p.String(prefWebPIN)) }
+	pin.OnSubmitted = func(text string) {
+		text = strings.TrimSpace(text)
+		if text == s.p.String(prefWebPIN) {
+			resetPIN()
+			return
+		}
+		if !web.ValidPIN(text) {
+			resetPIN()
+			dialog.ShowInformation(i18n.T("web.pin"), i18n.T("web.pin_invalid", web.MinPINLength, web.MaxPINLength), s.win)
+			return
+		}
+		dialog.ShowConfirm(i18n.T("web.pin_set"), i18n.T("web.pin_regenerate_body"), func(ok bool) {
+			if ok {
+				w.setPIN(text)
+			}
+			resetPIN()
+		}, s.win)
+	}
 	regen := widget.NewButtonWithIcon(i18n.T("web.pin_regenerate"), theme.ViewRefreshIcon(), func() {
 		dialog.ShowConfirm(i18n.T("web.pin_regenerate"), i18n.T("web.pin_regenerate_body"), func(ok bool) {
 			if ok {
 				w.regeneratePIN()
-				pin.SetText(s.p.String(prefWebPIN))
+				resetPIN()
 			}
 		}, s.win)
 	})
@@ -149,6 +171,13 @@ func (s *settingsWindow) network() fyne.CanvasObject {
 	}
 	show()
 	s.poll = append(s.poll, show)
+	// Avvio e arresto anche dal menu Strumenti: la spunta li segue.
+	s.refresh = append(s.refresh, func() {
+		if on := s.p.BoolWithFallback(prefWebEnabled, false); enable.Checked != on {
+			enable.SetChecked(on)
+			show()
+		}
+	})
 
 	return container.NewVBox(
 		newSectionHeader(i18n.T("web.title")).obj,
@@ -156,7 +185,8 @@ func (s *settingsWindow) network() fyne.CanvasObject {
 		enable,
 		formItems(
 			fi(i18n.T("web.port"), fixedWidth(120, port)),
-			fi(i18n.T("web.pin"), container.NewHBox(pin, regen)),
+			fi(i18n.T("web.pin"), container.NewBorder(nil, nil, nil, regen, pin)),
+			fi("", hint(i18n.T("web.pin_hint"))),
 			fi("", httpOn),
 			fi("", volume),
 		),

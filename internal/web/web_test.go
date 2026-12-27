@@ -397,3 +397,53 @@ func TestNewPIN(t *testing.T) {
 		}
 	}
 }
+
+func TestValidPIN(t *testing.T) {
+	for p, ok := range map[string]bool{
+		"1234": true, "123456": true, "Palco2026": true, "abcDEF": true,
+		strings.Repeat("a", MaxPINLength): true,
+		"123":                             false, "": false, strings.Repeat("a", MaxPINLength+1): false,
+		"12 34": false, "abc-12": false, "pàlco": false, " 1234": false,
+	} {
+		if ValidPIN(p) != ok {
+			t.Errorf("ValidPIN(%q) = %v, atteso %v", p, !ok, ok)
+		}
+	}
+}
+
+// sessionNumeric legge il suggerimento della tastiera dalla risposta senza sessione.
+func sessionNumeric(t *testing.T, cl *http.Client, base string) bool {
+	t.Helper()
+	resp, err := cl.Get(base + "/web/api/session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var r struct {
+		Numeric *bool `json:"numeric"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil || r.Numeric == nil {
+		t.Fatalf("risposta senza numeric (%v)", err)
+	}
+	return *r.Numeric
+}
+
+// PIN alfanumerico scelto a mano: si entra solo con maiuscole e minuscole
+// giuste, e la pagina passa dal tastierino alla tastiera completa.
+func TestAlphanumericPIN(t *testing.T) {
+	e := newEnv(t)
+	cl := e.client(t)
+	if !sessionNumeric(t, cl, e.ts.URL) {
+		t.Fatal("PIN di cifre: la pagina deve mostrare il tastierino")
+	}
+	e.s.Configure(Config{HTTP: true, PIN: "Palco2026", AllowVolume: true})
+	if sessionNumeric(t, cl, e.ts.URL) {
+		t.Fatal("PIN alfanumerico: la pagina deve mostrare la tastiera completa")
+	}
+	if got := login(t, cl, e.ts.URL, "palco2026"); got != http.StatusUnauthorized {
+		t.Fatalf("maiuscole sbagliate: %d", got)
+	}
+	if got := login(t, cl, e.ts.URL, "Palco2026"); got != http.StatusOK {
+		t.Fatalf("PIN giusto: %d", got)
+	}
+}

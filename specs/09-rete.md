@@ -118,14 +118,16 @@ Pagina per tablet e telefoni, servita dall'app. Serve ad avviare le cue e a dare
 
   I browser mostrano un avviso da accettare una volta per dispositivo. La scheda Rete mostra l'**impronta SHA-256** del certificato, da confrontare.
 - **HTTP** attivabile ("Interfaccia web senza cifratura"), per le reti locali fidate. In quel caso la pagina usa la porta separata `7712` e l'HTTPS si spegne. La scheda Rete avvisa che il PIN viaggia in chiaro.
-- **PIN web** di 6 cifre:
-  - generato al primo avvio, salvato nelle impostazioni dell'app, rigenerabile dalla scheda Rete;
+- **PIN web**:
+  - generato al primo avvio (6 cifre a caso), salvato nelle impostazioni dell'app: resta uguale tra una sessione e l'altra;
+  - dalla scheda Rete si scrive a mano (da 4 a 32 lettere o cifre ASCII, maiuscole e minuscole distinte, `web.ValidPIN`) o si rigenera;
+  - `GET api/session` senza sessione risponde anche `numeric`: la pagina mostra il tastierino numerico per un PIN di sole cifre, la tastiera completa per uno alfanumerico;
   - con il PIN si comanda, ma non si modifica lo show;
   - tentativi errati limitati a 5 al minuto per indirizzo; dopo il quinto la pagina mostra "Riprova tra N s".
 - **Sessione** con cookie (`HttpOnly`, `SameSite=Strict`, `Secure` in HTTPS):
   - il token è casuale (32 byte) e dura 30 giorni dall'ultimo uso;
   - i token sono salvati solo come hash nelle impostazioni, così il telefono resta collegato anche dopo un riavvio dell'app;
-  - rigenerare il PIN chiude tutte le sessioni.
+  - cambiare il PIN (a mano o rigenerandolo) chiude tutte le sessioni.
 - Porta occupata: errore nella scheda Rete e indicatore `WEB` rosso. Il resto dell'app funziona.
 
 ### Protocollo della pagina
@@ -165,7 +167,7 @@ Il server non passa mai alla pagina percorsi dei file, né altro oltre a quanto 
 
 ### La pagina
 
-- **Accesso**: campo PIN a tastierino numerico e "Entra".
+- **Accesso**: campo PIN (tastierino numerico o tastiera completa, secondo il PIN) e "Entra".
 - **Barra in alto**: nome dello show, scelta della collezione (all'inizio quella attiva nell'app; poi la scelta resta della pagina, salvata nel browser), pallino di connessione, indicatore della modalità scena.
 - **Lista delle cue**:
   - per ogni cue numero, nome, durata e una striscia del suo colore;
@@ -198,7 +200,7 @@ Nuova scheda **Rete** nelle impostazioni dell'app, dopo Controllo esterno. In M1
 - attiva (default no);
 - porta (default `7710`, o `7712` in HTTP);
 - interfaccia web senza cifratura (HTTP, default no), con l'avviso;
-- PIN con "Rigenera", che avvisa che i dispositivi collegati dovranno rientrare;
+- PIN modificabile (Invio per confermare) e "Rigenera"; entrambi avvisano che i dispositivi collegati dovranno rientrare;
 - il web può cambiare il volume master (default sì);
 - URL della pagina per ogni indirizzo locale (copiabile) e **QR code** del primo;
 - impronta del certificato (solo in HTTPS);

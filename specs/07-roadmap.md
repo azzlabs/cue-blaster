@@ -25,7 +25,8 @@ Le versioni fino alla 1.2.0 sono state assegnate dopo, quando il versioning auto
 | 1.1.1 | M11f, M11g — slideshow, cue MIDI; stop audio e stop visivi, rotella sui cursori | build del 18/12 |
 | 1.2.0 | M11h — interfaccia web, spostamento del playhead dal web | build del 19/12 |
 | 1.2.1 | Correzioni su Windows (avvisi MIDI, crash con le finestre di uscita chiuse); versioning automatico | 26/12 |
-| 1.3.0 | M12 — Protocollo e master | da fare |
+| 1.3.0 | Interfaccia web dal menu Strumenti (avvio, arresto, stato e PIN), PIN scelto a mano; impostazioni con schede su una riga, menu e UI più compatti; reattività su Windows | 27/12 |
+| 1.4.0 | M12 — Protocollo e master | da fare |
 | **2.0.0** | M13 — Interfaccia slave: la v2 è usabile | da fare |
 | 2.1.0 | M14 — Preview audio sullo slave | da fare |
 | 2.2.0 | M15 — Streaming audio | da fare |
@@ -283,7 +284,7 @@ Dettagli in [09](09-rete.md). Il nucleo a comandi della v1 è il prerequisito. M
 
 ### M12 — Protocollo e master
 
-Versione **1.3.0**
+Versione **1.4.0**
 
 - Server di rete nel master: TLS con il certificato della M11h, annuncio mDNS, abbinamento con PIN e token, revoca.
 - WebSocket di controllo: hello/welcome, snapshot, comandi, modifiche con versione, eventi, errori; stato live a 30 Hz.
