@@ -27,7 +27,7 @@
 | App settings      | `fyne.Preferences`                                   | Audio device, buffer, recent files, theme                                                     |
 | Tests             | `go test`, `testify` optional                        | The engine is tested with offline rendering (no device)                                       |
 | Lint              | `golangci-lint`                                      |                                                                                               |
-| Packages          | `fyne package` (`scripts/package.sh`)                | Universal `.app` for macOS (ad-hoc signed), `.exe` for Windows, tarball and AppImage for Linux. Each system is built on its own GitHub Actions runner (`release.yml`, on `vX.Y.Z` tags) |
+| Packages          | `fyne package` (`scripts/package.sh`)                | Universal `.app` for macOS (ad-hoc signed), `.exe` for Windows, tarball and AppImage for Linux. Each system is built on its own GitHub Actions runner (`release.yml`, on `vX.Y.Z` tags). Every package includes `LICENSE` (GPL-3.0-or-later); the copyright notice is in `Info.plist` (macOS) and the license in the AppStream metadata (Linux) |
 
 ## Repository layout
 

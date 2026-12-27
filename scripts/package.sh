@@ -96,6 +96,12 @@ package() { # $1 = system for fyne
 	info "product: $(cd "$work" && ls -d -- * | tr '\n' ' ')"
 }
 
+# License (GPL-3.0-or-later): a copy of LICENSE goes into every package, and
+# the copyright notice into the metadata each system shows.
+license="$root/LICENSE"
+copyright="Copyright © 2026 azzlabs. Free software under the GNU GPL v3 or later."
+[[ -f "$license" ]] || { echo "LICENSE not found in $root" >&2; exit 1; }
+
 # size FILE: readable size (du is available everywhere, macOS too).
 size() { du -h "$1" | cut -f1; }
 
@@ -105,6 +111,10 @@ Darwin)
 	app="$work/$name.app"
 	step "Info.plist: music category"
 	plutil -replace LSApplicationCategoryType -string public.app-category.music "$app/Contents/Info.plist"
+	step "License: Info.plist copyright and LICENSE.txt in Contents/Resources"
+	plutil -replace NSHumanReadableCopyright -string "$copyright" "$app/Contents/Info.plist"
+	mkdir -p "$app/Contents/Resources"
+	cp "$license" "$app/Contents/Resources/LICENSE.txt"
 	info "binary architectures: $(lipo -archs "$app/Contents/MacOS/"* 2>/dev/null || echo '?')"
 	if [[ -n "$vlc_dir" ]]; then
 		fw="$app/Contents/Frameworks"
@@ -128,7 +138,12 @@ Darwin)
 	out="$dist/CueBlaster-$version-macos.zip"
 	step "Archive $(basename "$out")"
 	rm -f "$out"
-	ditto -c -k --keepParent "$app" "$out"
+	# The zip holds the app and, next to it, LICENSE.txt.
+	zipdir="$work/zip"
+	mkdir -p "$zipdir"
+	mv "$app" "$zipdir/"
+	cp "$license" "$zipdir/LICENSE.txt"
+	(cd "$zipdir" && ditto -c -k . "$out")
 	info "$out ($(size "$out"))"
 	;;
 MINGW* | MSYS* | CYGWIN*)
@@ -167,6 +182,7 @@ MINGW* | MSYS* | CYGWIN*)
 	else
 		warn "objdump not found, check skipped (pacman -S mingw-w64-ucrt-x86_64-binutils)"
 	fi
+	cp "$license" "$dir/LICENSE.txt"
 	if [[ -n "$vlc_dir" ]]; then
 		step "libVLC in vlc/ (from $vlc_dir)"
 		"$root/scripts/bundle-vlc.sh" "$vlc_dir" "$dir/vlc"
@@ -197,6 +213,12 @@ Linux)
 	fi
 	info "binary: ${bin#"$work/tar/"} ($(size "$bin"))"
 	cp "$bin" "$appdir/usr/bin/cueblaster"
+	# LICENSE in the tarball (next to Makefile and usr/) and in the AppImage.
+	cp "$license" "$work/tar/LICENSE"
+	tar -cJf "$out" -C "$work/tar" Makefile usr LICENSE
+	info "$out repacked with LICENSE ($(size "$out"))"
+	mkdir -p "$appdir/usr/share/licenses/cueblaster"
+	cp "$license" "$appdir/usr/share/licenses/cueblaster/LICENSE"
 	cp "$src/Icon.png" "$appdir/cueblaster.png"
 	# The .desktop name is the AppStream ID (the same as FyneApp.toml): the
 	# metadata in usr/share/metainfo must have the same name.
@@ -225,6 +247,7 @@ Linux)
 		<component type="desktop-application">
 		  <id>$appid</id>
 		  <metadata_license>CC0-1.0</metadata_license>
+		  <project_license>GPL-3.0-or-later</project_license>
 		  <name>$name</name>
 		  <summary>Cue player for theatre shows and live events</summary>
 		  <summary xml:lang="it">Riproduttore di cue audio e video per spettacoli ed eventi</summary>

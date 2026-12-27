@@ -94,6 +94,7 @@ Main features:
 | 27  | Cue groups        | `with` (the next one starts together, with a delay) plus visual **chains** in the list; no container cue (⏭ Phase 2). Cues from the same launch do not stop each other through exclusivity. |
 | 28  | Preview           | A second device with its own engine: test listening, **start in phones** and **room in phones** (copy of the mix with drift correction). Device in the app settings. |
 | 29  | External control  | **MIDI** (gomidi + rtmidi via cgo) and **OSC** (UDP, our own decoding), inbound; from M11g a **MIDI output** for MIDI cues (one message per cue, instantaneous, output chosen in the app settings). Per-cue MIDI triggers with per-cue behavior (restart / stop / hold); global commands mapped in the app. Per-cue keyboard hotkeys in ⏭ Phase 2. |
+| 30  | License           | **GPL-3.0-or-later**, copyright azzlabs. GPLv2 is not possible: `purego` and `go-mp3` are Apache 2.0. libVLC (LGPL 2.1+) is bundled unmodified with its notice. |
 
 ## Open decisions
 

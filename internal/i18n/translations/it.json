@@ -1,6 +1,6 @@
 {
   "app.title": "Cue Blaster",
-  "app.about": "Riproduttore musicale e cue launcher.\nVersione %s",
+  "app.about": "Riproduttore musicale e cue launcher.\nVersione %s\n\nCopyright (C) 2026 azzlabs\nSoftware libero sotto la licenza GNU GPL versione 3 o successiva, senza alcuna garanzia.",
   "menu.show": "Show",
   "menu.show.new": "Nuovo show",
   "menu.show.open": "Apri…",

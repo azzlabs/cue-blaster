@@ -37,3 +37,11 @@ make icon                         # regenerate the icon from assets/icon.svg
 The `fyne` command is installed with `go install fyne.io/tools/cmd/fyne@v1.7.5` (the same version used by CI). Packages for all systems are built on GitHub Actions: a `vX.Y.Z` tag creates the release with the packages attached. The version (`major.minor.patch`) comes from the `VERSION` file plus the number of commits since: see [docs/en/building.md](docs/en/building.md#version).
 
 libVLC is loaded at runtime (no headers or libraries needed to build): during development it is looked up in the VLC installation (`/Applications/VLC.app`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`) or in the folder given by `CUEBLASTER_LIBVLC`. The packages include it with only the plugins listed in `scripts/vlc-plugins.txt`: `make package` takes it from `VLC_DIR` (downloadable with `scripts/fetch-vlc.sh <folder>`, with pinned version and checksum) or from `/Applications/VLC.app`.
+
+## License
+
+Copyright (C) 2026 azzlabs
+
+Cue Blaster is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but without any warranty. See [LICENSE](LICENSE).
+
+The macOS and Windows packages include libVLC and some of its plugins, distributed unmodified under the GNU LGPL 2.1 or later (see `VLC-NOTICE.txt` next to the library). The Go libraries the app is built with keep their own licenses (MIT, BSD, ISC, Apache 2.0, public domain), all compatible with the GPLv3.
