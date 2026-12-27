@@ -1,5 +1,5 @@
 // Package loudness misura il loudness integrato (ITU-R BS.1770-4) e il true
-// peak di un segnale stereo (vedi specs/06-dinamica-livellamento.md#analisi-loudness).
+// peak di un segnale stereo (vedi specs/06-dynamics-and-leveling.md#loudness-analysis).
 //
 // La misura riguarda il segnale come lo riproduce l'app: il decoder porta
 // tutto in stereo (un file mono finisce su L e R a −3 dB), quindi il loudness

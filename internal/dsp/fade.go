@@ -2,7 +2,7 @@ package dsp
 
 import "math"
 
-// Curve è la forma di una dissolvenza (vedi specs/03-motore-audio.md#curve-di-dissolvenza).
+// Curve è la forma di una dissolvenza (vedi specs/03-audio-engine.md#fade-curves).
 type Curve uint8
 
 // Curve disponibili.

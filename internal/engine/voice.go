@@ -53,7 +53,7 @@ func (r EndReason) String() string {
 	return [...]string{"fine", "stop", "stop secco", "errore", "rifiutata"}[r]
 }
 
-// Durate delle micro-rampe (vedi specs/03-motore-audio.md#comandi).
+// Durate delle micro-rampe (vedi specs/03-audio-engine.md#commands).
 const (
 	cutRampSeconds   = 0.005
 	pauseRampSeconds = 0.020

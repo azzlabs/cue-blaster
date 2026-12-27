@@ -42,7 +42,7 @@ type vlc struct {
 }
 
 // loadVLC trova e carica libVLC. La cartella si può forzare con
-// CUEBLASTER_LIBVLC (vedi specs/08-video.md#motore-video-libvlc).
+// CUEBLASTER_LIBVLC (vedi specs/08-video.md#video-engine-libvlc).
 func loadVLC() (*vlc, string, error) {
 	handle, where, err := openLibVLC(os.Getenv("CUEBLASTER_LIBVLC"))
 	if err != nil {

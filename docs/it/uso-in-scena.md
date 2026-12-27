@@ -2,14 +2,14 @@
 
 ## Prima di andare in scena
 
-- [ ] Show salvato, aperto dalla sua cartella, nessuna cue rossa (file mancante o danneggiato).
-- [ ] **Audio → Dispositivo di uscita** sulla scheda giusta; **Tono di prova** arriva all'impianto.
-- [ ] Volume della sala (**Sala**, in basso) regolato con l'impianto acceso.
-- [ ] Le cue sono livellate (sezione **Loudness** dell'inspector) e i tagli ascoltati.
-- [ ] Playhead sulla prima cue di ogni collezione che userai con GO.
-- [ ] Con immagini o video: finestre di uscita sugli schermi giusti e a tutto schermo (vedi [Immagini e video](immagini-e-video.md#in-scena)).
-- [ ] **Riproduzione → Blocca modifiche** attivo.
-- [ ] Sul computer: notifiche disattivate (modalità Non disturbare), stop della sospensione e dello screensaver, altre app chiuse, alimentatore collegato.
+- Show salvato, aperto dalla sua cartella, nessuna cue rossa (file mancante o danneggiato).
+- **Audio → Dispositivo di uscita** sulla scheda giusta; **Tono di prova** arriva all'impianto.
+- Volume della sala (**Sala**, in basso) regolato con l'impianto acceso.
+- Le cue sono livellate (sezione **Loudness** dell'inspector) e i tagli ascoltati.
+- Playhead sulla prima cue di ogni collezione che userai con GO.
+- Con immagini o video: finestre di uscita sugli schermi giusti e a tutto schermo (vedi [Immagini e video](immagini-e-video.md#in-scena)).
+- **Riproduzione → Blocca modifiche** attivo.
+- Sul computer: notifiche disattivate (modalità Non disturbare), stop della sospensione e dello screensaver, altre app chiuse, alimentatore collegato.
 
 ## Modalità scena
 

@@ -3,7 +3,7 @@ package dsp
 import "math"
 
 // CompParams sono i parametri di un compressore (vedi
-// specs/06-dinamica-livellamento.md#compressore-per-cue).
+// specs/06-dynamics-and-leveling.md#per-cue-compressor).
 type CompParams struct {
 	ThresholdDB float64 // −60 … 0
 	Ratio       float64 // 1 … 20 (20 = ∞)

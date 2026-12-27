@@ -10,7 +10,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Playhead, GO e concatenazione (vedi specs/04-cue-riproduzione.md).
+// Playhead, GO e concatenazione (vedi specs/04-cues-and-playback.md).
 
 // ErrEndOfList indica un GO con il playhead oltre l'ultima cue.
 var ErrEndOfList = i18n.NewError("err.end_of_list")
@@ -179,7 +179,7 @@ func (p *player) followNextLocked(cueID string) (warn string) {
 
 // triggerLocked è la pressione (o il rilascio) del trigger delle cue ids,
 // ognuna con il suo comportamento (vedi
-// specs/10-controllo-esterno.md#trigger-delle-cue). Le cue che partono alla
+// specs/10-external-control.md#cue-triggers). Le cue che partono alla
 // stessa pressione sono un solo lancio.
 func (p *player) triggerLocked(ids []string, release bool) error {
 	if !release && p.launch == 0 {

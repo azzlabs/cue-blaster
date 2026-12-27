@@ -18,7 +18,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/web"
 )
 
-// Scheda "Rete" delle impostazioni (vedi specs/09-rete.md#scheda-rete).
+// Scheda "Rete" delle impostazioni (vedi specs/09-network.md#network-tab).
 func (s *settingsWindow) network() fyne.CanvasObject {
 	w := s.m.web
 	enable := s.check(i18n.T("web.enabled"), prefWebEnabled, false, nil)

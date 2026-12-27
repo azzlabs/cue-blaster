@@ -20,7 +20,7 @@ import (
 )
 
 // Scheda "Controllo esterno" delle impostazioni (vedi
-// specs/10-controllo-esterno.md#impostazioni).
+// specs/10-external-control.md#settings).
 func (s *settingsWindow) external() fyne.CanvasObject {
 	x := s.m.ext
 	return container.NewVBox(
@@ -79,7 +79,7 @@ func (s *settingsWindow) midiPorts(x *external) fyne.CanvasObject {
 }
 
 // midiOutput è la scelta dell'uscita delle cue MIDI (vedi
-// specs/10-controllo-esterno.md#uscita-midi), per nome.
+// specs/10-external-control.md#midi-output), per nome.
 func (s *settingsWindow) midiOutput(x *external) fyne.CanvasObject {
 	none := i18n.T("ext.midi_out_none")
 	sel := widget.NewSelect(nil, nil)

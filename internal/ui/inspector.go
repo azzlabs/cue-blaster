@@ -27,7 +27,7 @@ const (
 
 var curveNames = []string{"equal_power", "linear", "exponential"}
 
-// inspectorPanel modifica le cue selezionate (vedi specs/05-interfaccia.md#inspector).
+// inspectorPanel modifica le cue selezionate (vedi specs/05-interface.md#inspector).
 // Con più cue selezionate mostra solo i campi comuni; un campo con valori
 // diversi resta vuoto.
 type inspectorPanel struct {

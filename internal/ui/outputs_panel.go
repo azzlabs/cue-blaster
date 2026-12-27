@@ -18,7 +18,7 @@ import (
 )
 
 // outputsPanel è la scheda "Uscite video" della barra laterale (vedi
-// specs/08-video.md#pannello-uscite-video).
+// specs/08-video.md#video-outputs-panel).
 type outputsPanel struct {
 	m     *MainWindow
 	list  *fyne.Container
@@ -214,7 +214,7 @@ func (o *outputs) propertiesDialog(id string) {
 		fd.Show()
 	})
 	clearBG := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() { setBG("") })
-	// Inquadratura predefinita delle cue (vedi specs/08-video.md#inquadratura-e-luminosità).
+	// Inquadratura predefinita delle cue (vedi specs/08-video.md#framing-and-brightness).
 	cur := look.FramingOrDefault()
 	posX, posY, zoom := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
 	setFraming := func(f show.Framing) {

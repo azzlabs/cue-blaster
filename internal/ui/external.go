@@ -15,7 +15,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Controllo esterno: MIDI e OSC (vedi specs/10-controllo-esterno.md).
+// Controllo esterno: MIDI e OSC (vedi specs/10-external-control.md).
 
 // Preferenze del controllo esterno.
 const (

@@ -1,4 +1,4 @@
-// Comando spike-video: prototipo usa e getta di M0 (vedi specs/07-roadmap.md#m0--fondamenta).
+// Comando spike-video: prototipo usa e getta di M0 (vedi specs/07-roadmap.md#m0--foundations).
 //
 // Verifica che libVLC, caricata a runtime, disegni dentro una finestra Fyne
 // tramite l'handle nativo, e che la finestra si possa mettere senza bordi, a

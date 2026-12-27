@@ -2,7 +2,7 @@ package core
 
 import "github.com/azzlabs/cue-blaster/internal/show"
 
-// Comandi del nucleo (vedi specs/01-architettura.md#nucleo-a-comandi). Sono
+// Comandi del nucleo (vedi specs/01-architecture.md#command-core). Sono
 // struct serializzabili: in v2 arrivano anche dalla rete.
 
 // Command è un'azione eseguibile dal nucleo.
@@ -100,7 +100,7 @@ type AddSlideshow struct {
 }
 
 // AddMIDICue aggiunge una cue MIDI con il messaggio predefinito (vedi
-// specs/10-controllo-esterno.md#cue-midi-m11g), dopo AfterCueID (vuoto = in fondo).
+// specs/10-external-control.md#midi-cues-m11g), dopo AfterCueID (vuoto = in fondo).
 type AddMIDICue struct {
 	CollectionID string `json:"collection_id"`
 	AfterCueID   string `json:"after_cue_id"`
@@ -455,14 +455,14 @@ type StartCue struct {
 
 // TriggerCues è la pressione (o, con Release, il rilascio) del trigger delle
 // cue IDs, ognuna con il suo trigger_mode. Le cue che partono insieme sono
-// un solo lancio (vedi specs/10-controllo-esterno.md#trigger-delle-cue).
+// un solo lancio (vedi specs/10-external-control.md#cue-triggers).
 type TriggerCues struct {
 	IDs     []string `json:"ids"`
 	Release bool     `json:"release,omitempty"`
 }
 
 // TogglePreviewCue avvia la cue in cuffia (preascolto) o, se ci sta già
-// suonando, la ferma (vedi specs/04-cue-riproduzione.md#avvio-in-cuffia).
+// suonando, la ferma (vedi specs/04-cues-and-playback.md#start-in-phones).
 type TogglePreviewCue struct {
 	ID string `json:"id"`
 }

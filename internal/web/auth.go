@@ -17,7 +17,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// PIN e sessioni (vedi specs/09-rete.md#server-e-sicurezza).
+// PIN e sessioni (vedi specs/09-network.md#server-and-security).
 
 const (
 	cookieName    = "cueblaster_session"

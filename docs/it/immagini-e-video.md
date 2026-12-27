@@ -84,10 +84,10 @@ Posizione, schermo, bordi e tutto schermo delle finestre si salvano nello show: 
 
 Prima dello spettacolo:
 
-- [ ] Finestre aperte sugli schermi giusti (**Identifica**), a tutto schermo.
-- [ ] Ogni cue video provata almeno una volta sul proiettore.
-- [ ] Nessuna cue in "Estrazione audio".
-- [ ] Sospensione e screensaver disattivati anche per gli schermi esterni.
+- Finestre aperte sugli schermi giusti (**Identifica**), a tutto schermo.
+- Ogni cue video provata almeno una volta sul proiettore.
+- Nessuna cue in "Estrazione audio".
+- Sospensione e screensaver disattivati anche per gli schermi esterni.
 
 ## La cache dei media
 

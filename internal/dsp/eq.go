@@ -2,7 +2,7 @@ package dsp
 
 import "math"
 
-// EQ grafico a 10 bande d'ottava (vedi specs/06-dinamica-livellamento.md#eq-grafico).
+// EQ grafico a 10 bande d'ottava (vedi specs/06-dynamics-and-leveling.md#graphic-eq).
 
 // EQBands sono le frequenze centrali delle bande (ISO, ottave).
 var EQBands = [EQBandCount]float64{31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}

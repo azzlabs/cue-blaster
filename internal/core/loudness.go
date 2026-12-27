@@ -18,7 +18,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Analisi loudness e livellamento (vedi specs/06-dinamica-livellamento.md).
+// Analisi loudness e livellamento (vedi specs/06-dynamics-and-leveling.md).
 
 const (
 	// MaxLevelGainDB è il guadagno massimo applicato dal livellamento.

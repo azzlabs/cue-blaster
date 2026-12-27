@@ -12,7 +12,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Uscita MIDI per le cue MIDI (vedi specs/10-controllo-esterno.md#cue-midi-m11g).
+// Uscita MIDI per le cue MIDI (vedi specs/10-external-control.md#midi-cues-m11g).
 
 // ErrNoMIDIOutput: nessuna uscita MIDI scelta, o quella scelta non c'è.
 var ErrNoMIDIOutput = i18n.NewError("err.no_midi_output")

@@ -13,7 +13,7 @@ import (
 )
 
 // PrerollSeconds è la durata decodificata in anticipo per l'avvio istantaneo
-// (vedi specs/01-architettura.md#avvio-rapido-delle-cue).
+// (vedi specs/01-architecture.md#fast-cue-start).
 const PrerollSeconds = 3.0
 
 // StallSeconds: una voce che resta senza dati per questo tempo (lettura

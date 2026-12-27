@@ -1,4 +1,4 @@
-// Package core è il nucleo a comandi (vedi specs/01-architettura.md#nucleo-a-comandi):
+// Package core è il nucleo a comandi (vedi specs/01-architecture.md#command-core):
 // possiede lo show e lo stato di riproduzione, esegue i comandi in ordine e
 // pubblica eventi. L'interfaccia non tocca mai direttamente modello e motore.
 package core

@@ -35,7 +35,7 @@ type visualSection struct {
 	fitVals  []string
 	root     fyne.CanvasObject
 
-	// Inquadratura e luminosità (vedi specs/08-video.md#inquadratura-e-luminosità).
+	// Inquadratura e luminosità (vedi specs/08-video.md#framing-and-brightness).
 	posX, posY, zoom *wheelEntry
 	resetFraming     *widget.Button
 	framingHint      fyne.CanvasObject

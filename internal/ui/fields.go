@@ -108,7 +108,7 @@ func formatNumber(v float64, decimals int) string {
 // fieldEntry è un campo dell'inspector che applica il valore con Invio o
 // uscendo dal campo, sulle cue che erano selezionate quando lo si è
 // modificato. Esc lascia il campo e manda comunque lo stop di tutto
-// (specs/05-interfaccia.md: Esc funziona sempre).
+// (specs/05-interface.md: Esc funziona sempre).
 type fieldEntry struct {
 	widget.Entry
 	ids      []string // cue a cui applicare la modifica

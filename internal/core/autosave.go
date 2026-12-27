@@ -8,7 +8,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Salvataggio di recupero (vedi specs/01-architettura.md#requisiti-non-funzionali):
+// Salvataggio di recupero (vedi specs/01-architecture.md#non-functional-requirements):
 // ogni AutosaveInterval, se ci sono modifiche non salvate, lo show viene
 // scritto accanto al suo file come <nome>.cueshow.autosave (per uno show senza
 // titolo, nel file indicato con SetUntitledAutosave). Il file si cancella

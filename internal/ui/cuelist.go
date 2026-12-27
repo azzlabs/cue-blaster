@@ -430,7 +430,7 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 // ---------------------------------------------------------------- catene
 
 // chainPos è la posizione di una cue nella sua catena (vedi
-// specs/04-cue-riproduzione.md#catene).
+// specs/04-cues-and-playback.md#chains).
 type chainPos int
 
 const (

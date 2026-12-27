@@ -13,7 +13,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Cue MIDI (vedi specs/10-controllo-esterno.md#cue-midi-m11g): una traccia
+// Cue MIDI (vedi specs/10-external-control.md#midi-cues-m11g): una traccia
 // silenziosa come le immagini; il messaggio parte all'avvio e il Note Off,
 // se c'è, alla fine della voce, qualunque ne sia il motivo.
 

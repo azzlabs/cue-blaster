@@ -7,7 +7,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Impostazioni dell'app (fyne.Preferences), vedi specs/05-interfaccia.md#impostazioni.
+// Impostazioni dell'app (fyne.Preferences), vedi specs/05-interface.md#settings.
 const (
 	// Generale
 	PrefReopenLast   = "general.reopen_last"   // riapre l'ultimo show all'avvio

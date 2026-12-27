@@ -3,7 +3,7 @@ package engine
 import "math"
 
 // Monitor legge una presa e ne somma l'audio a un'altra uscita, con un clock
-// diverso (vedi specs/03-motore-audio.md#sala-in-cuffia). Tiene il ring
+// diverso (vedi specs/03-audio-engine.md#room-in-phones). Tiene il ring
 // buffer intorno a un riempimento obiettivo con un ricampionamento lineare
 // il cui rapporto viene corretto (entro ±0,5 %) sul riempimento medio. Se il
 // buffer si svuota o trabocca riparte dall'obiettivo con una breve

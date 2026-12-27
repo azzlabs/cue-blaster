@@ -3,7 +3,7 @@
 // dispositivo). Formati: WAV, MP3, FLAC, OGG Vorbis.
 //
 // Le sorgenti si aprono da un percorso oppure da un qualsiasi io.ReadSeeker
-// (in v2 lo slave decodifica da HTTP a intervalli, vedi specs/09-rete.md).
+// (in v2 lo slave decodifica da HTTP a intervalli, vedi specs/09-network.md).
 package decode
 
 import (
@@ -34,7 +34,7 @@ const Channels = 2
 const resampleQuality = 6
 
 // monoGain: un file mono viene duplicato su L e R a −3 dB (legge panoramica a
-// potenza costante, vedi specs/03-motore-audio.md#dispositivo).
+// potenza costante, vedi specs/03-audio-engine.md#device).
 var monoGain = math.Pow(10, -3.0/20)
 
 // Format identifica il formato di un file.

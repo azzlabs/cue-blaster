@@ -22,7 +22,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/winctl"
 )
 
-// Finestre di uscita video (vedi specs/08-video.md#finestre-di-uscita-video).
+// Finestre di uscita video (vedi specs/08-video.md#video-output-windows).
 
 const (
 	bringHereW, bringHereH = 640, 360

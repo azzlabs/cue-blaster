@@ -145,7 +145,7 @@ Versions are `major.minor.patch` and are computed by [`scripts/version.sh`](../.
 
 The version depends only on the commit, so packages built on the three systems (locally or in CI) have the same patch. The full git history is needed: in a shallow clone the script stops (`git fetch --unshallow`).
 
-Minor and major don't change by themselves: you edit `VERSION` (for example from `1.3.4` to `1.4.0`) in the same commit as the new feature, and from that commit the patch starts again from 0. The rules on when to do it are in [`CLAUDE.md`](../../CLAUDE.md); the roadmap ([07](../../specs/07-roadmap.md)) gives the version of each milestone.
+Minor and major don't change by themselves: you edit `VERSION` (for example from `1.3.4` to `1.4.0`) in the same commit as the new feature, and from that commit the patch starts again from 0. The rules on when to do it are in [`CLAUDE.md`](../../CLAUDE.md).
 
 - `make run` and `make build` write the version into the binary, with `-dirty` if there are uncommitted changes (for example `1.3.3-dirty`).
 - `make package` uses `PKG_VERSION` (`make package PKG_VERSION=1.3.0`) or the `VERSION` variable if set, otherwise the computed one; the build number comes from `BUILD_NUMBER` or is the computed one.

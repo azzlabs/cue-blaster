@@ -2,14 +2,14 @@
 
 ## Before going on stage
 
-- [ ] Show saved, opened from its folder, no red cues (missing or damaged file).
-- [ ] **Audio → Output device** on the right card; the **Test tone** reaches the PA.
-- [ ] Room volume (**Room**, at the bottom) set with the PA on.
-- [ ] Cues are leveled (inspector **Loudness** section) and trims listened to.
-- [ ] Playhead on the first cue of each collection you'll use with GO.
-- [ ] With images or videos: output windows on the right screens and full screen (see [Images and video](images-and-video.md#on-stage)).
-- [ ] **Playback → Lock editing** on.
-- [ ] On the computer: notifications off (Do Not Disturb), sleep and screensaver disabled, other apps closed, power supply connected.
+- Show saved, opened from its folder, no red cues (missing or damaged file).
+- **Audio → Output device** on the right card; the **Test tone** reaches the PA.
+- Room volume (**Room**, at the bottom) set with the PA on.
+- Cues are leveled (inspector **Loudness** section) and trims listened to.
+- Playhead on the first cue of each collection you'll use with GO.
+- With images or videos: output windows on the right screens and full screen (see [Images and video](images-and-video.md#on-stage)).
+- **Playback → Lock editing** on.
+- On the computer: notifications off (Do Not Disturb), sleep and screensaver disabled, other apps closed, power supply connected.
 
 ## Show mode
 

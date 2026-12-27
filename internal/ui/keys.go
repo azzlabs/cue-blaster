@@ -14,7 +14,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Scorciatoie da tastiera rimappabili (vedi specs/05-interfaccia.md#scorciatoie-da-tastiera).
+// Scorciatoie da tastiera rimappabili (vedi specs/05-interface.md#keyboard-shortcuts).
 //
 // Fyne consegna i tasti in due modi: le combinazioni con Ctrl/Cmd/Alt come
 // scorciatoie (funzionano anche mentre si scrive in un campo), gli altri tasti

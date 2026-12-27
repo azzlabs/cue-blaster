@@ -1,4 +1,4 @@
-/* Cue Blaster — interfaccia web (vedi specs/09-rete.md#la-pagina). */
+/* Cue Blaster — interfaccia web (vedi specs/09-network.md#la-pagina). */
 (function ($) {
   "use strict";
 

@@ -20,7 +20,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Finestra delle impostazioni dell'app (vedi specs/05-interfaccia.md#impostazioni).
+// Finestra delle impostazioni dell'app (vedi specs/05-interface.md#settings).
 // Ogni modifica si applica e si salva subito.
 
 type settingsWindow struct {
@@ -420,7 +420,7 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 }
 
 // previewGroup è il gruppo del preascolto in cuffia nella scheda Audio (vedi
-// specs/03-motore-audio.md#uscite).
+// specs/03-audio-engine.md#outputs).
 func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 	m := s.m
 	device := widget.NewSelect(nil, nil)

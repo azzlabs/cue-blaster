@@ -1,6 +1,6 @@
 // Package waveform calcola e codifica il riepilogo della forma d'onda di un
 // file audio (min/max per blocco), salvato in Analysis.Waveform e disegnato
-// dall'inspector (vedi specs/02-modello-dati.md#analysis).
+// dall'inspector (vedi specs/02-data-model.md#analysis-cache).
 package waveform
 
 import (

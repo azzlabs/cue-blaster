@@ -145,7 +145,7 @@ Le versioni sono `major.minor.patch` e si calcolano con [`scripts/version.sh`](.
 
 La versione dipende solo dal commit, quindi i pacchetti costruiti sui tre sistemi (in locale o in CI) hanno la stessa patch. Serve la storia git completa: in un clone superficiale lo script si ferma (`git fetch --unshallow`).
 
-Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4` a `1.4.0`) nello stesso commit della nuova funzionalità, e da quel commit la patch riparte da 0. Le regole su quando farlo sono in [`CLAUDE.md`](../../CLAUDE.md); la roadmap ([07](../../specs/07-roadmap.md)) indica la versione di ogni milestone.
+Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4` a `1.4.0`) nello stesso commit della nuova funzionalità, e da quel commit la patch riparte da 0. Le regole su quando farlo sono in [`CLAUDE.md`](../../CLAUDE.md).
 
 - `make run` e `make build` scrivono nel binario la versione, con `-dirty` se ci sono modifiche non committate (per esempio `1.3.3-dirty`).
 - `make package` usa `PKG_VERSION` (`make package PKG_VERSION=1.3.0`) o la variabile `VERSION` se impostate, altrimenti quella calcolata; il numero di build viene da `BUILD_NUMBER` o è quello calcolato.

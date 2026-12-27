@@ -84,10 +84,10 @@ Position, screen, borders and full screen of the windows are saved in the show: 
 
 Before the performance:
 
-- [ ] Windows open on the right screens (**Identify**), full screen.
-- [ ] Every video cue tried at least once on the projector.
-- [ ] No cue in "Extracting audio".
-- [ ] Sleep and screensaver disabled for the external screens too.
+- Windows open on the right screens (**Identify**), full screen.
+- Every video cue tried at least once on the projector.
+- No cue in "Extracting audio".
+- Sleep and screensaver disabled for the external screens too.
 
 ## The media cache
 

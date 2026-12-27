@@ -15,7 +15,7 @@ import (
 )
 
 // Barra laterale (Collezioni / Uscite video) e inspector si chiudono: resta
-// una striscia sottile (vedi specs/05-interfaccia.md#layout). Lo stato resta
+// una striscia sottile (vedi specs/05-interface.md#layout). Lo stato resta
 // nelle preferenze. Doppio click sul divisore: chiude o riapre il pannello.
 //
 // Nelle strisce: in alto il pulsante per riaprire e le scorciatoie (un occhio

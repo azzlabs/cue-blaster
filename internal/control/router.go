@@ -30,7 +30,7 @@ type Host interface {
 	SelectCollection(id string)
 }
 
-// Comandi globali mappabili su MIDI (vedi specs/10-controllo-esterno.md#comandi-globali-midi).
+// Comandi globali mappabili su MIDI (vedi specs/10-external-control.md#global-midi-commands).
 // Gli id dei pulsanti sono quelli delle scorciatoie da tastiera.
 var GlobalActions = []string{
 	"go", "stop_all", "cut_all", "stop_audio", "stop_visual", "pause_all", "slide_prev", "slide_next",
@@ -249,7 +249,7 @@ func result(ok string, err error) string {
 
 // ---------------------------------------------------------------- OSC
 
-// HandleOSC esegue un messaggio OSC (vedi specs/10-controllo-esterno.md#indirizzi).
+// HandleOSC esegue un messaggio OSC (vedi specs/10-external-control.md#addresses).
 func (r *Router) HandleOSC(m OSCMessage) {
 	text := m.Address
 	for _, a := range m.Args {

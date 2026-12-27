@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 )
 
-// Tap è la presa di un bus (vedi specs/03-motore-audio.md#prese-sul-bus): il
+// Tap è la presa di un bus (vedi specs/03-audio-engine.md#bus-taps): il
 // thread audio del bus ci copia il mix finale, un solo lettore lo svuota dal
 // proprio thread. È un ring buffer senza lock con un solo scrittore e un solo
 // lettore; se il lettore è lento i blocchi nuovi vengono scartati (e il

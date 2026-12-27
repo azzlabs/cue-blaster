@@ -20,7 +20,7 @@ import (
 )
 
 // Certificato autogenerato dell'interfaccia web (vedi
-// specs/09-rete.md#server-e-sicurezza): ECDSA P-256, 10 anni, con i nomi
+// specs/09-network.md#server-and-security): ECDSA P-256, 10 anni, con i nomi
 // localhost, il nome del computer e gli indirizzi locali.
 
 const (

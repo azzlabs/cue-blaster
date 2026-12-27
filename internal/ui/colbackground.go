@@ -15,7 +15,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Sfondo della collezione (vedi specs/08-video.md#sfondo-della-collezione).
+// Sfondo della collezione (vedi specs/08-video.md#collection-background).
 
 // syncBackdrops mostra sulle finestre lo sfondo della collezione attiva.
 func (o *outputs) syncBackdrops() {

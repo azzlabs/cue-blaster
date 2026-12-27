@@ -16,7 +16,7 @@ import (
 )
 
 // Cache dei media: l'audio estratto dai video (vedi
-// specs/08-video.md#audio-dei-video). Il limite è una preferenza dell'app.
+// specs/08-video.md#video-audio). Il limite è una preferenza dell'app.
 
 const prefCacheLimitGB = "media.cache_limit_gb"
 

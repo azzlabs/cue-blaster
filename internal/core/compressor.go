@@ -11,7 +11,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Compressore per cue (vedi specs/06-dinamica-livellamento.md#compressore-per-cue).
+// Compressore per cue (vedi specs/06-dynamics-and-leveling.md#per-cue-compressor).
 
 // DefaultCompressor è il compressore di una cue appena attivato.
 func DefaultCompressor() show.Compressor {

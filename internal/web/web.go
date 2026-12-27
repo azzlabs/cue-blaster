@@ -1,5 +1,5 @@
 // Package web è l'interfaccia web per tablet e telefoni (vedi
-// specs/09-rete.md#interfaccia-web-m11h): un server HTTPS (o HTTP) con PIN e
+// specs/09-network.md#web-interface-m11h): un server HTTPS (o HTTP) con PIN e
 // sessioni, una pagina statica incorporata e un WebSocket con lo stato dello
 // show e i comandi di riproduzione.
 package web

@@ -17,7 +17,7 @@ import (
 )
 
 // midiSection è la sezione "MIDI" dell'inspector delle cue MIDI (vedi
-// specs/10-controllo-esterno.md#cue-midi-m11g).
+// specs/10-external-control.md#midi-cues-m11g).
 type midiSection struct {
 	p        *inspectorPanel
 	typ      *widget.Select

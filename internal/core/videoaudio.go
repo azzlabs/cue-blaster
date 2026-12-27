@@ -12,7 +12,7 @@ import (
 )
 
 // Audio dei video: estratto in background nella cache dei media e usato come
-// traccia audio della cue (vedi specs/08-video.md#audio-dei-video).
+// traccia audio della cue (vedi specs/08-video.md#video-audio).
 
 // ErrVideoUnavailable indica che i video non si possono riprodurre (libVLC
 // non c'è).

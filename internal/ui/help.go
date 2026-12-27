@@ -18,7 +18,7 @@ import (
 )
 
 // Finestra Guida (menu Aiuto): le guide di docs/, incorporate nel binario,
-// con indice, ricerca e link interni (vedi specs/05-interfaccia.md#guida).
+// con indice, ricerca e link interni (vedi specs/05-interface.md#guide).
 
 // helpDoc è una guida divisa in paragrafi (uno per titolo "##").
 type helpDoc struct {

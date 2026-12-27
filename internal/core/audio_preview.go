@@ -10,7 +10,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Preascolto in cuffia (vedi specs/03-motore-audio.md#uscite): un secondo
+// Preascolto in cuffia (vedi specs/03-audio-engine.md#outputs): un secondo
 // dispositivo con il suo motore, il suo volume master e il suo limiter, più la
 // copia facoltativa del mix della sala.
 

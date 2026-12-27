@@ -11,7 +11,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/web"
 )
 
-// Interfaccia web (vedi specs/09-rete.md#interfaccia-web-m11h).
+// Interfaccia web (vedi specs/09-network.md#web-interface-m11h).
 
 // Preferenze dell'interfaccia web.
 const (

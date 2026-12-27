@@ -315,7 +315,7 @@ func (p *player) startVisualLocked(q *show.Cue) {
 
 // NextVisuals restituisce le cue video sotto il playhead delle collezioni
 // (pronte e non in riproduzione): le finestre libere le pre-caricano, così
-// il GO deve solo sbloccarle (vedi specs/08-video.md#sincronizzazione).
+// il GO deve solo sbloccarle (vedi specs/08-video.md#synchronization).
 func (c *Core) NextVisuals() []VisualState {
 	c.mu.Lock()
 	defer c.mu.Unlock()

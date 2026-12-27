@@ -1,5 +1,5 @@
 // Package mediacache gestisce la cache dei media derivati, cioè l'audio
-// estratto dai video (vedi specs/08-video.md#audio-dei-video): un WAV per
+// estratto dai video (vedi specs/08-video.md#video-audio): un WAV per
 // file sorgente, identificato da percorso assoluto, dimensione e data, con un
 // limite di spazio oltre il quale si eliminano i file usati meno di recente.
 package mediacache

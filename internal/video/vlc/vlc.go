@@ -1,6 +1,6 @@
 // Package vlc contiene i binding minimi di libVLC 3.0.x, caricata a runtime
 // con purego: niente header né cgo, e senza la libreria l'app funziona lo
-// stesso (vedi specs/08-video.md#motore-video-libvlc).
+// stesso (vedi specs/08-video.md#video-engine-libvlc).
 package vlc
 
 import (

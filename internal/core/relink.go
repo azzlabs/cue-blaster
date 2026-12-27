@@ -14,7 +14,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Ricollegamento dei file mancanti (vedi specs/02-modello-dati.md#regole).
+// Ricollegamento dei file mancanti (vedi specs/02-data-model.md#show-file).
 
 // relinkMaxEntries limita la scansione di cartelle molto grandi (es. il disco
 // intero scelto per sbaglio).

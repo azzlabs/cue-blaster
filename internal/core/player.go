@@ -74,7 +74,7 @@ type player struct {
 	mixer     Mixer
 	gen       int
 	stopWatch chan struct{}
-	// Lanci (vedi specs/04-cue-riproduzione.md#esclusività): un avvio da GO,
+	// Lanci (vedi specs/04-cues-and-playback.md#exclusivity): un avvio da GO,
 	// avvio diretto o controllo esterno più le cue che fa partire per
 	// concatenazione. Le cue dello stesso lancio non si fermano tra loro.
 	launch    uint64                    // lancio in corso (0 = nessuno)
@@ -593,7 +593,7 @@ func (p *player) startLocked(cueID string) error {
 }
 
 // exclusiveVictimsLocked restituisce le cue attive da fermare quando parte q
-// (vedi specs/04-cue-riproduzione.md#esclusività): tutte se q ferma le altre,
+// (vedi specs/04-cues-and-playback.md#exclusivity): tutte se q ferma le altre,
 // altrimenti quelle che si fermano quando ne parte un'altra. Si fermano con
 // il loro fade-out (e la loro concatenazione è annullata). Le cue dello
 // stesso lancio (concatenazione) sono escluse.

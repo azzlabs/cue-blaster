@@ -7,7 +7,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 )
 
-// Colori di stato condivisi (vedi specs/05-interfaccia.md#tema).
+// Colori di stato condivisi (vedi specs/05-interface.md#theme).
 var (
 	ColorPlaying  = color.NRGBA{R: 0x22, G: 0xc5, B: 0x5e, A: 0xff} // verde
 	ColorFading   = color.NRGBA{R: 0xea, G: 0xb3, B: 0x08, A: 0xff} // giallo

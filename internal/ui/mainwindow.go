@@ -52,7 +52,7 @@ type PreviewInfo interface {
 	Status() (name string, rate int, ok bool)
 }
 
-// MainWindow è la finestra principale (vedi specs/05-interfaccia.md#layout).
+// MainWindow è la finestra principale (vedi specs/05-interface.md#layout).
 type MainWindow struct {
 	app     fyne.App
 	win     fyne.Window
@@ -581,7 +581,7 @@ func (m *MainWindow) addPaths(paths []string) {
 }
 
 // addMIDICue aggiunge una cue MIDI dopo la selezionata (vedi
-// specs/10-controllo-esterno.md#cue-midi-m11g).
+// specs/10-external-control.md#midi-cues-m11g).
 func (m *MainWindow) addMIDICue() {
 	if m.colID != "" {
 		m.exec(core.AddMIDICue{CollectionID: m.colID, AfterCueID: m.selCueID})

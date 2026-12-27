@@ -21,7 +21,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Compressore e limiter nella UI (vedi specs/06-dinamica-livellamento.md).
+// Compressore e limiter nella UI (vedi specs/06-dynamics-and-leveling.md).
 
 // ---------------------------------------------------------------- meter di riduzione
 

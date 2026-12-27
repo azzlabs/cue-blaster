@@ -1,6 +1,6 @@
 // Package winctl gestisce schermi e finestre native dove Fyne non arriva:
 // elenco degli schermi, posizione e dimensioni delle finestre, bordi (vedi
-// specs/08-video.md#note-tecniche-e-rischi).
+// specs/08-video.md#technical-notes-and-risks).
 //
 // Le coordinate sono globali, con l'origine in alto a sinistra dello schermo
 // principale, nelle unità del sistema (punti su macOS, pixel su Windows e
@@ -75,7 +75,7 @@ func Centered(s Screen, w, h int) Rect {
 // uscita: un contenitore nero grande quanto la finestra (nascosto quando non
 // c'è un visivo, così si vede il contenuto della finestra) con dentro la
 // vista del video, posizionata in frazioni della finestra (vedi
-// specs/08-video.md#inquadratura-e-luminosità). Le parti fuori dalla
+// specs/08-video.md#framing-and-brightness). Le parti fuori dalla
 // finestra vengono tagliate.
 //
 // Va creata e usata dal thread principale (quello della UI). Dopo Close i

@@ -10,6 +10,6 @@ Cue Blaster is an audio cue player (also for images and videos) for shows and ev
 6. [External control](external-control.md): cues and commands on MIDI controllers, OSC messages, monitor.
 7. [Web interface](web-interface.md): fire cues from a phone or tablet, with PIN, GO, stop and volume.
 
-To build from source and make the packages: [Building](building.md). The technical specifications (in Italian) are in [specs/](../../specs/README.md).
+To build from source and make the packages: [Building](building.md).
 
 These guides are also available [in Italian](../it/README.md).

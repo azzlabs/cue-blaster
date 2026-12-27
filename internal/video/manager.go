@@ -27,7 +27,7 @@ const TickRate = 60
 const identifyTime = 3 * time.Second
 
 // Sincronizzazione del video sul clock audio (vedi
-// specs/08-video.md#sincronizzazione).
+// specs/08-video.md#synchronization).
 const (
 	syncEvery   = 500 * time.Millisecond
 	syncOK      = 40.0  // ms: scarto tollerato
@@ -71,7 +71,7 @@ type Renderer interface {
 // View è la superficie della finestra di uscita in cui disegna il renderer
 // (winctl.VideoView, con le chiamate portate sul thread della UI): il
 // gestore la sposta secondo l'inquadratura e la mostra solo quando c'è un
-// visivo (vedi specs/08-video.md#inquadratura-e-luminosità).
+// visivo (vedi specs/08-video.md#framing-and-brightness).
 type View interface {
 	// Handle è l'handle nativo per il renderer (0 = non disponibile).
 	Handle() uintptr
@@ -300,7 +300,7 @@ func (m *Manager) SetRenderer(newRenderer func(native uintptr) (Renderer, error)
 
 // SetMirrors imposta le finestre specchio (specchio → originale): uno
 // specchio mostra quello che va sull'originale, con il suo player
-// sincronizzato per conto suo (vedi specs/08-video.md#uscite-specchio-m11e).
+// sincronizzato per conto suo (vedi specs/08-video.md#mirror-outputs-m11e).
 func (m *Manager) SetMirrors(mirrors map[string]string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -333,7 +333,7 @@ func (m *Manager) SetBackground(id string, has bool) {
 const backdropFade = 1.0 // s (metà salita, come per un cambio di visivo)
 
 // SetBackdrops imposta gli sfondi della collezione attiva, per finestra
-// (vedi specs/08-video.md#sfondo-della-collezione): si vedono quando sulla
+// (vedi specs/08-video.md#collection-background): si vedono quando sulla
 // finestra non c'è nessuna cue visiva.
 func (m *Manager) SetBackdrops(bs []core.Backdrop) {
 	m.mu.Lock()
@@ -632,7 +632,7 @@ func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 }
 
 // preload pre-carica il video della prossima cue su una finestra libera e lo
-// ferma sul punto di inizio, al nero (vedi specs/08-video.md#sincronizzazione).
+// ferma sul punto di inizio, al nero (vedi specs/08-video.md#synchronization).
 func (m *Manager) preload(o *output, v *core.VisualState) {
 	if o.r == nil || o.background || v == nil {
 		m.dropPreload(o)

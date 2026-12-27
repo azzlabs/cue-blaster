@@ -1,5 +1,5 @@
 // Package show contiene il modello dati dello show e la lettura/scrittura del
-// file .cueshow (vedi specs/02-modello-dati.md).
+// file .cueshow (vedi specs/02-data-model.md).
 package show
 
 import (
@@ -35,7 +35,7 @@ type Settings struct {
 	DefaultFadeIn      float64       `json:"default_fade_in"`
 	DefaultFadeOut     float64       `json:"default_fade_out"`
 	// Preset di compressore ed EQ salvati nello show (vedi
-	// specs/06-dinamica-livellamento.md#copia-e-preset).
+	// specs/06-dynamics-and-leveling.md#copy-and-presets).
 	CompPresets []CompPreset `json:"compressor_presets,omitempty"`
 	EQPresets   []EQPreset   `json:"eq_presets,omitempty"`
 }
@@ -150,7 +150,7 @@ type Cue struct {
 }
 
 // Trigger è il comando esterno legato a una cue (vedi
-// specs/10-controllo-esterno.md#trigger-delle-cue).
+// specs/10-external-control.md#cue-triggers).
 type Trigger struct {
 	MIDI *MIDITrigger `json:"midi,omitempty"`
 }

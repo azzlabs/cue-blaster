@@ -24,7 +24,7 @@ type Renderer interface {
 
 // Bus è la parte finale di un'uscita: chiama il renderer, applica il volume
 // master con una rampa, il limiter (se attivo) e il clip finale a ±1 (vedi
-// specs/03-motore-audio.md#mixer). Non dipende dal dispositivo, quindi si usa
+// specs/03-audio-engine.md#mixer). Non dipende dal dispositivo, quindi si usa
 // anche per il render offline nei test.
 type Bus struct {
 	sampleRate int

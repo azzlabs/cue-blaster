@@ -23,7 +23,7 @@ const (
 )
 
 // Meter è un indicatore di picco orizzontale con decadimento e indicatore di
-// clip (vedi specs/03-motore-audio.md#meter). Va aggiornato con Push dal
+// clip (vedi specs/03-audio-engine.md#meters). Va aggiornato con Push dal
 // thread della UI.
 type Meter struct {
 	widget.BaseWidget

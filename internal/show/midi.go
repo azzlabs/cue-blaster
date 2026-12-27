@@ -7,7 +7,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Cue MIDI (M11g, vedi specs/10-controllo-esterno.md#cue-midi-m11g).
+// Cue MIDI (M11g, vedi specs/10-external-control.md#midi-cues-m11g).
 
 // Tipi di messaggio di una cue MIDI (MIDIOut.Type).
 const (

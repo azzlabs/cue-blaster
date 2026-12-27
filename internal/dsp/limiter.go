@@ -2,7 +2,7 @@ package dsp
 
 import "math"
 
-// Parametri del limiter master (vedi specs/06-dinamica-livellamento.md#limiter-master).
+// Parametri del limiter master (vedi specs/06-dynamics-and-leveling.md#master-limiter).
 const (
 	LimiterCeilingDB   = -1.0
 	LimiterLookaheadMS = 1.5

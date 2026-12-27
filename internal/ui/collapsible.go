@@ -14,7 +14,7 @@ import (
 )
 
 // Sezioni dell'inspector che si chiudono con un click sul titolo (vedi
-// specs/05-interfaccia.md#inspector). Lo stato è per sezione, uguale per
+// specs/05-interface.md#inspector). Lo stato è per sezione, uguale per
 // tutte le cue, e resta nelle preferenze.
 
 const prefCollapsedSections = "ui.inspector.collapsed_sections" // JSON: id delle sezioni chiuse

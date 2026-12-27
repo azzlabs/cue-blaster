@@ -240,7 +240,7 @@ func (s *Show) FitOf(q *Cue) string {
 
 // ---------------------------------------------------------------- inquadratura e luminosità
 
-// Limiti dell'inquadratura (vedi specs/08-video.md#inquadratura-e-luminosità).
+// Limiti dell'inquadratura (vedi specs/08-video.md#framing-and-brightness).
 const (
 	MinZoom   = 0.1
 	MaxZoom   = 10.0

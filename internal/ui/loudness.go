@@ -16,7 +16,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Loudness e livellamento nella UI (vedi specs/06-dinamica-livellamento.md).
+// Loudness e livellamento nella UI (vedi specs/06-dynamics-and-leveling.md).
 
 // Impostazioni dell'app.
 const (

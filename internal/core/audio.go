@@ -59,7 +59,7 @@ const (
 	prefBuffer   = "audio.buffer_frames"
 )
 
-// DefaultBuffer: 1024 frame (≈ 21 ms a 48 kHz), vedi specs/01-architettura.md#requisiti-non-funzionali.
+// DefaultBuffer: 1024 frame (≈ 21 ms a 48 kHz), vedi specs/01-architecture.md#non-functional-requirements.
 const DefaultBuffer = 1024
 
 // BufferSizes sono le dimensioni del buffer proposte nel menu.

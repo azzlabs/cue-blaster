@@ -10,7 +10,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Voci in cuffia (vedi specs/04-cue-riproduzione.md#avvio-in-cuffia): non
+// Voci in cuffia (vedi specs/04-cues-and-playback.md#start-in-phones): non
 // muovono il playhead, non concatenano, non applicano l'esclusività e non
 // mostrano visivi. Tutti i metodi *Locked vanno chiamati con c.mu bloccato.
 

@@ -12,7 +12,7 @@ import (
 )
 
 // Copia/incolla e preset dello show di compressore ed EQ (vedi
-// specs/06-dinamica-livellamento.md#copia-e-preset).
+// specs/06-dynamics-and-leveling.md#copy-and-presets).
 
 // showPresetPrefix distingue nel menu i preset dello show da quelli fissi.
 const showPresetPrefix = "★ "

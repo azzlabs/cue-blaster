@@ -25,7 +25,7 @@ func startMany(tb testing.TB, e *Engine, n int) {
 }
 
 // TestRenderDoesNotAllocate: il thread audio non deve allocare (vedi
-// specs/01-architettura.md#thread-e-concorrenza).
+// specs/01-architecture.md#threads-and-concurrency).
 func TestRenderDoesNotAllocate(t *testing.T) {
 	e := New(48000)
 	defer e.Close()

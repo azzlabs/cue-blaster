@@ -18,7 +18,7 @@ import (
 )
 
 // eqSection è la sezione "EQ grafico" dell'inspector (vedi
-// specs/06-dinamica-livellamento.md#eq-grafico).
+// specs/06-dynamics-and-leveling.md#graphic-eq).
 type eqSection struct {
 	p        *inspectorPanel
 	enabled  *widget.Check

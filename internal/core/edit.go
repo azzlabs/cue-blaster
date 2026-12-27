@@ -15,7 +15,7 @@ import (
 )
 
 // Modifiche al modello come operazioni invertibili (vedi
-// specs/09-rete.md#predisposizione-in-v1): ogni operazione applicata
+// specs/09-network.md#preparation-in-v1): ogni operazione applicata
 // restituisce la propria inversa, che va nella pila di annulla. Annullare
 // applica l'inversa e ne ricava l'operazione da mettere nella pila di ripeti.
 

@@ -31,7 +31,7 @@ func (p *player) voiceStatus(cueID string) (engine.VoiceStatus, bool) {
 }
 
 // cueEditedLocked applica a caldo le modifiche a una cue (vedi
-// specs/04-cue-riproduzione.md#volume-a-caldo): volume e loop subito; la
+// specs/04-cues-and-playback.md#live-volume): volume e loop subito; la
 // fine, se finisce prima della posizione corrente, fa uscire la voce. Il
 // resto vale dal prossimo avvio, con la clip rifatta in background.
 func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {

@@ -1,5 +1,5 @@
 // Package control riceve comandi da controller MIDI e da messaggi OSC e li
-// manda al nucleo (vedi specs/10-controllo-esterno.md). Solo ricezione.
+// manda al nucleo (vedi specs/10-external-control.md). Solo ricezione.
 package control
 
 import (

@@ -19,7 +19,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Protocollo della pagina (vedi specs/09-rete.md#protocollo-della-pagina).
+// Protocollo della pagina (vedi specs/09-network.md#page-protocol).
 
 const (
 	liveEvery     = 100 * time.Millisecond // 10 Hz

@@ -10,7 +10,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Finestre di uscita video (vedi specs/08-video.md#finestre-di-uscita-video).
+// Finestre di uscita video (vedi specs/08-video.md#video-output-windows).
 
 // DefaultOutputName è il nome della finestra creata con la prima cue visiva.
 const DefaultOutputName = "Uscita %d"
