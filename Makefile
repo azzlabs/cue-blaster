@@ -5,7 +5,7 @@ VERSION ?= $(shell scripts/version.sh 2>/dev/null || echo dev)$(shell git diff -
 PKG_VERSION ?=
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: run build test lint spike-video package icon version clean
+.PHONY: run build test lint spike-video package icon notices version clean
 
 ## version: print version and build number
 version:
@@ -38,6 +38,10 @@ package:
 ## icon: regenerate cmd/cueblaster/Icon.png from assets/icon.svg
 icon:
 	$(GO) run ./tools/mkicon
+
+## notices: regenerate THIRD-PARTY-NOTICES.txt (after changing go.mod)
+notices:
+	scripts/third-party-notices.sh
 
 clean:
 	rm -rf bin dist

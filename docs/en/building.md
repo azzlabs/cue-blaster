@@ -135,6 +135,8 @@ The official packages are built on GitHub Actions ([`.github/workflows/release.y
 
 - **manual run** (Actions → Release → Run workflow): builds the packages and leaves them as artifacts of the run, without a release. It's the simplest way to get the package for a system you don't have at hand.
 
+Every package includes `LICENSE` and `THIRD-PARTY-NOTICES.txt`, the licenses of the libraries compiled into the app. After adding, removing or updating a dependency in `go.mod`, regenerate it with `make notices`: `scripts/package.sh` and CI stop if it's out of date.
+
 ## Version
 
 Versions are `major.minor.patch` and are computed by [`scripts/version.sh`](../../scripts/version.sh) (`make version` prints them):

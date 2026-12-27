@@ -96,4 +96,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
-            --title "Cue Blaster ${GITHUB_REF_NAME#v}" --generate-notes
+            --title "Cue Blaster ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "Cue Blaster is free software under the GNU GPL version 3 or later. The source code of this release is in the source archives below and at https://github.com/$GITHUB_REPOSITORY. Every package includes LICENSE and THIRD-PARTY-NOTICES.txt."

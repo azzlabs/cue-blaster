@@ -10,7 +10,7 @@ Cue Blaster è un riproduttore di cue audio (e di immagini e video) per spettaco
 6. [Controllo esterno](controllo-esterno.md): cue e comandi su controller MIDI, messaggi OSC, monitor.
 7. [Interfaccia web](interfaccia-web.md): lanciare le cue da telefono o tablet, con PIN, GO, stop e volume.
 
-Cue Blaster è software libero, distribuito sotto la licenza GNU GPL versione 3 o successiva.
+Cue Blaster è software libero, distribuito sotto la licenza GNU GPL versione 3 o successiva: il testo completo, con le licenze dei componenti di terze parti, è in **Aiuto → Licenza**.
 
 Per compilare dai sorgenti e costruire i pacchetti: [Compilazione](compilazione.md).
 

@@ -116,6 +116,8 @@ The volume sliders (room and phones master, cue volume), the EQ bands and the vi
 - On the right the formatted text (headings, lists, tables, code). Links to other guides stay in the window, including to a section (`uso-in-scena.md#preascolto-in-cuffia`; an anchor to a `###` heading leads to the section containing it); external links open in the browser; links to files the app does not contain (specifications) become plain text.
 - A single window: reopening it brings it to the front.
 
+**Help → License** opens a window with the GNU GPL v3 text and the third-party notices (`THIRD-PARTY-NOTICES.txt`), in two tabs, embedded in the binary (root package `cueblaster`, `go:embed`). The license texts stay in English, as published; the short introduction above them (copyright, GPL version 3 or later, no warranty, source address) is translated. A single window, like the guide.
+
 ## Settings
 
 **Show → Settings…** (`Cmd/Ctrl+,`) opens a separate window with the app settings (saved with `fyne.Preferences`, valid for all shows). Every change is applied and saved immediately; numeric fields on `Enter` or when leaving the field. The tabs, on the left:

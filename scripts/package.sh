@@ -99,8 +99,15 @@ package() { # $1 = system for fyne
 # License (GPL-3.0-or-later): a copy of LICENSE goes into every package, and
 # the copyright notice into the metadata each system shows.
 license="$root/LICENSE"
+notices="$root/THIRD-PARTY-NOTICES.txt"
 copyright="Copyright © 2026 azzlabs. Free software under the GNU GPL v3 or later."
+# Windows: ASCII only, the MSYS2 shell may garble "©" on the way to rcedit.
+copyright_ascii="Copyright (C) 2026 azzlabs. Free software under the GNU GPL v3 or later."
+# rcedit writes the copyright into the exe's version resource (pinned version).
+RCEDIT_VERSION=2.0.0
+RCEDIT_SHA256=3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a
 [[ -f "$license" ]] || { echo "LICENSE not found in $root" >&2; exit 1; }
+"$root/scripts/third-party-notices.sh" --check
 
 # size FILE: readable size (du is available everywhere, macOS too).
 size() { du -h "$1" | cut -f1; }
@@ -111,10 +118,11 @@ Darwin)
 	app="$work/$name.app"
 	step "Info.plist: music category"
 	plutil -replace LSApplicationCategoryType -string public.app-category.music "$app/Contents/Info.plist"
-	step "License: Info.plist copyright and LICENSE.txt in Contents/Resources"
+	step "License: Info.plist copyright, LICENSE.txt and THIRD-PARTY-NOTICES.txt in Contents/Resources"
 	plutil -replace NSHumanReadableCopyright -string "$copyright" "$app/Contents/Info.plist"
 	mkdir -p "$app/Contents/Resources"
 	cp "$license" "$app/Contents/Resources/LICENSE.txt"
+	cp "$notices" "$app/Contents/Resources/THIRD-PARTY-NOTICES.txt"
 	info "binary architectures: $(lipo -archs "$app/Contents/MacOS/"* 2>/dev/null || echo '?')"
 	if [[ -n "$vlc_dir" ]]; then
 		fw="$app/Contents/Frameworks"
@@ -143,6 +151,7 @@ Darwin)
 	mkdir -p "$zipdir"
 	mv "$app" "$zipdir/"
 	cp "$license" "$zipdir/LICENSE.txt"
+	cp "$notices" "$zipdir/THIRD-PARTY-NOTICES.txt"
 	(cd "$zipdir" && ditto -c -k . "$out")
 	info "$out ($(size "$out"))"
 	;;
@@ -166,6 +175,19 @@ MINGW* | MSYS* | CYGWIN*)
 	mv "$exe" "$dir/"
 	info "$name.exe ($(size "$dir/$name.exe"))"
 
+	# Copyright in the exe's file properties: fyne package writes the version
+	# resource without it, and has no option to add it.
+	step "Copyright in the exe properties (rcedit $RCEDIT_VERSION)"
+	rcedit="$work/rcedit-x64.exe"
+	curl -fsSL -o "$rcedit" "https://github.com/electron/rcedit/releases/download/v$RCEDIT_VERSION/rcedit-x64.exe"
+	got=$(sha256sum "$rcedit" | cut -d' ' -f1)
+	if [[ "$got" != "$RCEDIT_SHA256" ]]; then
+		echo "wrong checksum for rcedit: $got" >&2
+		exit 1
+	fi
+	"$rcedit" "$dir/$name.exe" --set-version-string LegalCopyright "$copyright_ascii" --set-version-string CompanyName azzlabs
+	info "LegalCopyright: $(powershell -NoProfile -Command "(Get-Item '$(cygpath -w "$dir/$name.exe")').VersionInfo.LegalCopyright" | tr -d '\r')"
+
 	# Imported DLLs must be system ones only: a DLL of the MinGW
 	# runtime (libstdc++, libgcc, libwinpthread) is missing on PCs without MSYS2.
 	# The static link is in cmd/cueblaster/link_windows.go.
@@ -183,6 +205,7 @@ MINGW* | MSYS* | CYGWIN*)
 		warn "objdump not found, check skipped (pacman -S mingw-w64-ucrt-x86_64-binutils)"
 	fi
 	cp "$license" "$dir/LICENSE.txt"
+	cp "$notices" "$dir/THIRD-PARTY-NOTICES.txt"
 	if [[ -n "$vlc_dir" ]]; then
 		step "libVLC in vlc/ (from $vlc_dir)"
 		"$root/scripts/bundle-vlc.sh" "$vlc_dir" "$dir/vlc"
@@ -213,12 +236,15 @@ Linux)
 	fi
 	info "binary: ${bin#"$work/tar/"} ($(size "$bin"))"
 	cp "$bin" "$appdir/usr/bin/cueblaster"
-	# LICENSE in the tarball (next to Makefile and usr/) and in the AppImage.
+	# LICENSE and the third-party notices in the tarball (next to Makefile and
+	# usr/) and in the AppImage.
 	cp "$license" "$work/tar/LICENSE"
-	tar -cJf "$out" -C "$work/tar" Makefile usr LICENSE
-	info "$out repacked with LICENSE ($(size "$out"))"
+	cp "$notices" "$work/tar/THIRD-PARTY-NOTICES.txt"
+	tar -cJf "$out" -C "$work/tar" Makefile usr LICENSE THIRD-PARTY-NOTICES.txt
+	info "$out repacked with LICENSE and THIRD-PARTY-NOTICES.txt ($(size "$out"))"
 	mkdir -p "$appdir/usr/share/licenses/cueblaster"
 	cp "$license" "$appdir/usr/share/licenses/cueblaster/LICENSE"
+	cp "$notices" "$appdir/usr/share/licenses/cueblaster/THIRD-PARTY-NOTICES.txt"
 	cp "$src/Icon.png" "$appdir/cueblaster.png"
 	# The .desktop name is the AppStream ID (the same as FyneApp.toml): the
 	# metadata in usr/share/metainfo must have the same name.
@@ -248,6 +274,9 @@ Linux)
 		  <id>$appid</id>
 		  <metadata_license>CC0-1.0</metadata_license>
 		  <project_license>GPL-3.0-or-later</project_license>
+		  <url type="homepage">https://github.com/azzlabs/cue-blaster</url>
+		  <url type="vcs-browser">https://github.com/azzlabs/cue-blaster</url>
+		  <url type="bugtracker">https://github.com/azzlabs/cue-blaster/issues</url>
 		  <name>$name</name>
 		  <summary>Cue player for theatre shows and live events</summary>
 		  <summary xml:lang="it">Riproduttore di cue audio e video per spettacoli ed eventi</summary>
@@ -287,8 +316,8 @@ Linux)
 	mkdir -p "$appdir/usr/share/applications"
 	cp "$appdir/$appid.desktop" "$appdir/usr/share/applications/"
 	# appimagetool fails even for warnings alone but does not say which ones:
-	# they are printed first. No URL in the metadata (the repository is private and
-	# the network check would give url-not-reachable).
+	# they are printed first. The validation also checks that the URLs in the
+	# metadata are reachable (url-not-reachable): the repository must be public.
 	if command -v appstreamcli >/dev/null; then
 		step "AppStream validation"
 		appstreamcli validate-tree --explain "$appdir" || warn "appstreamcli reports problems (above): appimagetool will stop"

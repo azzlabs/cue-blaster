@@ -44,4 +44,6 @@ Copyright (C) 2026 azzlabs
 
 Cue Blaster is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but without any warranty. See [LICENSE](LICENSE).
 
-The macOS and Windows packages include libVLC and some of its plugins, distributed unmodified under the GNU LGPL 2.1 or later (see `VLC-NOTICE.txt` next to the library). The Go libraries the app is built with keep their own licenses (MIT, BSD, ISC, Apache 2.0, public domain), all compatible with the GPLv3.
+The source code is at <https://github.com/azzlabs/cue-blaster>; every GitHub release also has the source archives of that version. The licenses of the software the app is built with are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) (regenerate it with `make notices` after changing `go.mod`).
+
+Every package includes `LICENSE` and `THIRD-PARTY-NOTICES.txt`, and the app shows both in Help → License. The macOS and Windows packages also include libVLC and some of its plugins, distributed unmodified under the GNU LGPL 2.1 or later (see `VLC-NOTICE.txt` next to the library). The Go libraries keep their own licenses (MIT, BSD, ISC, Apache 2.0, public domain), all compatible with the GPLv3.

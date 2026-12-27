@@ -717,5 +717,10 @@
   "web.err_bad_message": "invalid message",
   "msg.ctl_packet": "(packet)",
   "msg.ctl_malformed": "malformed, discarded",
-  "outputs.mirror_name": "%s (mirror)"
+  "outputs.mirror_name": "%s (mirror)",
+  "menu.help.license": "License",
+  "license.title": "Cue Blaster license",
+  "license.intro": "Cue Blaster is free software: you can redistribute and modify it under the terms of the GNU General Public License version 3 or later. There is no warranty. Copyright (C) 2026 azzlabs. Source code: https://github.com/azzlabs/cue-blaster",
+  "license.gpl": "GNU GPL v3",
+  "license.third_party": "Third-party components"
 }

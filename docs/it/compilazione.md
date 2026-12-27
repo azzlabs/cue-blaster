@@ -135,6 +135,8 @@ I pacchetti ufficiali si costruiscono su GitHub Actions ([`.github/workflows/rel
 
 - **avvio manuale** (Actions → Release → Run workflow): costruisce i pacchetti e li lascia come artifact del run, senza release. È il modo più semplice per avere il pacchetto di un sistema che non hai sotto mano.
 
+Ogni pacchetto include `LICENSE` e `THIRD-PARTY-NOTICES.txt`, le licenze delle librerie compilate nell'app. Dopo aver aggiunto, tolto o aggiornato una dipendenza in `go.mod`, rigeneralo con `make notices`: `scripts/package.sh` e la CI si fermano se non è aggiornato.
+
 ## Versione
 
 Le versioni sono `major.minor.patch` e si calcolano con [`scripts/version.sh`](../../scripts/version.sh) (`make version` le stampa):

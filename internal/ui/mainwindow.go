@@ -61,19 +61,20 @@ type MainWindow struct {
 	prev    PreviewInfo
 	version string
 
-	snap      core.Snapshot
-	live      map[string]core.ActiveCue // room voices
-	livePrev  map[string]core.ActiveCue // phones voices
-	colID     string                    // active collection
-	selCueID  string                    // main cue of the selection (anchor for Shift+click)
-	sel       map[string]bool           // selected cues (contains selCueID)
-	clipboard []show.Cue                // copied cues
-	sections  []*collapsible            // inspector sections
-	panels    *panels
-	tips      *tooltips // main window tooltip
-	helpWin   *helpWindow
-	compClip  *show.Compressor // copied compressor
-	eqClip    *show.EQ         // copied EQ
+	snap       core.Snapshot
+	live       map[string]core.ActiveCue // room voices
+	livePrev   map[string]core.ActiveCue // phones voices
+	colID      string                    // active collection
+	selCueID   string                    // main cue of the selection (anchor for Shift+click)
+	sel        map[string]bool           // selected cues (contains selCueID)
+	clipboard  []show.Cue                // copied cues
+	sections   []*collapsible            // inspector sections
+	panels     *panels
+	tips       *tooltips // main window tooltip
+	helpWin    *helpWindow
+	licenseWin fyne.Window
+	compClip   *show.Compressor // copied compressor
+	eqClip     *show.EQ         // copied EQ
 
 	menu      *fyne.MainMenu
 	menuSig   string              // last menu state applied (see refreshMenu)

@@ -192,7 +192,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.webToggle = item("", func() { m.web.toggle() })
 	refs.webStatus = item("", func() { m.openSettingsTab(settingsTabNetwork) })
 	m.refreshWebMenu()
-	help := fyne.NewMenu(i18n.T("menu.help"), m.keys.item("help"), fyne.NewMenuItemSeparator(), item(i18n.T("menu.help.about"), func() {
+	help := fyne.NewMenu(i18n.T("menu.help"), m.keys.item("help"), item(i18n.T("menu.help.license"), m.openLicense), fyne.NewMenuItemSeparator(), item(i18n.T("menu.help.about"), func() {
 		dialog.ShowInformation(i18n.T("app.title"), i18n.T("app.about", m.version), m.win)
 	}))
 

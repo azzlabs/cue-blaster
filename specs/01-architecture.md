@@ -27,7 +27,7 @@
 | App settings      | `fyne.Preferences`                                   | Audio device, buffer, recent files, theme                                                     |
 | Tests             | `go test`, `testify` optional                        | The engine is tested with offline rendering (no device)                                       |
 | Lint              | `golangci-lint`                                      |                                                                                               |
-| Packages          | `fyne package` (`scripts/package.sh`)                | Universal `.app` for macOS (ad-hoc signed), `.exe` for Windows, tarball and AppImage for Linux. Each system is built on its own GitHub Actions runner (`release.yml`, on `vX.Y.Z` tags). Every package includes `LICENSE` (GPL-3.0-or-later); the copyright notice is in `Info.plist` (macOS) and the license in the AppStream metadata (Linux) |
+| Packages          | `fyne package` (`scripts/package.sh`)                | Universal `.app` for macOS (ad-hoc signed), `.exe` for Windows, tarball and AppImage for Linux. Each system is built on its own GitHub Actions runner (`release.yml`, on `vX.Y.Z` tags). Every package includes `LICENSE` (GPL-3.0-or-later) and `THIRD-PARTY-NOTICES.txt`; the copyright notice is in `Info.plist` (macOS) and in the exe version resource (Windows, with `rcedit`), the license and the project URLs in the AppStream metadata (Linux) |
 
 ## Repository layout
 
@@ -59,6 +59,8 @@ cue-blaster/
 ├── assets/                   # graphic sources (icon.svg)
 ├── tools/mkicon/             # generates cmd/cueblaster/Icon.png from assets/icon.svg
 ├── scripts/package.sh        # package for the current system (make package, release.yml)
+├── scripts/third-party-notices.sh  # writes THIRD-PARTY-NOTICES.txt (make notices)
+├── license.go                # root package cueblaster: embeds LICENSE and THIRD-PARTY-NOTICES.txt
 ├── testdata/                 # short audio files for tests
 ├── Makefile
 └── go.mod

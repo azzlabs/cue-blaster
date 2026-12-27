@@ -41,6 +41,7 @@
 ## Before committing
 
 - `gofmt -l .`, `make test` (or `go test ./...`), `make lint` (golangci-lint if installed, otherwise `go vet`).
+- After changing `go.mod` (a dependency added, removed or updated), run `make notices` to regenerate `THIRD-PARTY-NOTICES.txt`: packaging and CI fail if it is out of date. A new dependency must have a license compatible with GPL-3.0-or-later (no GPLv2-only, no proprietary).
 - After editing a file that builds only on some systems (`_linux`, `_windows`, `_unix`, `_darwin`, `_other`), also run `GOOS=linux go vet` and `GOOS=windows go vet` on that package. It works only for packages that do not need cgo: `internal/video/vlc` and `internal/winctl`. The system-specific files in `internal/control`, `internal/engine` and `cmd/` (rtmidi, miniaudio, Fyne) are checked only by CI.
 - CI (vet, test, build on macOS, Windows and Linux) runs only on pushes to `main` and on pull requests: on other branches nobody checks the other systems.
 
@@ -96,6 +97,6 @@ If it is unclear whether a commit deserves the minor, leave the patch and ask in
 ### What to do when changing `VERSION`
 
 - Update the roadmap's [Versions](specs/07-roadmap.md#versions) table and the "Version" line below the milestone title (the version does not go in the title: it would change the link anchor).
-- Write the new version in the commit message (for example "Step M12 - Protocol and master (1.5.0)").
+- Write the new version in the commit message (for example "Step M12 - Protocol and master (1.6.0)").
 - Do not create or push `v…` tags unless the user asks: a tag starts the release on GitHub.
 - `cmd/cueblaster/FyneApp.toml` must not be updated: `scripts/package.sh` passes the computed version and build to fyne and restores the file as it was.

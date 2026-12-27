@@ -27,7 +27,8 @@ Versions up to 1.2.0 were assigned afterwards, when automatic versioning did not
 | 1.2.1 | Windows fixes (MIDI warnings, crash with closed output windows); automatic versioning | 26/12 |
 | 1.3.0 | Web interface from the Tools menu (start, stop, status and PIN), hand-picked PIN; settings with tabs on one row, more compact menus and UI; responsiveness on Windows | 27/12 |
 | 1.4.0 | English besides Italian: interface, messages, web interface and guides; system language at startup, selector in the settings | 27/12 |
-| 1.5.0 | M12 — Protocol and master | to do |
+| 1.5.0 | GPL-3.0-or-later license: Help → License window, LICENSE and third-party notices in every package, copyright in the macOS and Windows metadata | 27/12 |
+| 1.6.0 | M12 — Protocol and master | to do |
 | **2.0.0** | M13 — Slave interface: v2 is usable | to do |
 | 2.1.0 | M14 — Audio preview on the slave | to do |
 | 2.2.0 | M15 — Audio streaming | to do |
@@ -285,7 +286,7 @@ Details in [09](09-network.md). The v1 command core is the prerequisite. M12 rem
 
 ### M12 — Protocol and master
 
-Version **1.5.0**
+Version **1.6.0**
 
 - Network server in the master: TLS with the M11h certificate, mDNS announcement, pairing with PIN and token, revocation.
 - Control WebSocket: hello/welcome, snapshot, commands, versioned edits, events, errors; live state at 30 Hz.
