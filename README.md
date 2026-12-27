@@ -1,42 +1,103 @@
 # Cue Blaster
 
-Desktop music player and cue launcher for shows and events, written in Go with a Fyne interface.
+**Open-source cue player and show control for theatre, concerts and live events.** Build your show from audio, image and video cues, then run it with a single GO button — on macOS, Windows and Linux.
 
-- Track collections (like playlists) gathered in a show file.
-- Several tracks playing at once, each with volume, fade-in/fade-out, start/end points and optional chaining.
-- GO button for sequential launching, stop / hard stop / panic.
-- Per-track compressor and automatic loudness leveling.
-- Images and videos as cues, on separate output windows (borderless / fullscreen).
-- App settings: defaults for new cues and new shows, theme and scale, remappable keyboard shortcuts.
-- Interface in English and Italian.
-- (v2) Network control: a slave instance drives the master, audio streaming, web interface.
+[![CI](https://github.com/azzlabs/cue-blaster/actions/workflows/ci.yml/badge.svg)](https://github.com/azzlabs/cue-blaster/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/azzlabs/cue-blaster)](https://github.com/azzlabs/cue-blaster/releases/latest)
+[![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
+[![Go version](https://img.shields.io/github/go-mod/go-version/azzlabs/cue-blaster)](go.mod)
+![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)
 
-Platforms: macOS, Windows, Linux. Audio formats: WAV, MP3, FLAC, OGG Vorbis; images and video through libVLC 3 (included in the macOS and Windows packages).
+> [!IMPORTANT]
+> **This project is entirely vibe-coded with [Claude](https://www.anthropic.com/claude).** Every line of code, test, spec and guide was written through AI-assisted development, with a human directing, testing and deciding. You are welcome to use it, fork it and extend it — issues and pull requests are appreciated — but it is provided **as-is**, without warranty or guaranteed support. Rehearse with it before you trust it in front of an audience.
 
-The user guides are in [docs/en/](docs/en/README.md) (in Italian in [docs/it/](docs/it/README.md)), the specifications in [specs/](specs/README.md).
+![Cue Blaster: cue list, Now playing panel and inspector](assets/screenshots/main-dark.png)
 
-## Development
+## What it is
 
-The complete step-by-step guide for macOS, Windows and Linux is in [docs/en/building.md](docs/en/building.md).
+Cue Blaster is a desktop **cue launcher**: a playlist-like player built for the people running sound and projections at a show. You organize tracks, sound effects, images and videos into **collections** (Act 1, Walk-in music, Effects…), set how each one should start, fade and end, and on the night you press **GO** — the next cue plays and the playhead moves on. Several cues can play at once, any cue can be fired directly, and a panic button stops everything cleanly.
 
-Requirements: Go (the version stated in `go.mod`, currently 1.27.5), a C toolchain (cgo, required by Fyne and miniaudio).
+Think of it as a lightweight, cross-platform cue player in the spirit of dedicated show control software, with a VLC-like interface that is easy to learn.
 
-- macOS: Xcode Command Line Tools
-- Linux: `gcc`, `libgl1-mesa-dev`, `xorg-dev`, `libasound2-dev`
-- Windows: MSYS2 / MinGW-w64
+## Highlights
+
+**Playback built for the stage**
+- GO button with playhead, direct start of any cue, several cues playing simultaneously
+- Fade-in / fade-out with linear, equal-power and exponential curves; automatic fade at the end of a cue
+- **Quick trim**: start and end points set with markers on the waveform, or with `I` / `O` while listening
+- **Chaining**: start the next cue after this one (with overlap for crossfades) or together with it (with a delay)
+- Stop, hard stop, **panic**, stop only audio or only visuals, pause everything
+- Exclusivity rules (a cue can stop the others, or stop when another starts), loops, colors and notes
+- **Show mode** locks editing during the performance; autosave and crash recovery
+
+**Sound you can trust**
+- Own real-time audio engine: frame-accurate fades, no clicks, about 25 ms from GO to sound with the default buffer (less on dedicated audio interfaces)
+- **Loudness analysis** (ITU-R BS.1770 / EBU R128) and **automatic leveling** to a LUFS target
+- Per-cue **compressor** and **10-band graphic EQ**, with presets; safety **master limiter**
+- **Headphone preview** on a second audio device, plus "room in phones" to monitor the PA mix
+- WAV, MP3, FLAC and OGG Vorbis
+
+**Images and video**
+- Image, video and slideshow cues on separate **output windows** for projectors and LED walls
+- Borderless "projector" fullscreen, multi-screen, per-cue framing, zoom and brightness
+- **Mirror outputs**, collection backgrounds, crossfading slideshows from a folder
+- Video audio goes through the same engine (fades, leveling, compressor) and the picture follows the audio clock
+
+**Remote and external control**
+- **MIDI**: a trigger per cue, global commands mapped to pads and faders, **MIDI cues** that send messages to mixers and other software
+- **OSC** addresses for GO, stop, cues, collections and master volume (TouchOSC, Companion…)
+- **Web interface** for phones and tablets: GO, stop, cue list and volume, protected by PIN over HTTPS
+
+**Made for real use**
+- Remappable keyboard shortcuts, dark and light themes, adjustable interface size
+- English and Italian interface, built-in user guide (Help → Cue Blaster guide)
+- Portable show files: copy the folder, open it anywhere; missing files can be relinked in bulk
+
+![Graphic EQ and compressor in the inspector, light theme](assets/screenshots/eq-compressor-light.png)
+
+## How it works
+
+- **Shows and collections.** A show (`.cueshow`, plain JSON) holds collections; a collection is an ordered list of cues; a cue is an audio file and/or a visual, plus everything about how to play it.
+- **Command core.** The interface never touches the audio engine directly: every action is a command or an edit sent to a core that runs them in order, keeps undo/redo and publishes events. MIDI, OSC and the web interface use the same commands.
+- **Audio engine.** Written in Go on top of [miniaudio](https://miniaud.io/): independent voices, frame-accurate fades, a pre-decoded start of every cue for instant playback, and a final limiter per output.
+- **Video.** [libVLC](https://www.videolan.org/vlc/libvlc.html) is loaded at runtime and draws into the output windows; it plays no sound. The audio of videos is extracted and played by the engine, and the picture is kept in sync with it.
+- **Interface.** Built with [Fyne](https://fyne.io/), one codebase for the three systems.
+
+The full specifications are in [specs/](specs/README.md).
+
+## Download
+
+Get the package for your system from the **[Releases](https://github.com/azzlabs/cue-blaster/releases)** page:
+
+| System | File | Notes |
+| --- | --- | --- |
+| macOS (Intel and Apple Silicon) | `CueBlaster-<version>-macos.zip` | Not signed with an Apple certificate: on first start use System Settings → Privacy & Security → **Open Anyway** |
+| Windows | `CueBlaster-<version>-windows-amd64.zip` | Extract and run `Cue Blaster.exe`; SmartScreen may ask once (**More info → Run anyway**) |
+| Linux | `CueBlaster-<version>-linux-x86_64.AppImage` or `.tar.xz` | Images and videos need the system's VLC 3 (`libvlc5`, `vlc-plugin-base`) |
+
+On macOS and Windows everything, libVLC included, is inside the package. Step-by-step instructions: [Installation](docs/en/installation.md).
+
+## User guides
+
+- [Installation](docs/en/installation.md) · [Preparing a show](docs/en/preparing-a-show.md) · [On stage](docs/en/on-stage.md) · [Images and video](docs/en/images-and-video.md) · [Settings](docs/en/settings.md) · [External control](docs/en/external-control.md) · [Web interface](docs/en/web-interface.md)
+- Guide in italiano: [docs/it/](docs/it/README.md)
+
+## Build from source
+
+You need Go (the version in `go.mod`) and a C toolchain for cgo: Xcode Command Line Tools on macOS, MSYS2 / MinGW-w64 on Windows, `gcc libgl1-mesa-dev xorg-dev libasound2-dev` on Linux.
 
 ```sh
-make run                          # start the app
-make test                         # tests
-make lint                         # golangci-lint (or go vet)
-make spike-video FILE=video.mov   # M0 video prototype (requires VLC 3 installed)
-make package                      # package for the current system in dist/ (requires `fyne`)
-make icon                         # regenerate the icon from assets/icon.svg
+make run       # start the app
+make test      # run the tests
+make lint      # golangci-lint, or go vet
+make package   # package for the current system in dist/ (needs the fyne tool)
 ```
 
-The `fyne` command is installed with `go install fyne.io/tools/cmd/fyne@v1.7.5` (the same version used by CI). Packages for all systems are built on GitHub Actions: a `vX.Y.Z` tag creates the release with the packages attached. The version (`major.minor.patch`) comes from the `VERSION` file plus the number of commits since: see [docs/en/building.md](docs/en/building.md#version).
+libVLC is loaded at runtime, so building needs no VLC headers; to try video cues in development, install VLC 3. Packaging, versioning and troubleshooting are covered in the [build guide](docs/en/building.md). Packages for all systems are built by GitHub Actions when a `vX.Y.Z` tag is pushed.
 
-libVLC is loaded at runtime (no headers or libraries needed to build): during development it is looked up in the VLC installation (`/Applications/VLC.app`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`) or in the folder given by `CUEBLASTER_LIBVLC`. The packages include it with only the plugins listed in `scripts/vlc-plugins.txt`: `make package` takes it from `VLC_DIR` (downloadable with `scripts/fetch-vlc.sh <folder>`, with pinned version and checksum) or from `/Applications/VLC.app`.
+## Roadmap
+
+The next big step (v2) is **network control**: a second computer running Cue Blaster drives the one connected to the PA, uploads files to it and receives its audio stream. See the [roadmap](specs/07-roadmap.md).
 
 ## License
 
