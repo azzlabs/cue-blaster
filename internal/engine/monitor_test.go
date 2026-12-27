@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// simulateMonitor fa girare uno scrittore (bus a srcRate, blocchi di
-// srcBlock frame, con il clock spostato di drift) e un lettore (monitor a
-// dstRate, blocchi di dstBlock) per seconds secondi di tempo simulato, con un
-// seno a 440 Hz. Restituisce l'uscita del lettore.
+// simulateMonitor runs a writer (bus at srcRate, blocks of
+// srcBlock frames, with the clock shifted by drift) and a reader (monitor at
+// dstRate, blocks of dstBlock) for seconds seconds of simulated time, with a
+// 440 Hz sine. It returns the reader's output.
 func simulateMonitor(t *testing.T, srcRate, srcBlock, dstRate, dstBlock int, drift, seconds float64) ([]float32, *Monitor) {
 	t.Helper()
 	bus := NewBus(srcRate)
@@ -48,8 +48,8 @@ type rendererFunc func([]float32)
 
 func (f rendererFunc) Render(buf []float32) { f(buf) }
 
-// maxJump è il salto più grande tra due campioni consecutivi del canale
-// sinistro, dopo skip frame.
+// maxJump is the largest jump between two consecutive samples of the left
+// channel, after skip frames.
 func maxJump(out []float32, skip int) float64 {
 	j := 0.0
 	for i := (skip + 1) * Channels; i < len(out); i += Channels {
@@ -75,13 +75,13 @@ func TestMonitorTracksDrift(t *testing.T) {
 			if mon.Underruns != 0 {
 				t.Fatalf("buffer vuoto %d volte", mon.Underruns)
 			}
-			// Seno a 440 Hz con ampiezza 0,5: tra due campioni a 44,1 kHz il
-			// salto massimo è ~0,031. Un buco o un salto si vedrebbe.
+			// 440 Hz sine with amplitude 0.5: between two samples at 44.1 kHz the
+			// maximum jump is ~0.031. A gap or a jump would show.
 			if j := maxJump(out, tc.dstRate); j > 0.04 {
 				t.Fatalf("discontinuità: salto %.3f", j)
 			}
-			// Il riempimento resta vicino all'obiettivo (la deriva lo sposta
-			// di poco: la correzione è proporzionale).
+			// The fill stays close to the target (the drift moves it
+			// a little: the correction is proportional).
 			target := mon.targetFrames(tc.dstBlock)
 			if math.Abs(mon.fill-target) > 0.5*target {
 				t.Fatalf("riempimento %.0f lontano dall'obiettivo %.0f", mon.fill, target)
@@ -111,7 +111,7 @@ func TestMonitorRecoversFromStall(t *testing.T) {
 	mon.Mix(dst)
 	feed(1)
 	mon.Mix(dst)
-	// Lo scrittore si blocca: il lettore svuota, sfuma e si ferma.
+	// The writer stalls: the reader drains, fades and stops.
 	for range 20 {
 		clear(dst)
 		mon.Mix(dst)
@@ -122,7 +122,7 @@ func TestMonitorRecoversFromStall(t *testing.T) {
 	if dst[len(dst)-1] != 0 {
 		t.Fatal("fermo: silenzio")
 	}
-	// Lo scrittore riparte con un arretrato enorme: si riparte dall'obiettivo.
+	// The writer restarts with a huge backlog: restart from the target.
 	feed(200)
 	clear(dst)
 	mon.Mix(dst)
@@ -146,7 +146,7 @@ func TestTapInactiveDoesNotCopy(t *testing.T) {
 		t.Fatal("senza lettore la presa non copia")
 	}
 	tap.SetActive(true)
-	for range 10 { // trabocca: i blocchi in più si scartano
+	for range 10 { // overflows: the extra blocks are discarded
 		bus.Process(make([]float32, 512*Channels))
 	}
 	if !tap.Overflowed() || tap.Available() > tap.CapacityFrames() {

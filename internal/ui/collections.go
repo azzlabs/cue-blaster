@@ -14,7 +14,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// collectionsPanel è la barra laterale delle collezioni.
+// collectionsPanel is the collections sidebar.
 type collectionsPanel struct {
 	m       *MainWindow
 	list    *widget.List
@@ -61,7 +61,7 @@ func newCollectionsPanel(m *MainWindow) *collectionsPanel {
 		if cols := m.snap.Show.Collections; i < len(cols) {
 			m.selectCollection(cols[i].ID)
 		}
-		m.win.Canvas().Unfocus() // i tasti tornano alla lista delle cue
+		m.win.Canvas().Unfocus() // keys go back to the cue list
 	}
 
 	btn := func(icon fyne.Resource, tip string, f func()) *widget.Button {
@@ -136,14 +136,14 @@ func (p *collectionsPanel) rename() {
 	})
 }
 
-// collectionRow è una riga della barra delle collezioni; il click destro apre
-// il menu della collezione (il click normale lo gestisce la lista).
+// collectionRow is a row of the collections bar; the right click opens
+// the collection menu (the normal click is handled by the list).
 type collectionRow struct {
 	widget.BaseWidget
 	p           *collectionsPanel
 	colID       string
 	name, badge *widget.Label
-	bg          *widget.Icon // la collezione ha uno sfondo
+	bg          *widget.Icon // the collection has a background
 }
 
 func newCollectionRow(p *collectionsPanel) *collectionRow {

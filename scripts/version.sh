@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Versione di Cue Blaster, calcolata da VERSION e dalla storia git
-# (vedi docs/it/compilazione.md#versione).
+# Cue Blaster version, computed from VERSION and the git history
+# (see docs/en/building.md#version).
 #
-#   scripts/version.sh           # x.y.z, es. 1.2.4
-#   scripts/version.sh --build   # numero di build: commit totali fino a HEAD
+#   scripts/version.sh           # x.y.z, e.g. 1.2.4
+#   scripts/version.sh --build   # build number: total commits up to HEAD
 #
-# VERSION contiene major.minor.patch del commit che l'ha modificato per
-# ultimo; ogni commit successivo aggiunge 1 alla patch. La versione dipende
-# solo dal commit, quindi è la stessa su macOS, Windows e Linux, in locale e
-# in CI. Con VERSION modificato e non ancora committato vale il suo valore.
+# VERSION contains major.minor.patch of the commit that last changed
+# it; every following commit adds 1 to the patch. The version depends
+# only on the commit, so it is the same on macOS, Windows and Linux, locally and
+# in CI. With VERSION changed and not yet committed, its value applies.
 #
-# Serve la storia completa: in un clone superficiale (CI con fetch-depth 1)
-# il conteggio sarebbe sbagliato e lo script si ferma.
+# The full history is needed: in a shallow clone (CI with fetch-depth 1)
+# the count would be wrong and the script stops.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,9 +24,9 @@ major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
 
 g() { git -C "$root" "$@"; }
 
-# Sorgenti in un repository ma senza il comando git (per esempio la shell
-# UCRT64 di MSYS2 senza il PATH di Windows): fermarsi, altrimenti patch e
-# build sarebbero sbagliate senza che nessuno se ne accorga.
+# Sources in a repository but without the git command (for example MSYS2's
+# UCRT64 shell without the Windows PATH): stop, otherwise patch and
+# build would be wrong without anyone noticing.
 if [[ -e "$root/.git" ]] && ! command -v git >/dev/null; then
 	echo "git non trovato: serve per calcolare la versione (MSYS2: pacman -S git, oppure MSYS2_PATH_TYPE=inherit)" >&2
 	exit 1
@@ -49,7 +49,7 @@ fi
 since=0
 if $ingit; then
 	last=$(g log -1 --format=%H -- VERSION)
-	# VERSION modificato a mano e non committato: vale così com'è.
+	# VERSION changed by hand and not committed: it applies as it is.
 	if [[ -n "$last" ]] && g diff --quiet HEAD -- VERSION; then
 		since=$(g rev-list --count "$last..HEAD")
 	fi

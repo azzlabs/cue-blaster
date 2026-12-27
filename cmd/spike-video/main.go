@@ -1,10 +1,10 @@
-// Comando spike-video: prototipo usa e getta di M0 (vedi specs/07-roadmap.md#m0--foundations).
+// Command spike-video is the throwaway M0 prototype (see specs/07-roadmap.md#m0--foundations).
 //
-// Verifica che libVLC, caricata a runtime, disegni dentro una finestra Fyne
-// tramite l'handle nativo, e che la finestra si possa mettere senza bordi, a
-// tutto schermo con doppio click e spostare tra gli schermi.
+// It checks that libVLC, loaded at runtime, draws inside a Fyne window
+// through the native handle, and that the window can be made borderless,
+// fullscreen with a double click and moved between screens.
 //
-// Uso: go run ./cmd/spike-video [file video o immagine]
+// Usage: go run ./cmd/spike-video [video or image file]
 package main
 
 import (
@@ -31,7 +31,7 @@ type screen struct {
 
 func (s screen) String() string { return fmt.Sprintf("%s %.0f×%.0f", s.Name, s.W, s.H) }
 
-// surface riempie la finestra di uscita e intercetta il doppio click.
+// surface fills the output window and intercepts the double click.
 type surface struct {
 	widget.BaseWidget
 	onDouble func()
@@ -89,7 +89,7 @@ func main() {
 		path.SetText(os.Args[1])
 	}
 
-	// Finestra di uscita.
+	// Output window.
 	out := a.NewWindow("Uscita 1")
 	out.SetContent(newSurface(func() {
 		out.SetFullScreen(!out.FullScreen())
@@ -226,7 +226,7 @@ func main() {
 	ctrl.ShowAndRun()
 }
 
-// autotest esegue in sequenza le operazioni del prototipo e stampa i risultati.
+// autotest runs the prototype operations in sequence and prints the results.
 func autotest(logf func(string, ...any), play *widget.Button, borderless *widget.Check, pl *player, out fyne.Window) {
 	step := func(d time.Duration, f func()) {
 		time.Sleep(d)

@@ -16,8 +16,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// transportBar: GO (da M4), stop tutto, stop dei soli audio / visivi,
-// master della sala con meter.
+// transportBar: GO (from M4), stop all, stop audio only / visuals only,
+// room master with meter.
 type transportBar struct {
 	m           *MainWindow
 	next        *widget.Label
@@ -30,7 +30,7 @@ type transportBar struct {
 	syncing     bool
 	root        fyne.CanvasObject
 
-	// Cuffia (preascolto): visibile solo quando è acceso.
+	// Phones (preview): visible only when it is on.
 	prevBox      *fyne.Container
 	prevSlider   *wheelSlider
 	prevLabel    *widget.Label
@@ -52,7 +52,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 	t.scene.Importance = widget.WarningImportance
 	t.scene.Hide()
 
-	// Stop con il fade di panico dello show; X = stop secco di tutto (panico).
+	// Stop with the show's panic fade; X = hard stop all (panic).
 	fadeAll := newTransportButton("", svgStop, ColorFading, fyne.NewSize(56, 56), func() {
 		m.exec(core.StopAll{})
 		m.win.Canvas().Unfocus()
@@ -62,7 +62,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 		m.win.Canvas().Unfocus()
 	})
 
-	// Stop dei soli audio o dei soli visivi, ognuno con il fade-out della sua cue.
+	// Stop audio only or visuals only, each with the fade-out of its cue.
 	stopVisual := newTransportButton("", svgStopVisual, ColorStopKind, fyne.NewSize(56, 56), func() {
 		m.exec(core.StopVisual{})
 		m.win.Canvas().Unfocus()
@@ -71,8 +71,8 @@ func newTransportBar(m *MainWindow) *transportBar {
 		m.exec(core.StopAudio{})
 		m.win.Canvas().Unfocus()
 	})
-	// Tooltip con nome e scorciatoia (letti al passaggio del mouse: le
-	// scorciatoie si cambiano nelle impostazioni).
+	// Tooltip with name and shortcut (read on hover: the
+	// shortcuts are changed in the settings).
 	goBtn.withTip(m.tips, func() string { return m.keys.tipWith("go", i18n.T("transport.tip_go")) })
 	fadeAll.withTip(m.tips, func() string { return m.keys.tip("stop_all") })
 	cutAll.withTip(m.tips, func() string { return m.keys.tip("cut_all") })
@@ -120,7 +120,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 		m.togglePreviewRoom()
 		m.win.Canvas().Unfocus()
 	})
-	// Con il preascolto acceso la cuffia sta in una riga sopra la sala.
+	// With the preview on, the phones sit in a row above the room.
 	bold := func(s string) fyne.CanvasObject {
 		return fixedWidth(64, widget.NewLabelWithStyle(s, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}))
 	}
@@ -142,7 +142,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 		t.limiter.root,
 	), layout.NewSpacer())
 	left := container.NewHBox(goBtn, fadeAll, cutAll, gap, stopVisual, stopAudio, container.NewCenter(t.scene))
-	// "Prossima: …" centrata in verticale rispetto ai pulsanti.
+	// "Next: …" vertically centered relative to the buttons.
 	t.root = container.NewBorder(nil, nil, left, master,
 		container.NewVBox(layout.NewSpacer(), t.next, layout.NewSpacer()))
 	return t
@@ -150,7 +150,7 @@ func newTransportBar(m *MainWindow) *transportBar {
 
 func (t *transportBar) object() fyne.CanvasObject { return t.root }
 
-// refresh allinea il fader al volume dello show (non mentre lo si trascina).
+// refresh aligns the fader with the show volume (not while it is being dragged).
 func (t *transportBar) refresh() {
 	if q := t.m.playheadCue(); q != nil {
 		t.next.SetText(i18n.T("transport.next", q.Number+" · "+q.Name))
@@ -176,7 +176,7 @@ func (t *transportBar) refresh() {
 	t.masterLabel.SetText(formatDB(db))
 }
 
-// refreshPreview mostra il gruppo della cuffia se il preascolto è acceso.
+// refreshPreview shows the phones group if the preview is on.
 func (t *transportBar) refreshPreview() {
 	if !t.m.snap.PreviewOn {
 		t.prevBox.Hide()

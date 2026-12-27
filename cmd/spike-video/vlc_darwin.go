@@ -17,8 +17,8 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		if d == "" {
 			continue
 		}
-		// libvlc.dylib cerca libvlccore tramite @rpath senza dichiarare un
-		// LC_RPATH: si carica prima libvlccore, così dyld la trova già in memoria.
+		// libvlc.dylib looks for libvlccore through @rpath without declaring an
+		// LC_RPATH: libvlccore is loaded first, so dyld already finds it in memory.
 		if _, err := purego.Dlopen(filepath.Join(d, "libvlccore.dylib"), purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
 			lastErr = err
 			continue
@@ -47,7 +47,7 @@ func platformSymbols(v *vlc) []struct {
 	}{{&v.SetNSObject, "libvlc_media_player_set_nsobject"}}
 }
 
-// attach collega il player alla content view della NSWindow.
+// attach binds the player to the NSWindow content view.
 func (p *player) attach(ctx any) error {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {

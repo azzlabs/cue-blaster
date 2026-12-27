@@ -7,16 +7,16 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// AuditionSeconds è la durata di "Ascolta inizio/fine".
+// AuditionSeconds is the duration of "Listen to start/end".
 const AuditionSeconds = 5.0
 
-// auditionFade è la dissolvenza che chiude l'ascolto dell'inizio.
+// auditionFade is the fade that closes listening to the start.
 const auditionFade = 0.3
 
-// ErrNotPlaying indica un'azione che richiede la cue in riproduzione.
+// ErrNotPlaying reports an action that requires the cue to be playing.
 var ErrNotPlaying = i18n.NewError("err.not_playing")
 
-// voiceStatus restituisce lo stato della voce di una cue.
+// voiceStatus returns the state of a cue's voice.
 func (p *player) voiceStatus(cueID string) (engine.VoiceStatus, bool) {
 	vid, ok := p.cueVoice[cueID]
 	if !ok || p.mixer == nil {
@@ -30,13 +30,13 @@ func (p *player) voiceStatus(cueID string) (engine.VoiceStatus, bool) {
 	return engine.VoiceStatus{}, false
 }
 
-// cueEditedLocked applica a caldo le modifiche a una cue (vedi
-// specs/04-cues-and-playback.md#live-volume): volume e loop subito; la
-// fine, se finisce prima della posizione corrente, fa uscire la voce. Il
-// resto vale dal prossimo avvio, con la clip rifatta in background.
+// cueEditedLocked applies edits to a cue live (see
+// specs/04-cues-and-playback.md#live-volume): volume and loop immediately; the
+// end, if it ends before the current position, makes the voice leave. The
+// rest applies from the next start, with the clip redone in the background.
 func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
 	if f.AudioFile != nil || f.Start != nil || f.End != nil || f.visualMediaEdited() || f.midiEdited() ||
-		(q.IsMIDI() && (f.Follow != nil || f.FollowDelay != nil)) { // la traccia MIDI dipende dal ritardo di "with"
+		(q.IsMIDI() && (f.Follow != nil || f.FollowDelay != nil)) { // the MIDI track depends on the "with" delay
 		p.prepareLocked(q)
 	}
 	p.c.prev.cueEditedLocked(q, f)
@@ -63,7 +63,7 @@ func (p *player) cueEditedLocked(q *show.Cue, f CueFields) {
 	}
 }
 
-// ---------------------------------------------------------------- pausa
+// ---------------------------------------------------------------- pause
 
 func (p *player) pauseCueLocked(cueID string) error {
 	v, ok := p.voiceStatus(cueID)
@@ -79,10 +79,10 @@ func (p *player) pauseCueLocked(cueID string) error {
 	return nil
 }
 
-// pauseAllLocked mette in pausa tutte le voci; se erano già tutte in pausa le
-// riprende.
+// pauseAllLocked pauses all voices; if they were all already paused it
+// resumes them.
 func (p *player) pauseAllLocked() {
-	// Le voci di sala e cuffia, ognuna con il suo motore.
+	// Room and phones voices, each with its own engine.
 	type voiceRef struct {
 		m  Mixer
 		id engine.VoiceID
@@ -115,15 +115,15 @@ func (p *player) pauseAllLocked() {
 	p.c.emit(Event{Kind: EvPlayback})
 }
 
-// ---------------------------------------------------------------- taglio rapido
+// ---------------------------------------------------------------- quick trim
 
-// setPointHereLocked imposta inizio o fine alla posizione della voce.
+// setPointHereLocked sets start or end at the voice position.
 func (c *Core) setPointHereLocked(cueID string, end bool) error {
 	p := c.play
 	var pos float64
 	if v, ok := p.voiceStatus(cueID); ok {
 		pos = p.offset[v.ID] + v.Position
-	} else if v, ok := c.prev.voiceStatus(cueID); ok { // la voce in cuffia
+	} else if v, ok := c.prev.voiceStatus(cueID); ok { // the phones voice
 		pos = c.prev.offset[v.ID] + v.Position
 	} else {
 		return ErrNotPlaying
@@ -135,10 +135,10 @@ func (c *Core) setPointHereLocked(cueID string, end bool) error {
 	return c.doLocked(opSetCue{id: cueID, f: f}, "")
 }
 
-// auditionLocked fa ascoltare l'inizio o la fine della cue: la voce
-// precedente della cue si ferma subito e ne parte una sui soli secondi da
-// provare (con il fade-in della cue all'inizio, con il fade a fine cue alla
-// fine).
+// auditionLocked plays the start or the end of the cue: the cue's previous
+// voice stops immediately and one starts on just the seconds to
+// test (with the cue's fade-in at the start, with the end-of-cue fade at the
+// end).
 func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	q, _, _ := p.c.show.FindCue(cueID)
 	if q == nil {
@@ -169,7 +169,7 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	} else if to < end || !q.FadeOutAtEnd {
 		params.FadeOut, params.FadeOutAtEnd = auditionFade, true
 	}
-	if p.c.prev.mixer != nil { // con il preascolto si ascolta in cuffia
+	if p.c.prev.mixer != nil { // with the preview on, listening happens in phones
 		return p.c.prev.playLocked(q, from, to, params)
 	}
 	clip, err := p.mixer.PrepareFile(path, from, to)
@@ -179,14 +179,14 @@ func (p *player) auditionLocked(cueID string, atEnd bool) error {
 	if vid, ok := p.cueVoice[cueID]; ok {
 		p.mixer.Cut(vid)
 		delete(p.follows, vid)
-		delete(p.cueVoice, cueID) // la voce vecchia resta in voiceCue fino all'evento di fine
+		delete(p.cueVoice, cueID) // the old voice stays in voiceCue until the end event
 	}
-	_, err = p.playLocked(q, clip, from, params) // l'ascolto non avvia la successiva
+	_, err = p.playLocked(q, clip, from, params) // listening does not start the next one
 	return err
 }
 
-// fileDurationLocked restituisce la durata del file della cue: dalla cache,
-// dalla clip pronta o, in mancanza, preparando la clip adesso.
+// fileDurationLocked returns the duration of the cue's file: from the cache,
+// from the ready clip or, failing that, by preparing the clip now.
 func (p *player) fileDurationLocked(q *show.Cue) float64 {
 	if q.Analysis != nil && q.Analysis.Duration > 0 {
 		return q.Analysis.Duration

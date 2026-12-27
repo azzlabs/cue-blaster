@@ -14,8 +14,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// triggerSection è la sezione "Controllo esterno" dell'inspector: trigger
-// MIDI della cue (solo con una cue) e comportamento (anche con più cue).
+// triggerSection is the "External control" section of the inspector: the cue's MIDI
+// trigger (only with one cue) and behavior (with several cues too).
 type triggerSection struct {
 	m        *MainWindow
 	ids      []string
@@ -78,7 +78,7 @@ func (s *triggerSection) toggleLearn() {
 	s.m.learnTrigger(s.ids[0], s.stopLearn)
 }
 
-// stopLearn chiude (o annulla) l'ascolto di Impara.
+// stopLearn closes (or cancels) Learn listening.
 func (s *triggerSection) stopLearn() {
 	if !s.learning {
 		return
@@ -92,7 +92,7 @@ func (s *triggerSection) stopLearn() {
 
 func (s *triggerSection) refresh(cues []*show.Cue, ids []string) {
 	if !slices.Equal(ids, s.ids) {
-		s.stopLearn() // selezione cambiata
+		s.stopLearn() // selection changed
 	}
 	s.ids = ids
 	s.syncing = true

@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// steady fa passare un livello costante finché l'inviluppo si assesta e
-// restituisce il livello di uscita in dB.
+// steady feeds a constant level until the envelope settles and
+// returns the output level in dB.
 func steady(c *Compressor, level float64) float64 {
 	var out float32
 	for range 48000 {
@@ -42,8 +42,8 @@ func TestCompressorStaticCurve(t *testing.T) {
 func TestCompressorTimeConstants(t *testing.T) {
 	const rate = 48000
 	c := NewCompressor(CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 100}, rate)
-	// Gradino da −30 a −6 dB: la riduzione finale è 8 dB, e dopo un tempo
-	// di attacco ne ha fatto il 63 %.
+	// Step from −30 to −6 dB: the final reduction is 8 dB, and after one
+	// attack time it has done 63 % of it.
 	steady(c, DBToLinear(-30))
 	for range 10 * rate / 1000 {
 		c.Process(float32(DBToLinear(-6)), 0)
@@ -67,7 +67,7 @@ func TestCompressorTimeConstants(t *testing.T) {
 }
 
 func TestCompressorLinked(t *testing.T) {
-	// La riduzione è la stessa sui due canali: il rapporto L/R non cambia.
+	// The reduction is the same on both channels: the L/R ratio does not change.
 	c := NewCompressor(CompParams{ThresholdDB: -20, Ratio: 4, AttackMS: 1, ReleaseMS: 50}, 48000)
 	for i := range 48000 {
 		s := float32(0.8 * math.Sin(float64(i)*0.05))
@@ -88,7 +88,7 @@ func TestLimiterCeiling(t *testing.T) {
 	for blk := range 400 {
 		for i := 0; i < len(buf); i += 2 {
 			n := float64(blk*512 + i/2)
-			// Sinusoidi oltre il fondo scala con transitori casuali.
+			// Sine waves above full scale with random transients.
 			v := 1.6*math.Sin(n*0.01) + 0.4*math.Sin(n*0.13)
 			if rng.Intn(500) == 0 {
 				v *= 2.5
@@ -120,7 +120,7 @@ func TestLimiterTransparentAndDelayed(t *testing.T) {
 		for i := range 4800 {
 			v := float32(0.5 * math.Sin(float64(i)*0.02))
 			if !enabled && i == 3000 {
-				v = 3 // spento: passa anche oltre il fondo scala
+				v = 3 // off: it also passes above full scale
 			}
 			in[2*i], in[2*i+1] = v, -v
 		}

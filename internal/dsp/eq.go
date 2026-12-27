@@ -2,32 +2,32 @@ package dsp
 
 import "math"
 
-// EQ grafico a 10 bande d'ottava (vedi specs/06-dynamics-and-leveling.md#graphic-eq).
+// 10 octave-band graphic EQ (see specs/06-dynamics-and-leveling.md#graphic-eq).
 
-// EQBands sono le frequenze centrali delle bande (ISO, ottave).
+// EQBands are the center frequencies of the bands (ISO, octaves).
 var EQBands = [EQBandCount]float64{31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000}
 
-// EQBandCount è il numero di bande.
+// EQBandCount is the number of bands.
 const EQBandCount = 10
 
-// EQMaxDB è il guadagno massimo (e, col segno meno, minimo) di una banda.
+// EQMaxDB is the maximum (and, with a minus sign, minimum) gain of a band.
 const EQMaxDB = 12.0
 
-// eqQ è il fattore di merito delle bande: un'ottava di larghezza.
+// eqQ is the quality factor of the bands: one octave wide.
 const eqQ = math.Sqrt2
 
-// EQGains sono i guadagni delle bande in dB.
+// EQGains are the band gains in dB.
 type EQGains [EQBandCount]float64
 
-// Flat dice se tutte le bande sono a 0 dB.
+// Flat reports whether all bands are at 0 dB.
 func (g EQGains) Flat() bool { return g == EQGains{} }
 
 type biquad struct {
-	b0, b1, b2, a1, a2 float64 // normalizzati (a0 = 1)
+	b0, b1, b2, a1, a2 float64 // normalized (a0 = 1)
 	on                 bool
 }
 
-// peaking calcola un filtro peaking (Audio EQ Cookbook, R. Bristow-Johnson).
+// peaking computes a peaking filter (Audio EQ Cookbook, R. Bristow-Johnson).
 func peaking(f, gainDB, rate float64) biquad {
 	if gainDB == 0 || f >= 0.45*rate {
 		return biquad{}
@@ -43,13 +43,13 @@ func peaking(f, gainDB, rate float64) biquad {
 	}
 }
 
-// response restituisce il modulo (lineare) del filtro alla frequenza f.
+// response returns the (linear) magnitude of the filter at frequency f.
 func (q biquad) response(f, rate float64) float64 {
 	if !q.on {
 		return 1
 	}
 	w := 2 * math.Pi * f / rate
-	// H(z) con z = e^{jw}: numeratore e denominatore come numeri complessi.
+	// H(z) with z = e^{jw}: numerator and denominator as complex numbers.
 	c1, s1 := math.Cos(w), math.Sin(w)
 	c2, s2 := math.Cos(2*w), math.Sin(2*w)
 	nr, ni := q.b0+q.b1*c1+q.b2*c2, -(q.b1*s1 + q.b2*s2)
@@ -57,24 +57,24 @@ func (q biquad) response(f, rate float64) float64 {
 	return math.Sqrt((nr*nr + ni*ni) / (dr*dr + di*di))
 }
 
-// EQ è l'EQ grafico stereo di una voce. Forma diretta I: cambiare i
-// coefficienti durante la riproduzione non rende instabile il filtro.
+// EQ is the stereo graphic EQ of a voice. Direct form I: changing the
+// coefficients during playback does not make the filter unstable.
 type EQ struct {
 	rate  float64
 	bands [EQBandCount]biquad
-	// stato per banda e canale: x1, x2, y1, y2
+	// state per band and channel: x1, x2, y1, y2
 	st   [EQBandCount][2][4]float64
 	flat bool
 }
 
-// NewEQ crea un EQ alla frequenza indicata.
+// NewEQ creates an EQ at the given sample rate.
 func NewEQ(g EQGains, sampleRate int) *EQ {
 	e := &EQ{rate: float64(sampleRate)}
 	e.SetGains(g)
 	return e
 }
 
-// SetGains cambia i guadagni delle bande (anche durante la riproduzione).
+// SetGains changes the band gains (during playback too).
 func (e *EQ) SetGains(g EQGains) {
 	for i, f := range EQBands {
 		q := peaking(f, max(-EQMaxDB, min(EQMaxDB, g[i])), e.rate)
@@ -86,10 +86,10 @@ func (e *EQ) SetGains(g EQGains) {
 	e.flat = g.Flat()
 }
 
-// Idle dice se l'EQ è piatto (chi lo usa può saltarlo).
+// Idle reports whether the EQ is flat (callers can skip it).
 func (e *EQ) Idle() bool { return e.flat }
 
-// Process equalizza una coppia di campioni.
+// Process equalizes a pair of samples.
 func (e *EQ) Process(l, r float32) (float32, float32) {
 	x := [2]float64{float64(l), float64(r)}
 	for i := range e.bands {
@@ -100,7 +100,7 @@ func (e *EQ) Process(l, r float32) (float32, float32) {
 		for c := range 2 {
 			s := &e.st[i][c]
 			y := q.b0*x[c] + q.b1*s[0] + q.b2*s[1] - q.a1*s[2] - q.a2*s[3]
-			if math.Abs(y) < 1e-25 { // niente numeri denormali sulle code
+			if math.Abs(y) < 1e-25 { // no denormal numbers on the tails
 				y = 0
 			}
 			s[1], s[0] = s[0], x[c]
@@ -111,8 +111,8 @@ func (e *EQ) Process(l, r float32) (float32, float32) {
 	return float32(x[0]), float32(x[1])
 }
 
-// EQResponseDB restituisce la risposta (dB) dell'EQ con i guadagni g alla
-// frequenza f (per il grafico dell'interfaccia).
+// EQResponseDB returns the response (dB) of the EQ with gains g at
+// frequency f (for the interface graph).
 func EQResponseDB(g EQGains, f float64) float64 {
 	const rate = 48000
 	m := 1.0
@@ -122,8 +122,8 @@ func EQResponseDB(g EQGains, f float64) float64 {
 	return 20 * math.Log10(m)
 }
 
-// CompCurveDB restituisce l'uscita statica (dB) del compressore p per un
-// ingresso di x dB, makeup compreso (per il grafico dell'interfaccia).
+// CompCurveDB returns the static output (dB) of compressor p for an
+// input of x dB, makeup included (for the interface graph).
 func CompCurveDB(p CompParams, x float64) float64 {
 	c := NewCompressor(p, 48000)
 	return x + c.gainComputer(x) + p.MakeupDB

@@ -15,9 +15,9 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Sfondo della collezione (vedi specs/08-video.md#collection-background).
+// Collection background (see specs/08-video.md#collection-background).
 
-// syncBackdrops mostra sulle finestre lo sfondo della collezione attiva.
+// syncBackdrops shows the background of the active collection on the windows.
 func (o *outputs) syncBackdrops() {
 	var bs []core.Backdrop
 	if b, ok := o.m.core.BackdropOf(o.m.colID); ok {
@@ -26,8 +26,8 @@ func (o *outputs) syncBackdrops() {
 	o.mgr.SetBackdrops(bs)
 }
 
-// collectionBackgroundDialog sceglie lo sfondo (immagine o video in loop) e
-// la finestra di uscita di una collezione.
+// collectionBackgroundDialog picks the background (looping image or video) and
+// the output window of a collection.
 func (m *MainWindow) collectionBackgroundDialog(colID string) {
 	col, _ := m.snap.Show.Collection(colID)
 	if col == nil || m.snap.SceneMode {
@@ -56,7 +56,7 @@ func (m *MainWindow) collectionBackgroundDialog(colID string) {
 	labels := []string{i18n.T("colbg.first_output")}
 	for _, o := range outs {
 		if o.IsMirror() {
-			continue // uno specchio mostra già quello del suo originale
+			continue // a mirror already shows its original's
 		}
 		ids = append(ids, o.ID)
 		labels = append(labels, o.Name)

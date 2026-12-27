@@ -6,18 +6,18 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )
 
-// Tone è una sorgente di prova: sinusoide che si accende e spegne con una
-// breve rampa, per verificare il dispositivo senza click.
+// Tone is a test source: a sine that turns on and off with a
+// short ramp, to check the device without clicks.
 type Tone struct {
 	sine     *dsp.Sine
 	level    float64
 	rampLen  int
 	enabled  atomic.Bool
-	ramp     dsp.Ramp // solo thread audio
-	lastWant bool     // solo thread audio
+	ramp     dsp.Ramp // audio thread only
+	lastWant bool     // audio thread only
 }
 
-// NewTone crea un tono alla frequenza freq (Hz) e al livello levelDB (dBFS).
+// NewTone creates a tone at frequency freq (Hz) and level levelDB (dBFS).
 func NewTone(freq float64, levelDB float64, sampleRate int) *Tone {
 	return &Tone{
 		sine:    dsp.NewSine(freq, sampleRate),
@@ -27,13 +27,13 @@ func NewTone(freq float64, levelDB float64, sampleRate int) *Tone {
 	}
 }
 
-// SetEnabled accende o spegne il tono. Sicuro da qualsiasi goroutine.
+// SetEnabled turns the tone on or off. Safe from any goroutine.
 func (t *Tone) SetEnabled(on bool) { t.enabled.Store(on) }
 
-// Enabled indica se il tono è acceso.
+// Enabled reports whether the tone is on.
 func (t *Tone) Enabled() bool { return t.enabled.Load() }
 
-// Render implementa Renderer.
+// Render implements Renderer.
 func (t *Tone) Render(buf []float32) {
 	if want := t.enabled.Load(); want != t.lastWant {
 		t.lastWant = want

@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// I test girano in italiano, qualunque sia la lingua del sistema.
+// Tests run in Italian, whatever the system language.
 func TestMain(m *testing.M) {
 	if err := SetLanguage("it"); err != nil {
 		panic(err)
@@ -34,8 +34,8 @@ func TestTranslate(t *testing.T) {
 	}
 }
 
-// TestAllUsedKeysExist controlla che ogni chiamata i18n.T("…") nel codice
-// dell'interfaccia usi una chiave presente in it.json.
+// TestAllUsedKeysExist checks that every i18n.T("…") call in the
+// interface code uses a key present in it.json.
 func TestAllUsedKeysExist(t *testing.T) {
 	known := map[string]bool{}
 	for _, k := range Keys() {
@@ -80,11 +80,11 @@ func TestAllUsedKeysExist(t *testing.T) {
 	}
 }
 
-// verbs sono i verbi di formato di un testo (%s, %d, %.1f, %%…), in ordine.
+// verbs are the format verbs of a text (%s, %d, %.1f, %%…), in order.
 var verbRe = regexp.MustCompile(`%[-+# 0]*[0-9]*(\.[0-9]+)?[a-zA-Z%]`)
 
-// Tutte le lingue hanno le stesse chiavi, con gli stessi verbi di formato
-// nello stesso ordine (un %d al posto di un %s rompe il testo a runtime).
+// All languages have the same keys, with the same format verbs
+// in the same order (a %d in place of a %s breaks the text at runtime).
 func TestLanguagesMatch(t *testing.T) {
 	base, err := KeysOf("it")
 	if err != nil {
@@ -113,7 +113,7 @@ func TestLanguagesMatch(t *testing.T) {
 	}
 }
 
-// Scelta della lingua: preferenza, poi sistema, poi inglese.
+// Language choice: preference, then system, then English.
 func TestResolve(t *testing.T) {
 	for _, c := range []struct{ pref, sys, want string }{
 		{"", "it", "it"}, {"", "en", "en"}, {"", "de", "en"}, {"", "", "en"},
@@ -125,7 +125,7 @@ func TestResolve(t *testing.T) {
 	}
 }
 
-// Gli errori sentinella si traducono quando si leggono.
+// Sentinel errors are translated when they are read.
 func TestErrorFollowsLanguage(t *testing.T) {
 	e := NewError("dialog.cancel")
 	defer SetLanguage("it")

@@ -17,7 +17,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// eqSection è la sezione "EQ grafico" dell'inspector (vedi
+// eqSection is the "Graphic EQ" section of the inspector (see
 // specs/06-dynamics-and-leveling.md#graphic-eq).
 type eqSection struct {
 	p        *inspectorPanel
@@ -33,7 +33,7 @@ type eqSection struct {
 	root     fyne.CanvasObject
 }
 
-// eqBandLabels sono le etichette delle bande.
+// eqBandLabels are the band labels.
 var eqBandLabels = [show.EQBandCount]string{"31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"}
 
 func newEQSection(p *inspectorPanel) *eqSection {
@@ -111,7 +111,7 @@ func newEQSection(p *inspectorPanel) *eqSection {
 	return s
 }
 
-// eqColumnsLayout divide la larghezza in colonne uguali (una per banda).
+// eqColumnsLayout splits the width into equal columns (one per band).
 type eqColumnsLayout struct{}
 
 func (eqColumnsLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
@@ -148,7 +148,7 @@ func (s *eqSection) inputs() []fyne.Disableable {
 	return out
 }
 
-// showPreset restituisce il preset dello show con l'etichetta label.
+// showPreset returns the show preset with label label.
 func (s *eqSection) showPreset(label string) *show.EQPreset {
 	name, ok := strings.CutPrefix(label, showPresetPrefix)
 	if !ok {
@@ -162,7 +162,7 @@ func (s *eqSection) showPreset(label string) *show.EQPreset {
 	return nil
 }
 
-// first è l'EQ della prima cue selezionata che ne ha uno.
+// first is the EQ of the first selected cue that has one.
 func (s *eqSection) first() *show.EQ {
 	for _, q := range s.p.cues {
 		if q.EQ != nil {

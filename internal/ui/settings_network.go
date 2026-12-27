@@ -18,7 +18,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/web"
 )
 
-// Scheda "Rete" delle impostazioni (vedi specs/09-network.md#network-tab).
+// "Network" tab of the settings (see specs/09-network.md#network-tab).
 func (s *settingsWindow) network() fyne.CanvasObject {
 	w := s.m.web
 	enable := s.check(i18n.T("web.enabled"), prefWebEnabled, false, nil)
@@ -29,7 +29,7 @@ func (s *settingsWindow) network() fyne.CanvasObject {
 	showPort := func() { port.SetText(strconv.Itoa(s.m.webPort())) }
 	showPort()
 
-	// PIN: si può scrivere a mano (resta salvato) o rigenerare a caso.
+	// PIN: it can be typed by hand (it stays saved) or regenerated at random.
 	pin := widget.NewEntry()
 	pin.TextStyle = fyne.TextStyle{Monospace: true}
 	pin.SetPlaceHolder(i18n.T("web.pin_placeholder", web.MinPINLength, web.MaxPINLength))
@@ -171,7 +171,7 @@ func (s *settingsWindow) network() fyne.CanvasObject {
 	}
 	show()
 	s.poll = append(s.poll, show)
-	// Avvio e arresto anche dal menu Strumenti: la spunta li segue.
+	// Start and stop from the Tools menu too: the checkbox follows them.
 	s.refresh = append(s.refresh, func() {
 		if on := s.p.BoolWithFallback(prefWebEnabled, false); enable.Checked != on {
 			enable.SetChecked(on)

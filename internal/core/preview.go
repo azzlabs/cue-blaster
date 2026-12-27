@@ -10,11 +10,11 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Voci in cuffia (vedi specs/04-cues-and-playback.md#start-in-phones): non
-// muovono il playhead, non concatenano, non applicano l'esclusività e non
-// mostrano visivi. Tutti i metodi *Locked vanno chiamati con c.mu bloccato.
+// Phones voices (see specs/04-cues-and-playback.md#start-in-phones): they do not
+// move the playhead, do not chain, do not apply exclusivity and do not
+// show visuals. All *Locked methods must be called with c.mu locked.
 
-// ErrNoPreview indica un comando di preascolto con il preascolto spento.
+// ErrNoPreview reports a preview command with the preview off.
 var ErrNoPreview = i18n.NewError("err.no_preview")
 
 type previewPlayer struct {
@@ -38,7 +38,7 @@ func newPreviewPlayer(c *Core) *previewPlayer {
 	}
 }
 
-// SetPreview collega il nucleo all'uscita di preascolto.
+// SetPreview connects the core to the preview output.
 func (c *Core) SetPreview(pa PreviewAudio) {
 	c.mu.Lock()
 	c.prevAudio = pa
@@ -48,8 +48,8 @@ func (c *Core) SetPreview(pa PreviewAudio) {
 	c.setPreviewMixer(pa.Mixer())
 }
 
-// setPreviewMixer collega il motore del preascolto (nil = spento): le voci
-// del motore precedente non esistono più.
+// setPreviewMixer connects the preview engine (nil = off): the voices
+// of the previous engine no longer exist.
 func (c *Core) setPreviewMixer(m Mixer) {
 	c.mu.Lock()
 	p := c.prev
@@ -71,15 +71,15 @@ func (c *Core) setPreviewMixer(m Mixer) {
 	c.emit(Event{Kind: EvPlayback})
 }
 
-// PreviewOn dice se il preascolto è acceso.
+// PreviewOn reports whether the preview is on.
 func (c *Core) PreviewOn() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.prev.mixer != nil
 }
 
-// playLocked suona in cuffia i secondi [from, to] della traccia audio della
-// cue, sostituendo la sua voce in cuffia se c'è.
+// playLocked plays in phones the seconds [from, to] of the cue's audio
+// track, replacing its phones voice if there is one.
 func (p *previewPlayer) playLocked(q *show.Cue, from, to float64, params engine.VoiceParams) error {
 	if p.mixer == nil {
 		return ErrNoPreview
@@ -97,7 +97,7 @@ func (p *previewPlayer) playLocked(q *show.Cue, from, to float64, params engine.
 	}
 	if vid, ok := p.cueVoice[q.ID]; ok {
 		p.mixer.Cut(vid)
-		delete(p.cueVoice, q.ID) // la voce vecchia resta in voiceCue fino all'evento di fine
+		delete(p.cueVoice, q.ID) // the old voice stays in voiceCue until the end event
 	}
 	params.Marks = nil
 	vid, err := p.mixer.Start(clip, params)
@@ -112,8 +112,8 @@ func (p *previewPlayer) playLocked(q *show.Cue, from, to float64, params engine.
 	return nil
 }
 
-// toggleLocked avvia la cue intera in cuffia, o la ferma (stop secco se è
-// già in dissolvenza).
+// toggleLocked starts the whole cue in phones, or stops it (hard stop if it is
+// already fading).
 func (p *previewPlayer) toggleLocked(cueID string) error {
 	if p.mixer == nil {
 		return ErrNoPreview
@@ -193,7 +193,7 @@ func (p *previewPlayer) pauseLocked(cueID string) error {
 	return nil
 }
 
-// voices restituisce le voci in cuffia ancora in corso.
+// voices returns the phones voices still in progress.
 func (p *previewPlayer) voices() []engine.VoiceStatus {
 	if p.mixer == nil {
 		return nil
@@ -207,8 +207,8 @@ func (p *previewPlayer) voices() []engine.VoiceStatus {
 	return out
 }
 
-// cueEditedLocked applica a caldo volume, loop e compressore alla voce in
-// cuffia.
+// cueEditedLocked applies volume, loop and compressor live to the phones
+// voice.
 func (p *previewPlayer) cueEditedLocked(q *show.Cue, f CueFields) {
 	vid, ok := p.cueVoice[q.ID]
 	if !ok || p.mixer == nil {
@@ -228,7 +228,7 @@ func (p *previewPlayer) cueEditedLocked(q *show.Cue, f CueFields) {
 	}
 }
 
-// seek sposta una voce in cuffia (senza il lock del nucleo, come player.seek).
+// seek moves a phones voice (without the core lock, like player.seek).
 func (p *previewPlayer) seek(cueID string, pos float64) error {
 	p.c.mu.Lock()
 	m := p.mixer
@@ -281,7 +281,7 @@ func (p *previewPlayer) watch(m Mixer, stop chan struct{}) {
 	}
 }
 
-// live restituisce le voci in cuffia per il pannello "In riproduzione".
+// live returns the phones voices for the "Now playing" panel.
 func (p *previewPlayer) live() []ActiveCue {
 	if p.mixer == nil {
 		return nil

@@ -2,80 +2,80 @@ package core
 
 import "github.com/azzlabs/cue-blaster/internal/show"
 
-// Comandi del nucleo (vedi specs/01-architecture.md#command-core). Sono
-// struct serializzabili: in v2 arrivano anche dalla rete.
+// Core commands (see specs/01-architecture.md#command-core). They are
+// serializable structs: in v2 they also arrive from the network.
 
-// Command è un'azione eseguibile dal nucleo.
+// Command is an action the core can execute.
 type Command interface{ commandName() string }
 
 // --- show
 
-// NewShow sostituisce lo show con uno vuoto.
+// NewShow replaces the show with an empty one.
 type NewShow struct {
 	Name            string `json:"name"`
 	FirstCollection string `json:"first_collection"`
-	// LoudnessTargetLUFS è il target di livellamento (0 = −16 LUFS).
+	// LoudnessTargetLUFS is the leveling target (0 = −16 LUFS).
 	LoudnessTargetLUFS float64 `json:"loudness_target_lufs,omitempty"`
 }
 
-// ShowSettingsFields sono le impostazioni dello show modificabili: nil = non cambia.
+// ShowSettingsFields are the editable show settings: nil = unchanged.
 type ShowSettingsFields struct {
 	LoudnessTargetLUFS *float64 `json:"loudness_target_lufs,omitempty"`
 	PanicFade          *float64 `json:"panic_fade,omitempty"`
 	DefaultFadeIn      *float64 `json:"default_fade_in,omitempty"`
 	DefaultFadeOut     *float64 `json:"default_fade_out,omitempty"`
-	Limiter            *bool    `json:"limiter,omitempty"`         // limiter master della sala
-	PreviewLimiter     *bool    `json:"preview_limiter,omitempty"` // limiter della cuffia
+	Limiter            *bool    `json:"limiter,omitempty"`         // room master limiter
+	PreviewLimiter     *bool    `json:"preview_limiter,omitempty"` // phones limiter
 }
 
-// UpdateShowSettings modifica le impostazioni dello show. Cambiare il target
-// non rilivella le cue: lo fa chi lo chiede con LevelCues.
+// UpdateShowSettings edits the show settings. Changing the target
+// does not re-level the cues: whoever wants that asks with LevelCues.
 type UpdateShowSettings struct {
 	Fields ShowSettingsFields `json:"fields"`
 }
 
-// OpenShow apre uno show da file. Con Recover apre invece il salvataggio di
-// recupero di Path (Path vuoto = quello dello show senza titolo), che resta
-// da salvare; senza Recover l'eventuale salvataggio di recupero di Path viene
-// scartato.
+// OpenShow opens a show from a file. With Recover it instead opens the recovery
+// save of Path (empty Path = the one of the untitled show), which stays
+// unsaved; without Recover any recovery save of Path is
+// discarded.
 type OpenShow struct {
 	Path    string `json:"path"`
 	Recover bool   `json:"recover"`
 }
 
-// SaveShow salva lo show. Path vuoto = percorso corrente (ErrNoPath se non c'è).
+// SaveShow saves the show. Empty Path = current path (ErrNoPath if there is none).
 type SaveShow struct {
 	Path string `json:"path"`
 }
 
-// --- collezioni
+// --- collections
 
-// AddCollection aggiunge una collezione in fondo.
+// AddCollection adds a collection at the end.
 type AddCollection struct {
 	Name string `json:"name"`
 }
 
-// SetCollectionBackground imposta lo sfondo di una collezione: File
-// (immagine o video; "" lo toglie) e finestra di uscita (Output nil = la
-// prima).
+// SetCollectionBackground sets the background of a collection: File
+// (image or video; "" removes it) and output window (Output nil = the
+// first).
 type SetCollectionBackground struct {
 	ID     string  `json:"id"`
 	File   string  `json:"file"`
 	Output *string `json:"output,omitempty"`
 }
 
-// RenameCollection rinomina una collezione.
+// RenameCollection renames a collection.
 type RenameCollection struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
 
-// RemoveCollection elimina una collezione (le sue cue attive vengono fermate).
+// RemoveCollection deletes a collection (its active cues are stopped).
 type RemoveCollection struct {
 	ID string `json:"id"`
 }
 
-// MoveCollection sposta una collezione di Delta posizioni.
+// MoveCollection moves a collection by Delta positions.
 type MoveCollection struct {
 	ID    string `json:"id"`
 	Delta int    `json:"delta"`
@@ -83,53 +83,53 @@ type MoveCollection struct {
 
 // --- cue
 
-// AddFiles aggiunge file (o il contenuto di cartelle) a una collezione, dopo
-// la cue AfterCueID (vuoto = in fondo).
+// AddFiles adds files (or the contents of folders) to a collection, after
+// cue AfterCueID (empty = at the end).
 type AddFiles struct {
 	CollectionID string   `json:"collection_id"`
 	AfterCueID   string   `json:"after_cue_id"`
 	Paths        []string `json:"paths"`
 }
 
-// AddSlideshow aggiunge una cue slideshow sulla cartella Folder (vedi
-// specs/08-video.md#slideshow-m11f), dopo la cue AfterCueID (vuoto = in fondo).
+// AddSlideshow adds a slideshow cue on folder Folder (see
+// specs/08-video.md#slideshow-m11f), after cue AfterCueID (empty = at the end).
 type AddSlideshow struct {
 	CollectionID string `json:"collection_id"`
 	AfterCueID   string `json:"after_cue_id"`
 	Folder       string `json:"folder"`
 }
 
-// AddMIDICue aggiunge una cue MIDI con il messaggio predefinito (vedi
-// specs/10-external-control.md#midi-cues-m11g), dopo AfterCueID (vuoto = in fondo).
+// AddMIDICue adds a MIDI cue with the default message (see
+// specs/10-external-control.md#midi-cues-m11g), after AfterCueID (empty = at the end).
 type AddMIDICue struct {
 	CollectionID string `json:"collection_id"`
 	AfterCueID   string `json:"after_cue_id"`
 }
 
-// TestMIDICue manda il messaggio di una cue MIDI senza avviarla (Prova).
+// TestMIDICue sends the message of a MIDI cue without starting it (Test).
 type TestMIDICue struct {
 	ID string `json:"id"`
 }
 
-// RemoveCues elimina delle cue (quelle attive vengono fermate subito).
+// RemoveCues deletes cues (active ones are stopped immediately).
 type RemoveCues struct {
 	IDs []string `json:"ids"`
 }
 
-// MoveCue sposta una cue di Delta posizioni nella sua collezione.
+// MoveCue moves a cue by Delta positions within its collection.
 type MoveCue struct {
 	ID    string `json:"id"`
 	Delta int    `json:"delta"`
 }
 
-// MoveCues sposta un gruppo di cue della stessa collezione di Delta posizioni,
-// mantenendone l'ordine. Se una cue arriva al bordo il gruppo si ferma.
+// MoveCues moves a group of cues of the same collection by Delta positions,
+// keeping their order. If a cue reaches the edge the group stops.
 type MoveCues struct {
 	IDs   []string `json:"ids"`
 	Delta int      `json:"delta"`
 }
 
-// CueFields sono i campi modificabili di una cue: nil = non cambia.
+// CueFields are the editable fields of a cue: nil = unchanged.
 type CueFields struct {
 	Name          *string  `json:"name,omitempty"`
 	Number        *string  `json:"number,omitempty"`
@@ -143,24 +143,24 @@ type CueFields struct {
 	FadeOutAtEnd  *bool    `json:"fade_out_at_end,omitempty"`
 	Loop          *bool    `json:"loop,omitempty"`
 	Start         *float64 `json:"start,omitempty"`
-	End           *float64 `json:"end,omitempty"` // 0 = fine del file
+	End           *float64 `json:"end,omitempty"` // 0 = end of file
 	Follow        *string  `json:"follow,omitempty"`
 	FollowOverlap *float64 `json:"follow_overlap,omitempty"`
 	FollowDelay   *float64 `json:"follow_delay,omitempty"`
-	// Esclusività (vedi show.Cue).
+	// Exclusivity (see show.Cue).
 	StopOthers       *bool `json:"stop_others,omitempty"`
 	StopOnOtherStart *bool `json:"stop_on_other_start,omitempty"`
-	// Trigger MIDI (M11): MIDITrigger lo imposta, ClearTrigger lo toglie.
+	// MIDI trigger (M11): MIDITrigger sets it, ClearTrigger removes it.
 	MIDITrigger  *show.MIDITrigger `json:"midi_trigger,omitempty"`
 	ClearTrigger bool              `json:"clear_trigger,omitempty"`
 	TriggerMode  *string           `json:"trigger_mode,omitempty"`
-	// LevelGainDB imposta il guadagno di livellamento; ClearLevelGain lo
-	// toglie (la cue torna "non livellata").
+	// LevelGainDB sets the leveling gain; ClearLevelGain
+	// removes it (the cue goes back to "not leveled").
 	LevelGainDB    *float64 `json:"level_gain_db,omitempty"`
 	ClearLevelGain bool     `json:"clear_level_gain,omitempty"`
-	// Compressore: i singoli parametri creano il compressore (con i valori
-	// di DefaultCompressor) se la cue non ce l'ha. Compressor lo sostituisce
-	// intero; ClearCompressor lo toglie.
+	// Compressor: the individual parameters create the compressor (with the values
+	// of DefaultCompressor) if the cue does not have one. Compressor replaces it
+	// entirely; ClearCompressor removes it.
 	CompEnabled     *bool            `json:"comp_enabled,omitempty"`
 	CompThresholdDB *float64         `json:"comp_threshold_db,omitempty"`
 	CompRatio       *float64         `json:"comp_ratio,omitempty"`
@@ -170,44 +170,44 @@ type CueFields struct {
 	CompMakeupDB    *float64         `json:"comp_makeup_db,omitempty"`
 	Compressor      *show.Compressor `json:"compressor,omitempty"`
 	ClearCompressor bool             `json:"clear_compressor,omitempty"`
-	// EQ grafico: EQBand + EQBandDB cambiano una banda (creando l'EQ piatto e
-	// acceso se la cue non ce l'ha), EQ lo sostituisce intero, ClearEQ lo toglie.
+	// Graphic EQ: EQBand + EQBandDB change one band (creating the EQ flat and
+	// on if the cue does not have one), EQ replaces it entirely, ClearEQ removes it.
 	EQEnabled *bool    `json:"eq_enabled,omitempty"`
 	EQBand    *int     `json:"eq_band,omitempty"`
 	EQBandDB  *float64 `json:"eq_band_db,omitempty"`
 	EQ        *show.EQ `json:"eq,omitempty"`
 	ClearEQ   bool     `json:"clear_eq,omitempty"`
-	// Loudness misurato attraverso l'elaborazione (dal livellamento).
+	// Loudness measured through the processing (from leveling).
 	ProcessedLoudness      *show.ProcessedLoudness `json:"processed_loudness,omitempty"`
 	ClearProcessedLoudness bool                    `json:"clear_processed_loudness,omitempty"`
-	// Visivo (vedi specs/08-video.md). VisualFile su una cue senza visivo lo
-	// aggiunge (cue immagine + audio); ClearVisual lo toglie. AudioFile ""
-	// toglie l'audio a una cue che ha un visivo.
+	// Visual (see specs/08-video.md). VisualFile on a cue without a visual
+	// adds it (image + audio cue); ClearVisual removes it. AudioFile ""
+	// removes the audio from a cue that has a visual.
 	VisualFile         *string      `json:"visual_file,omitempty"`
 	ClearVisual        bool         `json:"clear_visual,omitempty"`
-	VisualOutput       *string      `json:"visual_output,omitempty"` // "" = la prima finestra
-	VisualFit          *string      `json:"visual_fit,omitempty"`    // "" = quello della finestra
+	VisualOutput       *string      `json:"visual_output,omitempty"` // "" = the first window
+	VisualFit          *string      `json:"visual_fit,omitempty"`    // "" = the window's
 	ImageDuration      *float64     `json:"image_duration,omitempty"`
-	Visual             *show.Visual `json:"visual,omitempty"`               // sostituisce il visivo intero (annulla)
-	ClearImageDuration bool         `json:"clear_image_duration,omitempty"` // finché non viene fermata
-	UseVideoAudio      *bool        `json:"use_video_audio,omitempty"`      // video: usa l'audio del video
-	// Inquadratura (vedi show.Framing): un campo su una cue senza inquadratura
-	// propria la crea partendo da quella effettiva (della finestra);
-	// ClearFraming torna a quella della finestra.
+	Visual             *show.Visual `json:"visual,omitempty"`               // replaces the whole visual (undo)
+	ClearImageDuration bool         `json:"clear_image_duration,omitempty"` // until stopped
+	UseVideoAudio      *bool        `json:"use_video_audio,omitempty"`      // video: use the video's audio
+	// Framing (see show.Framing): a field on a cue without its own
+	// framing creates it starting from the effective one (the window's);
+	// ClearFraming goes back to the window's.
 	VisualX      *float64 `json:"visual_x,omitempty"`
 	VisualY      *float64 `json:"visual_y,omitempty"`
 	VisualZoom   *float64 `json:"visual_zoom,omitempty"`
 	ClearFraming bool     `json:"clear_framing,omitempty"`
-	// Brightness è la luminosità massima del visivo (0…1).
+	// Brightness is the maximum brightness of the visual (0…1).
 	Brightness *float64 `json:"brightness,omitempty"`
-	// Slideshow (M11f): SlideshowFolder rende il visivo uno slideshow della
-	// cartella (o ne cambia la cartella); gli altri ne cambiano i tempi.
+	// Slideshow (M11f): SlideshowFolder makes the visual a slideshow of the
+	// folder (or changes its folder); the others change its timing.
 	SlideshowFolder *string  `json:"slideshow_folder,omitempty"`
 	SlideDuration   *float64 `json:"slide_duration,omitempty"`
 	SlideCrossfade  *float64 `json:"slide_crossfade,omitempty"`
 	SlideLoop       *bool    `json:"slide_loop,omitempty"`
-	// Cue MIDI (M11g): i campi del messaggio; MIDIOut lo sostituisce intero
-	// (annulla), ClearMIDINoteOff toglie il Note Off.
+	// MIDI cue (M11g): the message fields; MIDIOut replaces it entirely
+	// (undo), ClearMIDINoteOff removes the Note Off.
 	MIDIType         *string       `json:"midi_type,omitempty"`
 	MIDIChannel      *int          `json:"midi_channel,omitempty"`
 	MIDINumber       *int          `json:"midi_number,omitempty"`
@@ -217,55 +217,55 @@ type CueFields struct {
 	MIDIOut          *show.MIDIOut `json:"midi_out,omitempty"`
 }
 
-// UpdateCues modifica gli stessi campi su una o più cue. Le modifiche
-// ravvicinate agli stessi campi delle stesse cue (cursori, digitazione) si
-// annullano in un solo passo.
+// UpdateCues edits the same fields on one or more cues. Close-together
+// edits to the same fields of the same cues (sliders, typing) are
+// undone in a single step.
 type UpdateCues struct {
 	IDs    []string  `json:"ids"`
 	Fields CueFields `json:"fields"`
 }
 
-// PasteCues inserisce copie di cue in una collezione, dopo AfterCueID (vuoto =
-// in fondo). Gli ID delle cue vanno generati da chi incolla; se uno è già in
-// uso il nucleo ne assegna uno nuovo. I numeri già usati nella collezione
-// vengono sostituiti dal primo libero.
+// PasteCues inserts copies of cues into a collection, after AfterCueID (empty =
+// at the end). Cue IDs must be generated by whoever pastes; if one is already in
+// use the core assigns a new one. Numbers already used in the collection
+// are replaced by the first free one.
 type PasteCues struct {
 	CollectionID string     `json:"collection_id"`
 	AfterCueID   string     `json:"after_cue_id"`
 	Cues         []show.Cue `json:"cues"`
 }
 
-// SetCuePointHere imposta l'inizio (o la fine, End) della cue alla posizione
-// corrente della sua voce (taglio rapido in ascolto, tasti I/O).
+// SetCuePointHere sets the start (or the end, End) of the cue to the current
+// position of its voice (quick trim while listening, I/O keys).
 type SetCuePointHere struct {
 	ID  string `json:"id"`
 	End bool   `json:"end"`
 }
 
-// AuditionCue fa ascoltare i primi (o, con End, gli ultimi) secondi della cue
-// tra inizio e fine.
+// AuditionCue plays the first (or, with End, the last) seconds of the cue
+// between start and end.
 type AuditionCue struct {
 	ID  string `json:"id"`
 	End bool   `json:"end"`
 }
 
-// --- preset dello show
+// --- show presets
 
-// SaveCompressorPreset salva nello show un compressore con un nome (se il
-// nome esiste già lo sostituisce).
+// SaveCompressorPreset saves a named compressor in the show (if the
+// name already exists it replaces it).
 type SaveCompressorPreset struct {
 	Name       string          `json:"name"`
 	Compressor show.Compressor `json:"compressor"`
 }
 
-// SaveEQPreset salva nello show un EQ con un nome (se il nome esiste già lo
-// sostituisce).
+// SaveEQPreset saves a named EQ in the show (if the name already exists it
+// replaces it).
 type SaveEQPreset struct {
 	Name string  `json:"name"`
 	EQ   show.EQ `json:"eq"`
 }
 
-// RemovePreset toglie dallo show un preset di compressore (EQ false) o di EQ.
+// RemovePreset removes a compressor (EQ false) or EQ preset from the show.
 type RemovePreset struct {
 	Name string `json:"name"`
 	EQ   bool   `json:"eq"`
@@ -273,52 +273,52 @@ type RemovePreset struct {
 
 // --- loudness
 
-// AnalyzeLoudness mette in coda la misura del loudness delle cue (in
-// background, vedi EvAnalysis). Senza Force salta quelle con una misura valida.
+// AnalyzeLoudness queues the loudness measurement of the cues (in the
+// background, see EvAnalysis). Without Force it skips those with a valid measurement.
 type AnalyzeLoudness struct {
 	IDs   []string `json:"ids"`
 	Force bool     `json:"force"`
 }
 
-// LevelCues livella le cue al target dello show. Quelle senza misura valida
-// vengono prima analizzate: il livellamento si applica, in un solo passo di
-// annulla, quando le misure sono pronte (il risultato arriva come EvInfo o
+// LevelCues levels the cues to the show target. Those without a valid measurement
+// are analyzed first: the leveling is applied, in a single undo
+// step, when the measurements are ready (the result arrives as EvInfo or
 // EvWarning).
 type LevelCues struct {
 	IDs []string `json:"ids"`
 }
 
-// RelinkMissing cerca nella cartella Folder (e nelle sottocartelle) i file
-// delle cue che non si trovano più, per nome, e li ricollega in un solo
-// passo di annulla. Il risultato arriva come EvInfo o EvWarning.
+// RelinkMissing searches folder Folder (and its subfolders) by name for the
+// files of cues that can no longer be found, and relinks them in a single
+// undo step. The result arrives as EvInfo or EvWarning.
 type RelinkMissing struct {
 	Folder string `json:"folder"`
 }
 
-// --- finestre di uscita video
+// --- video output windows
 
-// AddVideoOutput aggiunge una finestra di uscita in fondo.
+// AddVideoOutput adds an output window at the end.
 type AddVideoOutput struct {
 	Name string `json:"name"`
 }
 
-// VideoOutputFields sono le proprietà di una finestra di uscita che entrano
-// nella cronologia: nil = non cambia.
+// VideoOutputFields are the properties of an output window that go into
+// the history: nil = unchanged.
 type VideoOutputFields struct {
 	Name            *string `json:"name,omitempty"`
 	Fit             *string `json:"fit,omitempty"`
 	OpenOnLoad      *bool   `json:"open_on_load,omitempty"`
 	Background      *string `json:"background,omitempty"`
 	ClearBackground bool    `json:"clear_background,omitempty"`
-	// Inquadratura predefinita: i singoli campi partono da quella attuale;
-	// Framing la sostituisce intera (annulla), ClearFraming la toglie.
+	// Default framing: the individual fields start from the current one;
+	// Framing replaces it entirely (undo), ClearFraming removes it.
 	FramingX     *float64      `json:"framing_x,omitempty"`
 	FramingY     *float64      `json:"framing_y,omitempty"`
 	FramingZoom  *float64      `json:"framing_zoom,omitempty"`
 	Framing      *show.Framing `json:"framing,omitempty"`
 	ClearFraming bool          `json:"clear_framing,omitempty"`
-	// MirrorOf la rende specchio di un'altra finestra; "" la rende
-	// indipendente, con adattamento, inquadratura e sfondo dell'originale.
+	// MirrorOf makes it a mirror of another window; "" makes it
+	// independent, with the original's fit, framing and background.
 	MirrorOf *string `json:"mirror_of,omitempty"`
 }
 
@@ -326,28 +326,28 @@ func (f VideoOutputFields) framingEdited() bool {
 	return f.FramingX != nil || f.FramingY != nil || f.FramingZoom != nil || f.Framing != nil || f.ClearFraming
 }
 
-// UpdateVideoOutput modifica una finestra di uscita.
+// UpdateVideoOutput edits an output window.
 type UpdateVideoOutput struct {
 	ID     string            `json:"id"`
 	Fields VideoOutputFields `json:"fields"`
 }
 
-// DuplicateVideoOutput crea uno specchio della finestra ID (del suo
-// originale, se è già uno specchio), subito dopo l'originale e i suoi
-// specchi.
+// DuplicateVideoOutput creates a mirror of window ID (of its
+// original, if it is already a mirror), right after the original and its
+// mirrors.
 type DuplicateVideoOutput struct {
 	ID string `json:"id"`
 }
 
-// RemoveVideoOutput elimina una finestra di uscita; le cue che la usavano
-// vanno sulla prima, i suoi specchi diventano indipendenti.
+// RemoveVideoOutput deletes an output window; the cues that used it
+// go to the first one, its mirrors become independent.
 type RemoveVideoOutput struct {
 	ID string `json:"id"`
 }
 
-// SetVideoOutputWindow salva lo stato della finestra (schermo, geometria,
-// bordi, tutto schermo). Non entra nella cronologia e vale anche in modalità
-// scena, come il volume master: le finestre si sistemano durante lo show.
+// SetVideoOutputWindow saves the window state (screen, geometry,
+// borders, fullscreen). It does not go into the history and works in show
+// mode too, like the master volume: windows get arranged during the show.
 type SetVideoOutputWindow struct {
 	ID          string       `json:"id"`
 	Screen      *show.Screen `json:"screen,omitempty"`
@@ -357,151 +357,151 @@ type SetVideoOutputWindow struct {
 	Fullscreen  *bool        `json:"fullscreen,omitempty"`
 }
 
-// --- annulla/ripeti
+// --- undo/redo
 
-// Undo annulla l'ultima modifica al modello.
+// Undo undoes the last model edit.
 type Undo struct{}
 
-// Redo ripete l'ultima modifica annullata.
+// Redo redoes the last undone edit.
 type Redo struct{}
 
-// --- riproduzione
+// --- playback
 
-// ToggleCue avvia una cue ferma o ferma una cue attiva (interruttore). Su una
-// cue già in dissolvenza di uscita fa uno stop secco.
+// ToggleCue starts a stopped cue or stops an active cue (toggle). On a
+// cue already fading out it does a hard stop.
 type ToggleCue struct {
 	ID string `json:"id"`
 }
 
-// StopCue ferma una cue con la sua dissolvenza.
+// StopCue stops a cue with its fade.
 type StopCue struct {
 	ID      string `json:"id"`
-	Preview bool   `json:"preview,omitempty"` // la voce in cuffia
+	Preview bool   `json:"preview,omitempty"` // the phones voice
 }
 
-// CutCue ferma subito una cue.
+// CutCue stops a cue immediately.
 type CutCue struct {
 	ID      string `json:"id"`
-	Preview bool   `json:"preview,omitempty"` // la voce in cuffia
+	Preview bool   `json:"preview,omitempty"` // the phones voice
 }
 
-// Go avvia la cue sotto il playhead della collezione e sposta il playhead
-// sulla successiva. Su una cue già attiva la riavvia.
+// Go starts the cue under the collection's playhead and moves the playhead
+// to the next one. On an already active cue it restarts it.
 type Go struct {
 	CollectionID string `json:"collection_id"`
 }
 
-// SetPlayhead mette il playhead su una cue (vuoto = dopo l'ultima).
+// SetPlayhead puts the playhead on a cue (empty = after the last).
 type SetPlayhead struct {
 	CollectionID string `json:"collection_id"`
 	CueID        string `json:"cue_id"`
 }
 
-// MovePlayhead sposta il playhead di Delta cue.
+// MovePlayhead moves the playhead by Delta cues.
 type MovePlayhead struct {
 	CollectionID string `json:"collection_id"`
 	Delta        int    `json:"delta"`
 }
 
-// SetSceneMode attiva o disattiva la modalità scena (modifiche bloccate).
+// SetSceneMode turns show mode (editing locked) on or off.
 type SetSceneMode struct {
 	On bool `json:"on"`
 }
 
-// PauseCue mette in pausa una cue attiva, o la riprende se è in pausa.
+// PauseCue pauses an active cue, or resumes it if it is paused.
 type PauseCue struct {
 	ID      string `json:"id"`
-	Preview bool   `json:"preview,omitempty"` // la voce in cuffia
+	Preview bool   `json:"preview,omitempty"` // the phones voice
 }
 
-// PauseAll mette in pausa tutte le voci; se sono già tutte in pausa le riprende.
+// PauseAll pauses all voices; if they are all already paused it resumes them.
 type PauseAll struct{}
 
-// StopAll ferma tutte le cue con la dissolvenza di panico dello show.
+// StopAll stops all cues with the show's panic fade.
 type StopAll struct{}
 
-// CutAll ferma subito tutte le cue.
+// CutAll stops all cues immediately.
 type CutAll struct{}
 
-// StopAudio ferma, ognuna con il suo fade-out, le cue attive senza visivo
-// (in sala e in cuffia): immagini e video restano in onda.
+// StopAudio stops, each with its own fade-out, the active cues without a visual
+// (in the room and in phones): images and videos stay on air.
 type StopAudio struct{}
 
-// StopVisual ferma, ognuna con il suo fade-out, le cue attive con un visivo
-// (immagini, video, immagini con audio), in sala e in cuffia.
+// StopVisual stops, each with its own fade-out, the active cues with a visual
+// (images, videos, images with audio), in the room and in phones.
 type StopVisual struct{}
 
-// SeekCue sposta una cue in riproduzione a Position secondi dall'inizio
-// della voce (cioè dall'inizio del taglio).
+// SeekCue moves a playing cue to Position seconds from the start
+// of the voice (i.e. from the start of the trim).
 type SeekCue struct {
 	ID       string  `json:"id"`
 	Position float64 `json:"position"`
-	Preview  bool    `json:"preview,omitempty"` // la voce in cuffia
+	Preview  bool    `json:"preview,omitempty"` // the phones voice
 }
 
-// StepSlideshow passa di Delta immagini (−1 indietro, +1 avanti) lo slideshow
-// ID in riproduzione ("" = l'ultimo avviato) e lo mette in pausa; la pausa
-// riprende lo scorrimento automatico da lì (vedi specs/08-video.md#slideshow-m11f).
+// StepSlideshow moves the playing slideshow ID by Delta images (−1 back, +1 forward)
+// ("" = the last started) and pauses it; pause
+// resumes the automatic advance from there (see specs/08-video.md#slideshow-m11f).
 type StepSlideshow struct {
 	ID    string `json:"id,omitempty"`
 	Delta int    `json:"delta"`
 }
 
-// StartCue avvia una cue senza toccare il playhead; se è già attiva la
-// riavvia come il GO (OSC /cue/{n}/start).
+// StartCue starts a cue without touching the playhead; if it is already active it
+// restarts it like GO (OSC /cue/{n}/start).
 type StartCue struct {
 	ID string `json:"id"`
 }
 
-// TriggerCues è la pressione (o, con Release, il rilascio) del trigger delle
-// cue IDs, ognuna con il suo trigger_mode. Le cue che partono insieme sono
-// un solo lancio (vedi specs/10-external-control.md#cue-triggers).
+// TriggerCues is the press (or, with Release, the release) of the trigger of the
+// cues IDs, each with its own trigger_mode. Cues that start together are
+// a single launch (see specs/10-external-control.md#cue-triggers).
 type TriggerCues struct {
 	IDs     []string `json:"ids"`
 	Release bool     `json:"release,omitempty"`
 }
 
-// TogglePreviewCue avvia la cue in cuffia (preascolto) o, se ci sta già
-// suonando, la ferma (vedi specs/04-cues-and-playback.md#start-in-phones).
+// TogglePreviewCue starts the cue in phones (preview) or, if it is already
+// playing there, stops it (see specs/04-cues-and-playback.md#start-in-phones).
 type TogglePreviewCue struct {
 	ID string `json:"id"`
 }
 
 // --- audio
 
-// SetMasterVolume imposta il volume master della sala.
+// SetMasterVolume sets the room master volume.
 type SetMasterVolume struct {
 	DB float64 `json:"db"`
 }
 
-// SetPreviewVolume imposta il volume master della cuffia (preascolto).
+// SetPreviewVolume sets the phones (preview) master volume.
 type SetPreviewVolume struct {
 	DB float64 `json:"db"`
 }
 
-// SetPreview accende o spegne il preascolto sul dispositivo Device ("" =
-// predefinito di sistema). Impostazione dell'app.
+// SetPreview turns the preview on or off on device Device ("" =
+// system default). App setting.
 type SetPreview struct {
 	Enabled bool   `json:"enabled"`
 	Device  string `json:"device"`
 }
 
-// SetPreviewRoom accende o spegne la copia della sala in cuffia.
+// SetPreviewRoom turns the room copy in phones on or off.
 type SetPreviewRoom struct {
 	On bool `json:"on"`
 }
 
-// SetOutputDevice sceglie il dispositivo della sala ("" = predefinito).
+// SetOutputDevice chooses the room device ("" = default).
 type SetOutputDevice struct {
 	ID string `json:"id"`
 }
 
-// SetBufferFrames cambia la dimensione del buffer audio (impostazione dell'app).
+// SetBufferFrames changes the audio buffer size (app setting).
 type SetBufferFrames struct {
 	Frames int `json:"frames"`
 }
 
-// SetTestTone accende o spegne il tono di prova.
+// SetTestTone turns the test tone on or off.
 type SetTestTone struct {
 	On bool `json:"on"`
 }

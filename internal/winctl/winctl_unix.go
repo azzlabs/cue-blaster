@@ -11,8 +11,8 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// X11 caricata a runtime con purego (libX11, libXrandr): su Wayland senza
-// XWayland le funzioni restituiscono ErrUnsupported.
+// X11 loaded at runtime with purego (libX11, libXrandr): on Wayland without
+// XWayland the functions return ErrUnsupported.
 
 type xlib struct {
 	dpy                  uintptr
@@ -97,7 +97,7 @@ func xwin(ctx any) (*xlib, uintptr, error) {
 	return l, xc.WindowHandle, nil
 }
 
-// xrrMonitorInfo è XRRMonitorInfo (64 bit).
+// xrrMonitorInfo is XRRMonitorInfo (64 bit).
 type xrrMonitorInfo struct {
 	Name                uintptr
 	Primary, Automatic  int32
@@ -119,7 +119,7 @@ func cString(p *byte) string {
 	return string(unsafe.Slice(p, n))
 }
 
-// Screens elenca i monitor (XRandR).
+// Screens lists the monitors (XRandR).
 func Screens() ([]Screen, error) {
 	l, err := loadX()
 	if err != nil {
@@ -145,7 +145,7 @@ func Screens() ([]Screen, error) {
 	return out, nil
 }
 
-// Frame restituisce il rettangolo della finestra (area client).
+// Frame returns the window rectangle (client area).
 func Frame(ctx any) (Rect, error) {
 	l, w, err := xwin(ctx)
 	if err != nil {
@@ -163,7 +163,7 @@ func Frame(ctx any) (Rect, error) {
 	return Rect{X: int(ax), Y: int(ay), W: int(gw), H: int(gh)}, nil
 }
 
-// SetFrame sposta e ridimensiona la finestra.
+// SetFrame moves and resizes the window.
 func SetFrame(ctx any, r Rect) error {
 	l, w, err := xwin(ctx)
 	if err != nil {
@@ -174,7 +174,7 @@ func SetFrame(ctx any, r Rect) error {
 	return nil
 }
 
-// SetBorderless toglie o rimette le decorazioni (_MOTIF_WM_HINTS).
+// SetBorderless removes or restores the decorations (_MOTIF_WM_HINTS).
 func SetBorderless(ctx any, on bool) error {
 	l, w, err := xwin(ctx)
 	if err != nil {
@@ -191,7 +191,7 @@ func SetBorderless(ctx any, on bool) error {
 	return nil
 }
 
-// Raise porta la finestra davanti alle altre.
+// Raise brings the window in front of the others.
 func Raise(ctx any) error {
 	l, w, err := xwin(ctx)
 	if err != nil {
@@ -202,10 +202,10 @@ func Raise(ctx any) error {
 	return nil
 }
 
-// SetFullscreen mette la finestra a tutto schermo su screen: senza
-// decorazioni, grande quanto il monitor e con _NET_WM_STATE_FULLSCREEN per i
-// window manager che lo gestiscono. Da off il chiamante rimette bordi e
-// posizione.
+// SetFullscreen makes the window fullscreen on screen: without
+// decorations, as large as the monitor and with _NET_WM_STATE_FULLSCREEN for the
+// window managers that support it. When turning it off the caller restores borders and
+// position.
 func SetFullscreen(ctx any, on bool, screen Rect) error {
 	l, w, err := xwin(ctx)
 	if err != nil {
@@ -217,7 +217,7 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 		}
 		l.moveResize(l.dpy, w, int32(screen.X), int32(screen.Y), uint32(screen.W), uint32(screen.H))
 	}
-	// ClientMessage _NET_WM_STATE (XClientMessageEvent, 64 bit, dentro un XEvent).
+	// ClientMessage _NET_WM_STATE (XClientMessageEvent, 64 bit, inside an XEvent).
 	var ev [24]int64
 	ev[0] = 33 // ClientMessage
 	ev[2] = 1  // send_event
@@ -229,23 +229,23 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 		ev[7] = 1 // _NET_WM_STATE_ADD
 	}
 	ev[8] = int64(l.internAtom(l.dpy, "_NET_WM_STATE_FULLSCREEN", 0))
-	ev[10] = 1                 // sorgente: applicazione
+	ev[10] = 1                 // source: application
 	const mask = 1<<20 | 1<<19 // SubstructureRedirectMask | SubstructureNotifyMask
 	l.sendEvent(l.dpy, l.root, 0, mask, unsafe.Pointer(&ev[0]))
 	l.flush(l.dpy)
 	return nil
 }
 
-// ---------------------------------------------------------------- vista del video
+// ---------------------------------------------------------------- video view
 
-// NewVideoView crea la vista del video come sotto-finestre X11 (nere, senza
-// eventi propri: i click arrivano alla finestra di Fyne).
+// NewVideoView creates the video view as X11 sub-windows (black, without
+// their own events: clicks reach the Fyne window).
 func NewVideoView(ctx any) (*VideoView, error) {
 	l, parent, err := xwin(ctx)
 	if err != nil {
 		return nil, err
 	}
-	const black = 0 // pixel nero sui visual TrueColor
+	const black = 0 // black pixel on TrueColor visuals
 	c := l.createSimpleWindow(l.dpy, parent, 0, 0, 1, 1, 0, black, black)
 	if c == 0 {
 		return nil, fmt.Errorf("XCreateSimpleWindow fallita")
@@ -285,14 +285,14 @@ func (v *VideoView) show(on bool) {
 }
 
 func (v *VideoView) destroy() {
-	x.destroyWindow(x.dpy, v.container) // distrugge anche la figlia
+	x.destroyWindow(x.dpy, v.container) // also destroys the child
 	x.flush(x.dpy)
 }
 
-// Fades: le sotto-finestre X11 non hanno opacità: la dissolvenza la fa libVLC.
+// Fades: X11 sub-windows have no opacity: libVLC does the fade.
 const Fades = false
 
 func (v *VideoView) opacity(float64) {}
 
-// opacity2: la seconda vista non c'è (video2 = 0).
+// opacity2: there is no second view (video2 = 0).
 func (v *VideoView) opacity2(float64) {}

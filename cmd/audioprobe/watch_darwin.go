@@ -54,7 +54,7 @@ static int watchStartAll(void) {
 	if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &defAddr, 0, NULL, &sz, &dev) != noErr) return -1;
 	AudioObjectAddPropertyListener(dev, &all, watchListener, "dispositivo");
 
-	// Anche gli stream di uscita del dispositivo.
+	// The output streams of the device too.
 	AudioObjectPropertyAddress stAddr = { kAudioDevicePropertyStreams, kAudioObjectPropertyScopeOutput, kAudioObjectPropertyElementMain };
 	UInt32 size = 0;
 	if (AudioObjectGetPropertyDataSize(dev, &stAddr, 0, NULL, &size) == noErr && size > 0) {
@@ -75,8 +75,8 @@ import (
 	"time"
 )
 
-// startWatch stampa ogni notifica di CoreAudio sul sistema, sul dispositivo
-// di uscita predefinito e sui suoi stream, più un contatore al secondo.
+// startWatch prints every CoreAudio notification on the system, on the default output
+// device and on its streams, plus a per-second counter.
 func startWatch() {
 	dev := C.watchStartAll()
 	fmt.Printf("  [  0.000 s] osservo il dispositivo predefinito (oggetto %d)\n", int(dev))
@@ -90,5 +90,5 @@ func startWatch() {
 
 func watchMark(what string) { fmt.Printf("  [%7.3f s] >>> %s\n", watchSeconds(), what) }
 
-// watchSeconds sono i secondi dall'avvio dell'osservazione.
+// watchSeconds are the seconds since monitoring started.
 func watchSeconds() float64 { return float64(C.watchTime()) }

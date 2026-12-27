@@ -11,9 +11,9 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/decode"
 )
 
-// Un file danneggiato (qui un'intestazione WAV che faceva andare in panic il
-// decoder) segna la cue in errore e la cue non parte; quando il file cambia
-// il segno sparisce e la cue riparte.
+// A damaged file (here a WAV header that made the decoder panic)
+// marks the cue in error and the cue does not start; when the file changes
+// the mark disappears and the cue starts again.
 func TestDamagedFileIsFlagged(t *testing.T) {
 	c, eng := newTestCore(t)
 	good, err := os.ReadFile(filepath.Join(td, "tone-48k-stereo.wav"))
@@ -21,7 +21,7 @@ func TestDamagedFileIsFlagged(t *testing.T) {
 		t.Fatal(err)
 	}
 	bad := append([]byte(nil), good...)
-	r := rand.New(rand.NewSource(55)) // vedi decode.TestCorruptHeaderIsAnError
+	r := rand.New(rand.NewSource(55)) // see decode.TestCorruptHeaderIsAnError
 	for range 6 {
 		bad[r.Intn(200)] = byte(r.Intn(256))
 	}
@@ -43,7 +43,7 @@ func TestDamagedFileIsFlagged(t *testing.T) {
 		t.Fatal("la cue danneggiata non deve partire")
 	}
 
-	// File sostituito (dimensione o data diverse): si riprova.
+	// File replaced (different size or date): try again.
 	if err := os.WriteFile(path, good, 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -60,8 +60,8 @@ func TestDamagedFileIsFlagged(t *testing.T) {
 	}
 }
 
-// withTimeout: risultato in tempo, oppure abbandono con il risultato tardivo
-// consegnato a late una sola volta.
+// withTimeout: result in time, or abandonment with the late result
+// delivered to late only once.
 func TestWithTimeout(t *testing.T) {
 	v, err, ok := withTimeout(time.Second, func() (int, error) { return 7, nil }, nil)
 	if !ok || err != nil || v != 7 {

@@ -8,7 +8,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// nsRect ha la stessa disposizione in memoria di NSRect/CGRect.
+// nsRect has the same memory layout as NSRect/CGRect.
 type nsRect struct{ X, Y, W, H float64 }
 
 const styleTitledResizable = 1 | 2 | 4 | 8 // titled, closable, miniaturizable, resizable
@@ -79,7 +79,7 @@ func moveToScreen(ctx any, s screen, width, height float64) error {
 	return nil
 }
 
-// screenOf restituisce l'indice dello schermo che contiene il centro della finestra.
+// screenOf returns the index of the screen containing the center of the window.
 func screenOf(ctx any, screens []screen) (int, error) {
 	w, err := nsWindow(ctx)
 	if err != nil {

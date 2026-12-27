@@ -1,6 +1,6 @@
-// Package core è il nucleo a comandi (vedi specs/01-architecture.md#command-core):
-// possiede lo show e lo stato di riproduzione, esegue i comandi in ordine e
-// pubblica eventi. L'interfaccia non tocca mai direttamente modello e motore.
+// Package core is the command core (see specs/01-architecture.md#command-core):
+// it owns the show and the playback state, executes commands in order and
+// publishes events. The interface never touches the model and the engine directly.
 package core
 
 import (
@@ -20,31 +20,31 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// EventKind è il tipo di un evento del nucleo.
+// EventKind is the type of a core event.
 type EventKind int
 
-// Eventi.
+// Events.
 const (
-	EvShowLoaded  EventKind = iota // nuovo show (nuovo, aperto): azzerare selezioni
-	EvShowChanged                  // dati dello show modificati
-	EvCueStatus                    // stato di preparazione di una o più cue
-	EvPlayback                     // cue avviate o finite
-	EvSaved                        // show salvato
-	EvAudio                        // dispositivo, buffer, tono
-	EvWarning                      // messaggio da mostrare (Message)
-	EvPlayhead                     // playhead spostato
-	EvSceneMode                    // modalità scena attivata o disattivata
-	EvAnalysis                     // avanzamento o risultati dell'analisi loudness
-	EvInfo                         // messaggio informativo (Message)
+	EvShowLoaded  EventKind = iota // new show (new, opened): reset selections
+	EvShowChanged                  // show data changed
+	EvCueStatus                    // preparation state of one or more cues
+	EvPlayback                     // cues started or ended
+	EvSaved                        // show saved
+	EvAudio                        // device, buffer, tone
+	EvWarning                      // message to show (Message)
+	EvPlayhead                     // playhead moved
+	EvSceneMode                    // show mode turned on or off
+	EvAnalysis                     // progress or results of the loudness analysis
+	EvInfo                         // informational message (Message)
 )
 
-// Event è un evento del nucleo.
+// Event is a core event.
 type Event struct {
 	Kind    EventKind
 	Message string
 }
 
-// Errori.
+// Errors.
 var (
 	ErrNoPath       = i18n.NewError("err.no_path")
 	ErrNotFound     = i18n.NewError("err.not_found")
@@ -55,34 +55,34 @@ var (
 	ErrLocked       = i18n.NewError("err.locked")
 )
 
-// Core è il nucleo dell'applicazione.
+// Core is the application core.
 type Core struct {
 	mu      sync.Mutex
-	audio   Audio // nil nei test
+	audio   Audio // nil in tests
 	show    *show.Show
 	path    string
 	dirty   bool
 	version uint64
 
 	play      *player
-	prev      *previewPlayer // voci in cuffia
-	prevAudio PreviewAudio   // nil senza preascolto (test)
-	midi      MIDIOut        // uscita delle cue MIDI (nil = nessuna)
+	prev      *previewPlayer // phones voices
+	prevAudio PreviewAudio   // nil without preview (tests)
+	midi      MIDIOut        // output for MIDI cues (nil = none)
 	hist      history
-	playheads map[string]playhead // per collezione (non salvati nel file)
-	locked    bool                // modalità scena
+	playheads map[string]playhead // per collection (not saved in the file)
+	locked    bool                // show mode
 	defaults  Defaults
 
 	untitledAutosave string
-	autosaved        uint64 // versione dell'ultimo salvataggio di recupero
+	autosaved        uint64 // version of the last recovery save
 	stopAutosave     chan struct{}
 
 	subsMu sync.Mutex
 	subs   []chan Event
 }
 
-// New crea il nucleo con uno show vuoto. audio può essere nil (test); in
-// quel caso il mixer si imposta con SetMixer.
+// New creates the core with an empty show. audio can be nil (tests); in
+// that case the mixer is set with SetMixer.
 func New(audio Audio, showName, firstCollection string) *Core {
 	c := &Core{
 		audio:        audio,
@@ -104,8 +104,8 @@ func New(audio Audio, showName, firstCollection string) *Core {
 	return c
 }
 
-// Close ferma le goroutine del nucleo. È la chiusura normale: il salvataggio
-// di recupero non serve più (le modifiche sono state salvate o scartate).
+// Close stops the core goroutines. It is the normal shutdown: the recovery
+// save is no longer needed (the changes were saved or discarded).
 func (c *Core) Close() {
 	c.mu.Lock()
 	select {
@@ -118,8 +118,8 @@ func (c *Core) Close() {
 	c.play.close()
 }
 
-// Subscribe restituisce un canale di eventi. Gli eventi che non trovano posto
-// vengono scartati: chi ascolta deve leggere con continuità.
+// Subscribe returns an event channel. Events that find no room
+// are discarded: listeners must read continuously.
 func (c *Core) Subscribe() <-chan Event {
 	ch := make(chan Event, 256)
 	c.subsMu.Lock()
@@ -139,33 +139,33 @@ func (c *Core) emit(ev Event) {
 	}
 }
 
-// Snapshot è una vista in sola lettura dello stato del nucleo.
+// Snapshot is a read-only view of the core state.
 type Snapshot struct {
 	Show    *show.Show
 	Path    string
 	Dirty   bool
 	Version uint64
 	Status  map[string]CueStatus // per cue
-	Active  map[string]bool      // cue con una voce attiva
+	Active  map[string]bool      // cues with an active voice
 	CanUndo bool
 	CanRedo bool
-	// Playheads: cue sotto il playhead per collezione ("" = dopo l'ultima).
+	// Playheads: cue under the playhead per collection ("" = after the last).
 	Playheads map[string]string
 	SceneMode bool
-	// Analyzing: cue con la misura del loudness in coda o in corso.
+	// Analyzing: cues with the loudness measurement queued or in progress.
 	Analyzing map[string]bool
 	Analysis  AnalysisProgress
-	// Extracting: cue video con l'audio in estrazione → avanzamento (0…1).
+	// Extracting: video cues with audio being extracted → progress (0…1).
 	Extracting map[string]float64
-	// PreviewOn: preascolto acceso; PreviewActive: cue che suonano in cuffia.
+	// PreviewOn: preview on; PreviewActive: cues playing in phones.
 	PreviewOn     bool
 	PreviewActive map[string]bool
-	// Slides: cue slideshow → numero di immagini nella cartella (all'ultima
-	// lettura).
+	// Slides: slideshow cue → number of images in the folder (at the last
+	// read).
 	Slides map[string]int
 }
 
-// Snapshot restituisce una copia dello stato.
+// Snapshot returns a copy of the state.
 func (c *Core) Snapshot() Snapshot {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -191,26 +191,26 @@ func (c *Core) Snapshot() Snapshot {
 	}
 }
 
-// Live restituisce lo stato delle cue in riproduzione (per la UI, ~30 Hz).
+// Live returns the state of the playing cues (for the UI, ~30 Hz).
 func (c *Core) Live() []ActiveCue {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append(c.play.live(), c.prev.live()...)
 }
 
-// Room restituisce il volume master della sala e la modalità scena, senza
-// copiare lo show (per lo stato live dell'interfaccia web).
+// Room returns the room master volume and show mode, without
+// copying the show (for the live state of the web interface).
 func (c *Core) Room() (masterDB float64, scene bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.show.Settings.Outputs.Main.VolumeDB, c.locked
 }
 
-// Execute esegue un comando.
+// Execute executes a command.
 func (c *Core) Execute(cmd Command) error {
 	switch x := cmd.(type) {
-	// Audio: senza il lock del nucleo (il cambio di dispositivo può
-	// sostituire il mixer, che richiama SetMixer).
+	// Audio: without the core lock (changing device may
+	// replace the mixer, which calls back SetMixer).
 	case SetOutputDevice:
 		return c.setOutputDevice(x.ID)
 	case SetBufferFrames:
@@ -268,7 +268,7 @@ func (c *Core) Execute(cmd Command) error {
 	switch x := cmd.(type) {
 	case NewShow:
 		c.play.stopAllLocked(true)
-		removeAutosave(c.autosavePathFor(c.path)) // modifiche scartate
+		removeAutosave(c.autosavePathFor(c.path)) // changes discarded
 		c.show = show.New(x.Name, x.FirstCollection)
 		applyShowDefaults(c.show, c.defaults.Show)
 		if x.LoudnessTargetLUFS != 0 {
@@ -419,7 +419,7 @@ func (c *Core) Execute(cmd Command) error {
 	return fmt.Errorf("comando non gestito: %T", cmd)
 }
 
-// isEdit dice se un comando modifica lo show (bloccato in modalità scena).
+// isEdit reports whether a command edits the show (locked in show mode).
 func isEdit(cmd Command) bool {
 	switch cmd.(type) {
 	case NewShow, OpenShow, AddCollection, RenameCollection, RemoveCollection, MoveCollection, SetCollectionBackground,
@@ -502,10 +502,10 @@ func (c *Core) openShow(path string, recover bool) error {
 	c.mu.Lock()
 	c.play.stopAllLocked(true)
 	if old := c.autosavePathFor(c.path); old != from {
-		removeAutosave(old) // modifiche allo show precedente scartate
+		removeAutosave(old) // changes to the previous show discarded
 	}
 	if !recover {
-		removeAutosave(c.autosavePathFor(path)) // recupero rifiutato (o vecchio)
+		removeAutosave(c.autosavePathFor(path)) // recovery declined (or stale)
 	}
 	c.show, c.path, c.dirty = s, path, recover
 	c.version++
@@ -566,7 +566,7 @@ func (c *Core) setOutputDevice(id string) error {
 
 // ---------------------------------------------------------------- file
 
-// IgnoredFilesError elenca i file non aggiunti perché non supportati.
+// IgnoredFilesError lists the files not added because they are not supported.
 type IgnoredFilesError struct{ Files []string }
 
 func (e *IgnoredFilesError) Error() string {
@@ -606,7 +606,7 @@ func (c *Core) addFilesLocked(x AddFiles) error {
 	if len(added) > 0 {
 		g := opGroup{}
 		if o := c.ensureOutputOp(); o != nil && visual {
-			g = append(g, o) // la prima cue visiva crea "Uscita 1"
+			g = append(g, o) // the first visual cue creates "Output 1"
 		}
 		g = append(g, opInsertCues{colID: col.ID, index: at, cues: added})
 		if err := c.doLocked(g, ""); err != nil {
@@ -639,14 +639,14 @@ func (c *Core) addSlideshowLocked(x AddSlideshow) error {
 	q := c.show.NewSlideshowCue(col.NextNumber(), filepath.Base(x.Folder), x.Folder, c.defaults.Cue)
 	g := opGroup{}
 	if o := c.ensureOutputOp(); o != nil {
-		g = append(g, o) // la prima cue visiva crea "Uscita 1"
+		g = append(g, o) // the first visual cue creates "Output 1"
 	}
 	g = append(g, opInsertCues{colID: col.ID, index: at, cues: []*show.Cue{q}})
 	return c.doLocked(g, "")
 }
 
-// expandPaths espande le cartelle (un livello, in ordine alfabetico) e separa
-// i file supportati da quelli ignorati.
+// expandPaths expands folders (one level, in alphabetical order) and separates
+// supported files from ignored ones.
 func expandPaths(paths []string) (files, ignored []string) {
 	for _, p := range paths {
 		info, err := os.Stat(p)
@@ -680,7 +680,7 @@ func expandPaths(paths []string) (files, ignored []string) {
 	return files, ignored
 }
 
-// supported dice se un file si può aggiungere come cue: audio, immagine o
+// supported reports whether a file can be added as a cue: audio, image or
 // video.
 func supported(path string) bool {
 	if _, ok := decode.FormatFromPath(path); ok {
@@ -689,7 +689,7 @@ func supported(path string) bool {
 	return show.VisualKindOf(path) != ""
 }
 
-// fileStamp restituisce dimensione e data di modifica di un file.
+// fileStamp returns the size and modification date of a file.
 func fileStamp(path string) (int64, string, bool) {
 	info, err := os.Stat(path)
 	if err != nil || info.IsDir() {

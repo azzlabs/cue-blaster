@@ -11,7 +11,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// fakeMIDI registra i messaggi mandati.
+// fakeMIDI records the messages sent.
 type fakeMIDI struct {
 	mu   sync.Mutex
 	sent [][]byte
@@ -54,7 +54,7 @@ func TestMIDICueBasics(t *testing.T) {
 	}
 	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
 
-	// Istantanea: manda il Note On e finisce subito.
+	// Instantaneous: sends the Note On and ends immediately.
 	if err := c.Execute(ToggleCue{ID: id}); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestMIDICueBasics(t *testing.T) {
 		t.Fatalf("senza Note Off: %s", out.log())
 	}
 
-	// Modifiche, annullabili.
+	// Edits, undoable.
 	cc, ch, num, val := show.MIDIOutCC, 2, 7, 100
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{MIDIType: &cc, MIDIChannel: &ch, MIDINumber: &num, MIDIValue: &val}})
 	if b := cue(c, id).MIDIOut.Bytes(); !bytes.Equal(b, []byte{0xB1, 7, 100}) {
@@ -91,18 +91,18 @@ func TestMIDICueBasics(t *testing.T) {
 			t.Fatalf("%+v: %v", f, err)
 		}
 	}
-	// Prova: manda senza avviare.
+	// Test: sends without starting.
 	if err := c.Execute(TestMIDICue{ID: id}); err != nil || c.Snapshot().Active[id] {
 		t.Fatalf("prova: %v", err)
 	}
-	// In cuffia no.
+	// Not in phones.
 	if err := c.Execute(TogglePreviewCue{ID: id}); err == nil {
 		t.Fatal("una cue MIDI non va in cuffia")
 	}
 }
 
-// Il Note Off parte dopo il tempo, prima se la cue viene fermata, e prima
-// del nuovo Note On se la cue viene riavviata.
+// The Note Off goes out after the time, earlier if the cue is stopped, and before
+// the new Note On if the cue is restarted.
 func TestMIDINoteOff(t *testing.T) {
 	c, eng := newTestCore(t)
 	out := &fakeMIDI{}
@@ -119,18 +119,18 @@ func TestMIDINoteOff(t *testing.T) {
 	render(eng, 0.3)
 	eventually(t, "Note Off alla fine", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
 
-	// Stop anticipato (anche dallo stop tutto): Note Off subito.
+	// Early stop (stop all too): Note Off immediately.
 	out.sent = nil
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.1)
 	_ = c.Execute(StopAll{})
 	render(eng, 0.05)
 	eventually(t, "Note Off allo stop", func() bool { return out.log() == "90 3c 7f;80 3c 00;" })
-	_ = c.Execute(CutAll{}) // la voce era ancora nel fade di panico
+	_ = c.Execute(CutAll{}) // the voice was still in the panic fade
 	render(eng, 0.05)
 	eventually(t, "ferma", func() bool { return !c.Snapshot().Active[id] })
 
-	// Riavvio con la nota in sospeso: prima il Note Off.
+	// Restart with the note pending: Note Off first.
 	out.sent = nil
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.1)
@@ -142,7 +142,7 @@ func TestMIDINoteOff(t *testing.T) {
 	if out.log() != "90 3c 7f;80 3c 00;90 3c 7f;" {
 		t.Fatalf("la voce vecchia non manda un altro Note Off: %s", out.log())
 	}
-	// Stop audio non la ferma.
+	// Stop audio does not stop it.
 	_ = c.Execute(StopAudio{})
 	render(eng, 0.05)
 	if !c.Snapshot().Active[id] {
@@ -153,8 +153,8 @@ func TestMIDINoteOff(t *testing.T) {
 	eventually(t, "chiusa", func() bool { return out.log() == "90 3c 7f;80 3c 00;90 3c 7f;80 3c 00;" })
 }
 
-// Concatenazione: "after" parte subito; con "with" e un ritardo più lungo del
-// Note Off, il Note Off parte al suo tempo e la successiva dopo il ritardo.
+// Chaining: "after" starts immediately; with "with" and a delay longer than the
+// Note Off, the Note Off goes out at its time and the next one after the delay.
 func TestMIDIFollow(t *testing.T) {
 	c, eng := newTestCore(t)
 	out := &fakeMIDI{}
@@ -189,7 +189,7 @@ func TestMIDIFollow(t *testing.T) {
 	_ = c.Execute(CutAll{})
 }
 
-// Senza uscita la cue parte lo stesso (la catena prosegue) con un avviso.
+// Without an output the cue starts anyway (the chain continues) with a warning.
 func TestMIDINoOutput(t *testing.T) {
 	c, eng := newTestCore(t)
 	id := addMIDI(t, c)

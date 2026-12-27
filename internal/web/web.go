@@ -1,7 +1,7 @@
-// Package web è l'interfaccia web per tablet e telefoni (vedi
-// specs/09-network.md#web-interface-m11h): un server HTTPS (o HTTP) con PIN e
-// sessioni, una pagina statica incorporata e un WebSocket con lo stato dello
-// show e i comandi di riproduzione.
+// Package web is the web interface for tablets and phones (see
+// specs/09-network.md#web-interface-m11h): an HTTPS (or HTTP) server with PIN and
+// sessions, an embedded static page and a WebSocket with the show state
+// and the playback commands.
 package web
 
 import (
@@ -23,13 +23,13 @@ import (
 //go:embed static
 var staticFS embed.FS
 
-// Porte di default.
+// Default ports.
 const (
 	DefaultPort     = 7710 // HTTPS
-	DefaultHTTPPort = 7712 // HTTP senza cifratura
+	DefaultHTTPPort = 7712 // HTTP without encryption
 )
 
-// Core è il nucleo visto dal server.
+// Core is the core as seen by the server.
 type Core interface {
 	Snapshot() core.Snapshot
 	Live() []core.ActiveCue
@@ -38,23 +38,23 @@ type Core interface {
 	Subscribe() <-chan core.Event
 }
 
-// Host è l'app vista dal server: le azioni globali (le stesse di tastiera,
-// MIDI e OSC) e il volume master passano da qui.
+// Host is the app as seen by the server: the global actions (the same as keyboard,
+// MIDI and OSC) and the master volume go through here.
 type Host interface {
 	Action(id string, value float64)
 }
 
-// Config è la configurazione del server.
+// Config is the server configuration.
 type Config struct {
 	Enabled     bool
 	Port        int
-	HTTP        bool   // senza cifratura
-	PIN         string // scelto a mano (ValidPIN) o generato (6 cifre)
-	AllowVolume bool   // il web può cambiare il volume master
-	CertDir     string // dove salvare il certificato
+	HTTP        bool   // without encryption
+	PIN         string // hand-picked (ValidPIN) or generated (6 digits)
+	AllowVolume bool   // the web can change the master volume
+	CertDir     string // where to save the certificate
 }
 
-// Server è il server dell'interfaccia web.
+// Server is the web interface server.
 type Server struct {
 	core  Core
 	host  Host
@@ -69,10 +69,10 @@ type Server struct {
 	certDER  []byte
 	sessions map[string]int64
 	failures map[string][]time.Time
-	activeID string // collezione attiva nell'app
+	activeID string // active collection in the app
 }
 
-// New crea il server (spento: va acceso con Configure).
+// New creates the server (off: it must be turned on with Configure).
 func New(c Core, h Host, store Store) *Server {
 	s := &Server{core: c, host: h, store: store, now: time.Now,
 		sessions: map[string]int64{}, failures: map[string][]time.Time{}}
@@ -86,8 +86,8 @@ func New(c Core, h Host, store Store) *Server {
 	return s
 }
 
-// Configure applica la configurazione; riavvia il server se cambiano
-// accensione, porta, cifratura o cartella del certificato.
+// Configure applies the configuration; it restarts the server if
+// on/off, port, encryption or certificate folder change.
 func (s *Server) Configure(cfg Config) {
 	s.mu.Lock()
 	old := s.cfg
@@ -157,27 +157,27 @@ func (s *Server) stop() {
 	}
 }
 
-// Close spegne il server.
+// Close shuts down the server.
 func (s *Server) Close() {
 	s.stop()
 	s.hub.quit()
 }
 
-// Running dice se il server è in ascolto.
+// Running reports whether the server is listening.
 func (s *Server) Running() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.srv != nil
 }
 
-// Err è l'errore di avvio (es. porta occupata), nil se va o se è spento.
+// Err is the startup error (e.g. port in use), nil if it works or is off.
 func (s *Server) Err() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.err
 }
 
-// Fingerprint è l'impronta del certificato in uso ("" in HTTP o spento).
+// Fingerprint is the fingerprint of the certificate in use ("" over HTTP or when off).
 func (s *Server) Fingerprint() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -187,7 +187,7 @@ func (s *Server) Fingerprint() string {
 	return Fingerprint(s.certDER)
 }
 
-// URLs sono gli indirizzi della pagina, uno per indirizzo locale.
+// URLs are the page addresses, one per local address.
 func (s *Server) URLs() []string {
 	s.mu.Lock()
 	cfg := s.cfg
@@ -203,15 +203,15 @@ func (s *Server) URLs() []string {
 	return out
 }
 
-// Clients è il numero di pagine collegate.
+// Clients is the number of connected pages.
 func (s *Server) Clients() int { return s.hub.count() }
 
-// SetPeak passa il picco lineare della sala (chiamata a ~30 Hz dalla UI): il
-// meter della pagina mostra il massimo tra due invii.
+// SetPeak passes the linear room peak (called at ~30 Hz by the UI): the
+// page meter shows the maximum between two sends.
 func (s *Server) SetPeak(linear float64) { s.hub.pushPeak(linear) }
 
-// SetActiveCollection dice quale collezione è attiva nell'app (la pagina la
-// propone all'inizio).
+// SetActiveCollection tells which collection is active in the app (the page
+// offers it at the start).
 func (s *Server) SetActiveCollection(id string) {
 	s.mu.Lock()
 	changed := s.activeID != id

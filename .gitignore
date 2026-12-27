@@ -5,14 +5,14 @@
 /cueblaster.exe
 /spike-video
 /spike-video.exe
-# fyne package su Windows compila l'exe nella cartella dei sorgenti
+# fyne package on Windows builds the exe in the source folder
 /cmd/cueblaster/*.exe
 
-# Show di prova e file di recupero
+# Test shows and recovery files
 *.cueshow.autosave
 *.cueshow.tmp
 
-# Sistema / editor
+# System / editor
 .DS_Store
 .idea/
 *.swp

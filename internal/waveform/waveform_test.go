@@ -14,7 +14,7 @@ func TestComputeTone(t *testing.T) {
 		if p.Len() < 100 || p.Len() > MaxBuckets {
 			t.Fatalf("%s: %d blocchi", f, p.Len())
 		}
-		// Tono a 0.0884 di picco: ogni blocco interno ≈ ±11.
+		// Tone with a 0.0884 peak: every inner block ≈ ±11.
 		mid := p.Len() / 2
 		if math.Abs(float64(p.Max[mid])-11) > 1.5 || math.Abs(float64(p.Min[mid])+11) > 1.5 {
 			t.Fatalf("%s: blocco centrale %d..%d", f, p.Min[mid], p.Max[mid])

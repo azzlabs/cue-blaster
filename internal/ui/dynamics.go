@@ -21,18 +21,18 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Compressore e limiter nella UI (vedi specs/06-dynamics-and-leveling.md).
+// Compressor and limiter in the UI (see specs/06-dynamics-and-leveling.md).
 
-// ---------------------------------------------------------------- meter di riduzione
+// ---------------------------------------------------------------- reduction meter
 
-const grDecayDBs = 20.0 // ritorno dell'indicatore, dB al secondo
+const grDecayDBs = 20.0 // indicator return, dB per second
 
-// ColorReduction è il colore della riduzione di guadagno.
-var ColorReduction = color.NRGBA{R: 0xf9, G: 0x73, B: 0x16, A: 0xff} // arancio
+// ColorReduction is the color of the gain reduction.
+var ColorReduction = color.NRGBA{R: 0xf9, G: 0x73, B: 0x16, A: 0xff} // orange
 
-// ReductionMeter mostra una riduzione di guadagno (dB) come barra che cresce
-// da destra verso sinistra, fino a maxDB. Va aggiornato con Push dal thread
-// della UI.
+// ReductionMeter shows a gain reduction (dB) as a bar growing
+// from right to left, up to maxDB. It must be updated with Push from the UI
+// thread.
 type ReductionMeter struct {
 	widget.BaseWidget
 	maxDB   float64
@@ -41,14 +41,14 @@ type ReductionMeter struct {
 	last    time.Time
 }
 
-// NewReductionMeter crea un meter di riduzione con fondo scala maxDB.
+// NewReductionMeter creates a reduction meter with full scale maxDB.
 func NewReductionMeter(maxDB float64, width float32) *ReductionMeter {
 	m := &ReductionMeter{maxDB: maxDB, width: width}
 	m.ExtendBaseWidget(m)
 	return m
 }
 
-// Push aggiunge una lettura (dB di riduzione, ≥ 0).
+// Push adds a reading (dB of reduction, ≥ 0).
 func (m *ReductionMeter) Push(db float64, now time.Time) {
 	if !m.last.IsZero() {
 		db = max(db, m.levelDB-grDecayDBs*now.Sub(m.last).Seconds())
@@ -57,7 +57,7 @@ func (m *ReductionMeter) Push(db float64, now time.Time) {
 	m.Refresh()
 }
 
-// CreateRenderer implementa fyne.Widget.
+// CreateRenderer implements fyne.Widget.
 func (m *ReductionMeter) CreateRenderer() fyne.WidgetRenderer {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
 	bar := canvas.NewRectangle(ColorReduction)
@@ -87,21 +87,21 @@ func (r *reductionRenderer) Refresh() {
 func (r *reductionRenderer) Objects() []fyne.CanvasObject { return []fyne.CanvasObject{r.bg, r.bar} }
 func (r *reductionRenderer) Destroy()                     {}
 
-// ---------------------------------------------------------------- limiter master
+// ---------------------------------------------------------------- master limiter
 
-// Avviso del limiter: più di 3 dB per più di 1 s.
+// Limiter warning: more than 3 dB for more than 1 s.
 const (
 	limiterWarnDB   = 3.0
 	limiterWarnTime = time.Second
-	limiterWarnHold = 2 * time.Second // l'avviso resta acceso ancora un po'
+	limiterWarnHold = 2 * time.Second // the warning stays on a little longer
 	limiterMaxDB    = 12.0
 )
 
-// limiterIndicator è l'indicatore del limiter accanto al meter master.
+// limiterIndicator is the limiter indicator next to the master meter.
 type limiterIndicator struct {
 	label    *widget.Label
 	meter    *ReductionMeter
-	over     time.Time // da quando la riduzione supera la soglia (zero = sotto)
+	over     time.Time // since when the reduction exceeds the threshold (zero = below)
 	warnTill time.Time
 	on       bool
 	root     fyne.CanvasObject
@@ -118,7 +118,7 @@ func newLimiterIndicator() *limiterIndicator {
 	return l
 }
 
-// update riceve la riduzione dell'ultimo intervallo (thread della UI).
+// update receives the reduction of the last interval (UI thread).
 func (l *limiterIndicator) update(on bool, db float64, now time.Time) {
 	l.on = on
 	if !on {
@@ -148,7 +148,7 @@ func (l *limiterIndicator) update(on bool, db float64, now time.Time) {
 
 // ---------------------------------------------------------------- inspector
 
-// compSection è la sezione "Compressore" dell'inspector.
+// compSection is the "Compressor" section of the inspector.
 type compSection struct {
 	p        *inspectorPanel
 	enabled  *widget.Check
@@ -158,8 +158,8 @@ type compSection struct {
 	fields   []compField
 	relevel  *widget.Button
 	remove   *widget.Button
-	presetLb []string // preset fissi
-	options  []string // preset fissi + preset dello show
+	presetLb []string // fixed presets
+	options  []string // fixed presets + show presets
 	more     *widget.Button
 	graph    *curvePlot
 	root     fyne.CanvasObject
@@ -197,7 +197,7 @@ func newCompSection(p *inspectorPanel) *compSection {
 		if i := slices.Index(s.presetLb, label); i >= 0 {
 			f = core.CompressorPresets[i].Fields()
 			on := true
-			f.CompEnabled = &on // scegliere un preset accende il compressore
+			f.CompEnabled = &on // choosing a preset turns the compressor on
 		} else if sp := s.showPreset(label); sp != nil {
 			c := sp.Compressor
 			c.Enabled = true
@@ -212,8 +212,8 @@ func newCompSection(p *inspectorPanel) *compSection {
 	})
 	s.preset.PlaceHolder = i18n.T("compressor.preset.custom")
 
-	// Campi con la rotella: step per scatto (×10 con Maiuscole) entro i
-	// limiti del compressore (vedi dsp.CompParams).
+	// Wheel fields: step per notch (×10 with Shift) within the
+	// compressor limits (see dsp.CompParams).
 	add := func(label string, decimals int, step, lo, hi float64, get func(c *show.Compressor) float64, set func(v float64) core.CueFields) *widget.FormItem {
 		e := newWheelEntry(step, lo, hi, func(ids []string, text string) bool {
 			v, err := parseDB(text)
@@ -262,7 +262,7 @@ func newCompSection(p *inspectorPanel) *compSection {
 	return s
 }
 
-// showPreset restituisce il preset dello show con l'etichetta label.
+// showPreset returns the show preset with label label.
 func (s *compSection) showPreset(label string) *show.CompPreset {
 	name, ok := strings.CutPrefix(label, showPresetPrefix)
 	if !ok {
@@ -276,7 +276,7 @@ func (s *compSection) showPreset(label string) *show.CompPreset {
 	return nil
 }
 
-// first è il compressore della prima cue selezionata che ne ha uno.
+// first is the compressor of the first selected cue that has one.
 func (s *compSection) first() *show.Compressor {
 	for _, q := range s.p.cues {
 		if q.Compressor != nil {
@@ -286,7 +286,7 @@ func (s *compSection) first() *show.Compressor {
 	return nil
 }
 
-// menu è il menu "⋯": copia, incolla, salva come preset, elimina preset.
+// menu is the "⋯" menu: copy, paste, save as preset, delete preset.
 func (s *compSection) menu() []*fyne.MenuItem {
 	m, p := s.p.m, s.p
 	cur := s.first()
@@ -320,8 +320,8 @@ func (s *compSection) menu() []*fyne.MenuItem {
 	return items
 }
 
-// updateLive muove il punto dal vivo sul grafico: livello in ingresso
-// (stimato da uscita, makeup e riduzione) e livello in uscita.
+// updateLive moves the live dot on the graph: input level
+// (estimated from output, makeup and reduction) and output level.
 func (s *compSection) updateLive(a core.ActiveCue, ok bool) {
 	c := s.first()
 	if !ok || c == nil || !c.Enabled || len(s.p.ids) != 1 || a.Peak <= 0 {
@@ -338,19 +338,19 @@ func (s *compSection) updateLive(a core.ActiveCue, ok bool) {
 	s.graph.setDot(&d)
 }
 
-// activeIDs sono le cue selezionate con il compressore acceso.
+// activeIDs are the selected cues with the compressor on.
 func (s *compSection) activeIDs() []string {
 	var ids []string
 	for _, q := range s.p.cues {
-		if q.ProcessingKey() != "" { // compressore o EQ attivi
+		if q.ProcessingKey() != "" { // EQ or compressor active
 			ids = append(ids, q.ID)
 		}
 	}
 	return ids
 }
 
-// offerRelevel propone di rilivellare attraverso il compressore le cue già
-// livellate a cui è stato appena acceso.
+// offerRelevel offers to re-level through the compressor the already
+// leveled cues it was just turned on for.
 func (s *compSection) offerRelevel() {
 	var ids []string
 	for _, id := range s.activeIDs() {
@@ -421,7 +421,7 @@ func (s *compSection) refresh(cues []*show.Cue, ids []string) {
 	s.graph.setComp(compParamsOf(*withComp[0].Compressor))
 }
 
-// sameComp confronta due compressori ignorando acceso/spento.
+// sameComp compares two compressors ignoring on/off.
 func sameComp(a, b show.Compressor) bool {
 	a.Enabled, b.Enabled = false, false
 	return a == b

@@ -10,11 +10,11 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )
 
-// I test del motore girano a 1000 Hz: 1 frame = 1 ms, quindi le durate in
-// secondi si leggono direttamente in frame (0,1 s = 100 frame).
+// Engine tests run at 1000 Hz: 1 frame = 1 ms, so durations in
+// seconds read directly as frames (0.1 s = 100 frames).
 const testRate = 1000
 
-// memSource è una sorgente sintetica: il frame i vale val(i) su entrambi i canali.
+// memSource is a synthetic source: frame i is val(i) on both channels.
 type memSource struct {
 	n   int64
 	pos int64
@@ -72,7 +72,7 @@ func start(t *testing.T, e *Engine, c *Clip, p VoiceParams) VoiceID {
 	return id
 }
 
-// render rende frames frame a blocchi di 64 e restituisce il canale sinistro.
+// render renders frames frames in blocks of 64 and returns the left channel.
 func render(e *Engine, frames int) []float32 {
 	out := make([]float32, 0, frames)
 	buf := make([]float32, 64*Channels)
@@ -86,8 +86,8 @@ func render(e *Engine, frames int) []float32 {
 	return out
 }
 
-// waitData aspetta che una voce abbia almeno frames frame pronti (preroll
-// rimanente + ring) o che la lettura sia finita: simula un disco veloce.
+// waitData waits until a voice has at least frames frames ready (remaining
+// preroll + ring) or reading has finished: it simulates a fast disk.
 func waitData(e *Engine, id VoiceID, frames int) {
 	e.mu.Lock()
 	v := e.reg[id]
@@ -105,7 +105,7 @@ func waitData(e *Engine, id VoiceID, frames int) {
 	}
 }
 
-// renderFed rende frames frame aspettando i dati prima di ogni blocco.
+// renderFed renders frames frames waiting for data before each block.
 func renderFed(e *Engine, id VoiceID, frames int) []float32 {
 	out := make([]float32, 0, frames)
 	for len(out) < frames {
@@ -198,8 +198,8 @@ func TestFadeInFollowsCurve(t *testing.T) {
 func TestStopDuringFadeInHasNoJump(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 2000, constant(1), 0, -1), VoiceParams{FadeIn: 0.1, Curve: dsp.CurveLinear})
-	before := render(e, 50) // a metà del fade-in: 0,5
-	e.Stop(id, 0.1)         // 100 frame da 1 a 0 → da 0,5 bastano 50
+	before := render(e, 50) // halfway through the fade-in: 0.5
+	e.Stop(id, 0.1)         // 100 frames from 1 to 0 → from 0.5, 50 are enough
 	after := render(e, 80)
 	if math.Abs(float64(after[0]-before[49])) > 0.02 {
 		t.Fatalf("salto allo stop: %v → %v", before[49], after[0])
@@ -221,9 +221,9 @@ func TestSecondStopKeepsFasterFade(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 5000, constant(1), 0, -1), VoiceParams{Curve: dsp.CurveLinear})
 	render(e, 10)
-	e.Stop(id, 0.1) // veloce
+	e.Stop(id, 0.1) // fast
 	render(e, 10)
-	e.Stop(id, 1.0) // più lento: va ignorato
+	e.Stop(id, 1.0) // slower: must be ignored
 	out := render(e, 200)
 	if out[100] != 0 {
 		t.Fatal("il secondo stop più lento non deve allungare la dissolvenza")
@@ -283,7 +283,7 @@ func TestFadesScaledOnShortCue(t *testing.T) {
 	start(t, e, prepare(t, e, 100, constant(1), 0, -1),
 		VoiceParams{FadeIn: 0.1, FadeOut: 0.1, FadeOutAtEnd: true, Curve: dsp.CurveLinear})
 	out := render(e, 110)
-	// 100 frame, fade di 100+100 → scalati a 50+50: picco a metà.
+	// 100 frames, fades of 100+100 → scaled to 50+50: peak halfway.
 	if !near(out[49], 0.98, 0.03) || !near(out[25], 0.5, 0.03) || !near(out[75], 0.5, 0.03) {
 		t.Fatalf("fade scalati errati: %v %v %v", out[25], out[49], out[75])
 	}
@@ -291,7 +291,7 @@ func TestFadesScaledOnShortCue(t *testing.T) {
 
 func TestLoopAndUnloop(t *testing.T) {
 	e := newTestEngine(t)
-	id := start(t, e, prepare(t, e, 1000, index, 100, 400), VoiceParams{Loop: true}) // 300 frame
+	id := start(t, e, prepare(t, e, 1000, index, 100, 400), VoiceParams{Loop: true}) // 300 frames
 	out := renderFed(e, id, 1000)
 	for i := range 1000 {
 		if want := float32(100 + i%300); out[i] != want {
@@ -299,7 +299,7 @@ func TestLoopAndUnloop(t *testing.T) {
 		}
 	}
 	e.SetLoop(id, false)
-	render(e, 400) // finisce entro il giro in corso
+	render(e, 400) // ends within the current pass
 	if ev := waitEvent(t, e, EventEnded, id); ev.Reason != EndNatural {
 		t.Fatalf("motivo %v", ev.Reason)
 	}
@@ -342,7 +342,7 @@ func TestPauseResume(t *testing.T) {
 	}
 	e.Resume(id)
 	out = render(e, 100)
-	// Riprende da dove si era fermata (≈ frame 120), con micro-rampa.
+	// Resumes from where it stopped (≈ frame 120), with a micro-ramp.
 	if out[50] < 160 || out[50] > 180 {
 		t.Fatalf("dopo la ripresa frame 50 = %v, atteso ~170", out[50])
 	}
@@ -356,7 +356,7 @@ func TestSeek(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := render(e, 50)
-	// Dopo la micro-rampa di 5 ms di uscita e 5 di entrata: valori da 1500.
+	// After the 5 ms out and 5 ms in micro-ramp: values from 1500.
 	if !near(out[20], float32(1500+20-5), 2) {
 		t.Fatalf("dopo il seek frame 20 = %v, atteso ~1515", out[20])
 	}
@@ -365,8 +365,8 @@ func TestSeek(t *testing.T) {
 	}
 }
 
-// Un salto che arriva durante la rampa della pausa non la annulla: la voce
-// resta in pausa sul nuovo punto e riparte da lì.
+// A jump that arrives during the pause ramp does not cancel it: the voice
+// stays paused at the new point and restarts from there.
 func TestSeekDuringPauseRamp(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 2500, index, 0, -1), VoiceParams{})
@@ -401,7 +401,7 @@ func TestSetGainRamps(t *testing.T) {
 func TestStreamingBeyondPreroll(t *testing.T) {
 	e := newTestEngine(t)
 	e.SetPreroll(0.1)
-	const n = 12000 // 12 s: più del preroll (0,1 s) e del ring (4 s)
+	const n = 12000 // 12 s: more than the preroll (0.1 s) and the ring (4 s)
 	id := start(t, e, prepare(t, e, n, index, 0, -1), VoiceParams{})
 	e.mu.Lock()
 	v := e.reg[id]
@@ -484,7 +484,7 @@ func TestPlayRealFile(t *testing.T) {
 
 func TestVoiceCompressor(t *testing.T) {
 	e := newTestEngine(t)
-	// −6 dB costanti, soglia −18, 3:1, attacco 1 ms: a regime −14 dB.
+	// Constant −6 dB, threshold −18, 3:1, attack 1 ms: at steady state −14 dB.
 	c := prepare(t, e, 2000, constant(0.5), 0, -1)
 	cp := dsp.CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 1, ReleaseMS: 10}
 	id := start(t, e, c, VoiceParams{Compressor: &cp})
@@ -500,9 +500,9 @@ func TestVoiceCompressor(t *testing.T) {
 		t.Fatal("la riduzione si azzera alla lettura")
 	}
 
-	// Spento a caldo: la riduzione si rilascia senza salti fino a 0 dB.
+	// Turned off live: the reduction releases without jumps down to 0 dB.
 	e.SetCompressor(id, nil)
-	out = render(e, 1500) // rilascio del compressore spento: 150 ms
+	out = render(e, 1500) // release of the turned-off compressor: 150 ms
 	for i := 1; i < len(out); i++ {
 		if out[i] < out[i-1]-1e-6 {
 			t.Fatalf("salto in discesa al frame %d: %v → %v", i, out[i-1], out[i])

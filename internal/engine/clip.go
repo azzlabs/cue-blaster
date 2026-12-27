@@ -12,47 +12,47 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// PrerollSeconds è la durata decodificata in anticipo per l'avvio istantaneo
-// (vedi specs/01-architecture.md#fast-cue-start).
+// PrerollSeconds is the duration decoded in advance for instant start
+// (see specs/01-architecture.md#fast-cue-start).
 const PrerollSeconds = 3.0
 
-// StallSeconds: una voce che resta senza dati per questo tempo (lettura
-// bloccata o molto più lenta del tempo reale) finisce con ErrStalled.
+// StallSeconds: a voice that stays without data for this long (read
+// blocked or much slower than real time) ends with ErrStalled.
 const StallSeconds = 2.0
 
-// ErrStalled indica una voce rimasta senza dati: di solito un file
-// danneggiato che il decoder legge a fatica, o un disco che non risponde.
+// ErrStalled reports a voice left without data: usually a damaged
+// file the decoder struggles to read, or a disk that does not respond.
 var ErrStalled = i18n.NewError("err.stalled")
 
-// maxEmptyReads è quante letture di fila senza frame e senza errore si
-// accettano prima di dichiarare la sorgente bloccata.
+// maxEmptyReads is how many consecutive reads without frames and without error are
+// accepted before declaring the source stuck.
 const maxEmptyReads = 8
 
-// errNoProgress è l'errore di una sorgente che non avanza.
+// errNoProgress is the error of a source that does not advance.
 var errNoProgress = i18n.Wrap("err.no_progress", decode.ErrCorrupt)
 
-// SourceOpener apre una nuova sorgente PCM alla frequenza del motore. Viene
-// chiamata una volta per la preparazione e una per ogni lettura (avvio, seek).
+// SourceOpener opens a new PCM source at the engine sample rate. It is
+// called once for preparation and once for each read (start, seek).
 type SourceOpener func() (decode.Source, error)
 
-// Clip è un media pronto per partire: sorgente, punti di inizio e fine e i
-// primi secondi già decodificati. È immutabile e si può avviare più volte.
+// Clip is a media ready to start: source, start and end points and the
+// first seconds already decoded. It is immutable and can be started several times.
 type Clip struct {
 	open    SourceOpener
-	start   int64     // frame (frequenza del motore) dall'inizio del file
-	end     int64     // frame esclusivo
-	preroll []float32 // interleaved, a partire da start
+	start   int64     // frames (engine rate) from the start of the file
+	end     int64     // exclusive frame
+	preroll []float32 // interleaved, starting from start
 	info    decode.Info
 }
 
-// Length restituisce la durata della clip in frame.
+// Length returns the clip duration in frames.
 func (c *Clip) Length() int64 { return c.end - c.start }
 
-// Info descrive il file originale.
+// Info describes the original file.
 func (c *Clip) Info() decode.Info { return c.info }
 
-// PrepareFile prepara un file. start ed end sono in secondi; end <= 0 vale
-// "fino alla fine del file".
+// PrepareFile prepares a file. start and end are in seconds; end <= 0 means
+// "until the end of the file".
 func (e *Engine) PrepareFile(path string, start, end float64) (*Clip, error) {
 	open := func() (decode.Source, error) { return decode.Open(path, e.rate) }
 	s, en := e.secondsToFrames(start), int64(-1)
@@ -62,8 +62,8 @@ func (e *Engine) PrepareFile(path string, start, end float64) (*Clip, error) {
 	return e.PrepareSource(open, s, en)
 }
 
-// PrepareSource prepara una sorgente generica. startFrame ed endFrame sono
-// alla frequenza del motore; endFrame < 0 vale "fino alla fine".
+// PrepareSource prepares a generic source. startFrame and endFrame are
+// at the engine rate; endFrame < 0 means "until the end".
 func (e *Engine) PrepareSource(open SourceOpener, startFrame, endFrame int64) (*Clip, error) {
 	src, err := open()
 	if err != nil {
@@ -98,7 +98,7 @@ func (e *Engine) PrepareSource(open SourceOpener, startFrame, endFrame int64) (*
 		if err != nil {
 			return nil, err
 		}
-		if n == 0 { // senza questo controllo una sorgente bloccata gira all'infinito
+		if n == 0 { // without this check a stuck source loops forever
 			if empty++; empty > maxEmptyReads {
 				return nil, errNoProgress
 			}
@@ -118,25 +118,25 @@ func (e *Engine) framesToSeconds(f int64) float64 {
 	return float64(f) / float64(e.rate)
 }
 
-// --------------------------------------------------------------- lettura
+// --------------------------------------------------------------- reading
 
 const (
-	ringSeconds = 4.0  // capacità del ring buffer di una voce
-	readChunk   = 4096 // frame letti per volta dal file
+	ringSeconds = 4.0  // capacity of a voice's ring buffer
+	readChunk   = 4096 // frames read at a time from the file
 )
 
-// stream legge una clip dal disco nella goroutine di lettura e riempie un
-// ring buffer per il thread audio.
+// stream reads a clip from disk in the reader goroutine and fills a
+// ring buffer for the audio thread.
 type stream struct {
 	ring *ring
 	eof  atomic.Bool
 	err  atomic.Pointer[error]
 	loop atomic.Bool
-	wake chan struct{} // il thread audio segnala che ha letto
-	quit chan struct{} // chiuso per fermare la lettura
+	wake chan struct{} // the audio thread signals that it has read
+	quit chan struct{} // closed to stop reading
 }
 
-// startStream avvia la lettura dal frame assoluto from (≥ clip.start).
+// startStream starts reading from absolute frame from (≥ clip.start).
 func startStream(c *Clip, from int64, loop bool, rate int) *stream {
 	s := &stream{
 		ring: newRing(int(ringSeconds*float64(rate)) * Channels),
@@ -156,7 +156,7 @@ func (s *stream) stop() {
 	}
 }
 
-// signal sveglia la goroutine di lettura senza bloccare (thread audio).
+// signal wakes the reader goroutine without blocking (audio thread).
 func (s *stream) signal() {
 	select {
 	case s.wake <- struct{}{}:
@@ -169,7 +169,7 @@ func (s *stream) fail(err error) {
 	s.eof.Store(true)
 }
 
-// failure restituisce l'errore di lettura, se c'è stato.
+// failure returns the read error, if there was one.
 func (s *stream) failure() error {
 	if p := s.err.Load(); p != nil {
 		return *p
@@ -178,7 +178,7 @@ func (s *stream) failure() error {
 }
 
 func (s *stream) run(c *Clip, from int64) {
-	// Un panic qui farebbe cadere l'app: diventa un errore della voce.
+	// A panic here would bring down the app: it becomes a voice error.
 	defer func() {
 		if r := recover(); r != nil {
 			s.fail(fmt.Errorf("%w (%v)", decode.ErrCorrupt, r))
@@ -204,15 +204,15 @@ func (s *stream) run(c *Clip, from int64) {
 		return
 	}
 
-	// Blocco di lettura: al massimo un quarto del ring, così il lettore non
-	// aspetta mai che il ring sia del tutto vuoto.
+	// Read block: at most a quarter of the ring, so the reader never
+	// waits for the ring to be completely empty.
 	chunk := min(readChunk, len(s.ring.buf)/Channels/4)
 	buf := make([]float32, chunk*Channels)
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
 	emptyPasses, emptyReads := 0, 0
 	for {
-		// Aspetta spazio nel ring.
+		// Wait for space in the ring.
 		for s.ring.space() < len(buf) {
 			timer.Reset(20 * time.Millisecond)
 			select {
@@ -243,8 +243,8 @@ func (s *stream) run(c *Clip, from int64) {
 		atEnd := want <= 0 || errors.Is(rerr, io.EOF) || pos >= c.end
 		if !atEnd {
 			emptyPasses = 0
-			// Letture vuote senza errore né fine: senza questo controllo il
-			// ciclo girerebbe a vuoto al 100% di una CPU, rallentando l'app.
+			// Empty reads with neither error nor end: without this check the
+			// loop would spin idle at 100% of a CPU, slowing down the app.
 			if n == 0 {
 				if emptyReads++; emptyReads > maxEmptyReads {
 					s.fail(errNoProgress)
@@ -259,10 +259,10 @@ func (s *stream) run(c *Clip, from int64) {
 			s.eof.Store(true)
 			return
 		}
-		// Loop: si riparte dal punto di inizio.
+		// Loop: restart from the start point.
 		if n == 0 {
 			emptyPasses++
-			if emptyPasses > 2 { // clip vuota: evita un ciclo infinito
+			if emptyPasses > 2 { // empty clip: avoids an infinite loop
 				s.eof.Store(true)
 				return
 			}
@@ -275,11 +275,11 @@ func (s *stream) run(c *Clip, from int64) {
 	}
 }
 
-// --------------------------------------------------------------- silenzio
+// --------------------------------------------------------------- silence
 
-// PrepareSilence prepara una clip silenziosa di seconds secondi: è la traccia
-// delle cue senza audio (immagini), così dissolvenze, stop, panico e
-// concatenazione funzionano come per le altre (vedi specs/08-video.md).
+// PrepareSilence prepares a silent clip of seconds seconds: it is the track
+// of cues without audio (images), so fades, stop, panic and
+// chaining work as for the others (see specs/08-video.md).
 func (e *Engine) PrepareSilence(seconds float64) (*Clip, error) {
 	frames := max(e.secondsToFrames(seconds), 1)
 	rate := e.rate

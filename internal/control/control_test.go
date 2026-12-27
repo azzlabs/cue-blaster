@@ -26,7 +26,7 @@ func TestParseOSC(t *testing.T) {
 		t.Fatalf("messaggio: %+v", m)
 	}
 
-	// Bundle annidati.
+	// Nested bundles.
 	b := EncodeBundle(EncodeOSC(OSCMessage{Address: "/go"}),
 		EncodeBundle(EncodeOSC(OSCMessage{Address: "/stop"}), EncodeOSC(OSCMessage{Address: "/master", Args: []any{float32(-6)}})))
 	got, err = ParseOSC(b)
@@ -34,7 +34,7 @@ func TestParseOSC(t *testing.T) {
 		t.Fatalf("bundle: %v %+v", err, got)
 	}
 
-	// Malformati: troncati, senza padding, tipo sconosciuto, dimensione sbagliata.
+	// Malformed: truncated, without padding, unknown type, wrong size.
 	for _, bad := range [][]byte{
 		msg[:len(msg)-4], []byte("/go"), []byte("abc\x00"),
 		append([]byte("/x\x00\x00,b\x00\x00"), 0, 0, 0, 1),
@@ -97,8 +97,8 @@ func testdata(name string) string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "testdata", name)
 }
 
-// newRouter: nucleo con due collezioni ("Atto 1" con cue 1, 2, 3; "Effetti"
-// con cue 1) e motore offline.
+// newRouter: core with two collections ("Atto 1" with cues 1, 2, 3; "Effetti"
+// with cue 1) and offline engine.
 func newRouter(t *testing.T) (*Router, *core.Core, *fakeHost) {
 	t.Helper()
 	eng := engine.New(48000)
@@ -137,10 +137,10 @@ func TestRouterMIDI(t *testing.T) {
 		}
 	}
 	set(atto[1], note(60))
-	set(fx[0], note(60))                                                      // stesso trigger, altra collezione
-	set(atto[2], show.MIDITrigger{Type: show.MIDICC, Channel: 0, Number: 20}) // qualsiasi canale
+	set(fx[0], note(60))                                                      // same trigger, other collection
+	set(atto[2], show.MIDITrigger{Type: show.MIDICC, Channel: 0, Number: 20}) // any channel
 
-	// Nota 60: partono le due cue, anche se "Effetti" non è attiva.
+	// Note 60: both cues start, even though "Effetti" is not active.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Value: 100})
 	s := c.Snapshot()
 	if !s.Active[atto[1]] || !s.Active[fx[0]] {
@@ -149,12 +149,12 @@ func TestRouterMIDI(t *testing.T) {
 	if s.Playheads[s.Show.Collections[0].ID] != atto[0] {
 		t.Fatal("il trigger non muove il playhead")
 	}
-	// Canale sbagliato: niente.
+	// Wrong channel: nothing.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 2, Number: 60, Value: 100})
 	if lastLog(r).Result != errNoMatch.Error() {
 		t.Fatal("canale diverso")
 	}
-	// CC su qualsiasi canale, solo al passaggio sopra 64.
+	// CC on any channel, only when crossing above 64.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 9, Number: 20, Value: 127})
 	if !c.Snapshot().Active[atto[2]] {
 		t.Fatal("CC su qualsiasi canale")
@@ -164,10 +164,10 @@ func TestRouterMIDI(t *testing.T) {
 		t.Fatal("CC già premuto: nessuna nuova pressione")
 	}
 
-	// Comandi globali: precedenza sui trigger, fader sul valore.
+	// Global commands: precedence over triggers, fader on the value.
 	r.SetBindings(map[string]show.MIDITrigger{"go": note(60), FaderMaster: {Type: show.MIDICC, Channel: 1, Number: 7}})
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Value: 100})
-	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Off: true}) // il rilascio non ripete
+	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Off: true}) // the release does not repeat
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 1, Number: 7, Value: 0})
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 1, Number: 7, Value: 127})
 	h.mu.Lock()
@@ -176,7 +176,7 @@ func TestRouterMIDI(t *testing.T) {
 	}
 	h.mu.Unlock()
 
-	// Impara: il messaggio non viene eseguito.
+	// Learn: the message is not executed.
 	var learned show.MIDITrigger
 	r.Learn(func(tr show.MIDITrigger) { learned = tr })
 	r.HandleMIDI(MIDIMessage{Type: show.MIDIProgram, Channel: 4, Number: 9})
@@ -276,7 +276,7 @@ func TestOSCServer(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("pacchetto malformato non segnalato")
 	}
-	// Porta occupata: errore.
+	// Port in use: error.
 	if _, err := ListenOSC(s.Port(), true, func(OSCMessage) {}, nil); err == nil {
 		t.Fatal("porta occupata")
 	}

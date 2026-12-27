@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// tone-48k-stereo.wav: −21,76 LUFS, true peak −21,07 dBTP (vedi internal/loudness).
+// tone-48k-stereo.wav: −21.76 LUFS, true peak −21.07 dBTP (see internal/loudness).
 
 func waitEvent(t *testing.T, ch <-chan Event, kind EventKind) Event {
 	t.Helper()
@@ -40,7 +40,7 @@ func TestAutoAnalysisOnAdd(t *testing.T) {
 		t.Fatalf("avanzamento azzerato a fine coda: %+v", s.Analysis)
 	}
 
-	// Cambiare l'inizio rende vecchia la misura, e l'analisi automatica la rifà.
+	// Changing the start makes the measurement stale, and automatic analysis redoes it.
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Start: ptr(0.5)}})
 	if measured(cue(c, ids[0])) {
 		t.Fatal("misura vecchia dopo il taglio")
@@ -71,7 +71,7 @@ func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
 	if err := c.Execute(LevelCues{IDs: ids}); err != nil {
 		t.Fatal(err)
 	}
-	waitEvent(t, events, EvInfo) // "analisi di 2 cue…"
+	waitEvent(t, events, EvInfo) // "analyzing 2 cues…"
 	ev := waitEvent(t, events, EvInfo)
 	if !strings.Contains(ev.Message, "livellate 2 cue") {
 		t.Fatalf("messaggio: %q", ev.Message)
@@ -84,7 +84,7 @@ func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
 	if g := cue(c, ids[0]).GainDB(); g != 5.8 {
 		t.Fatalf("guadagno effettivo: %v", g)
 	}
-	// Un solo passo di annulla, e la cue torna "non livellata".
+	// A single undo step, and the cue goes back to "not leveled".
 	_ = c.Execute(Undo{})
 	for _, id := range ids {
 		if cue(c, id).LevelGainDB != nil {
@@ -96,9 +96,9 @@ func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
 		t.Fatal("ripeti")
 	}
 
-	// Target alto: il guadagno si ferma a +12 dB e viene segnalato.
+	// High target: the gain stops at +12 dB and is reported.
 	_ = c.Execute(UpdateShowSettings{Fields: ShowSettingsFields{LoudnessTargetLUFS: ptr(-8.0)}})
-	_ = c.Execute(LevelCues{IDs: ids[:1]}) // misure già pronte: subito
+	_ = c.Execute(LevelCues{IDs: ids[:1]}) // measurements already ready: immediately
 	if g := *cue(c, ids[0]).LevelGainDB; g != MaxLevelGainDB {
 		t.Fatalf("massimo: %v", g)
 	}
@@ -106,7 +106,7 @@ func TestLevelWaitsForAnalysisAndUndoes(t *testing.T) {
 		t.Fatalf("messaggio: %q", ev.Message)
 	}
 
-	// Azzerare.
+	// Clear.
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{ClearLevelGain: true}})
 	if cue(c, ids[0]).LevelGainDB != nil || cue(c, ids[1]).LevelGainDB != nil {
 		t.Fatal("azzera")
@@ -121,10 +121,10 @@ func TestLevelGain(t *testing.T) {
 		limited          bool
 	}{
 		{-16, -20, -10, true, 4, false},
-		{-16, -10, -0.5, true, -6, false}, // si abbassa: nessun limite
-		{-16, -22, -3, true, 2, true},     // il picco ferma a −1 dBTP
-		{-16, -22, -3, false, 6, false},   // con compressore o limiter: pieno
-		{-16, -40, -30, true, 12, true},   // massimo +12 dB
+		{-16, -10, -0.5, true, -6, false}, // it goes down: no limit
+		{-16, -22, -3, true, 2, true},     // the peak stops at −1 dBTP
+		{-16, -22, -3, false, 6, false},   // with compressor or limiter: full
+		{-16, -40, -30, true, 12, true},   // maximum +12 dB
 		{-16, -16.04, -5, true, 0, false},
 	}
 	for _, x := range cases {

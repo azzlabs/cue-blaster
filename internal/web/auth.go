@@ -17,7 +17,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// PIN e sessioni (vedi specs/09-network.md#server-and-security).
+// PIN and sessions (see specs/09-network.md#server-and-security).
 
 const (
 	cookieName    = "cueblaster_session"
@@ -26,22 +26,22 @@ const (
 	failureWindow = time.Minute
 )
 
-// Store salva le sessioni (hash del token → scadenza in secondi Unix), così
-// sopravvivono a un riavvio dell'app.
+// Store saves the sessions (token hash → expiry in Unix seconds), so
+// they survive an app restart.
 type Store interface {
 	LoadSessions() map[string]int64
 	SaveSessions(map[string]int64)
 }
 
-// Lunghezza ammessa per un PIN scelto a mano.
+// Allowed length for a hand-picked PIN.
 const (
 	MinPINLength = 4
 	MaxPINLength = 32
 )
 
-// ValidPIN dice se p va bene come PIN: da MinPINLength a MaxPINLength
-// lettere o cifre ASCII (niente spazi né simboli, scomodi sulle tastiere dei
-// telefoni). Maiuscole e minuscole contano.
+// ValidPIN reports whether p is acceptable as a PIN: from MinPINLength to MaxPINLength
+// ASCII letters or digits (no spaces or symbols, awkward on phone
+// keyboards). Case matters.
 func ValidPIN(p string) bool {
 	if len(p) < MinPINLength || len(p) > MaxPINLength {
 		return false
@@ -54,7 +54,7 @@ func ValidPIN(p string) bool {
 	return true
 }
 
-// numericPIN dice se il PIN è di sole cifre: la pagina mostra il tastierino.
+// numericPIN reports whether the PIN is digits only: the page shows the keypad.
 func numericPIN(p string) bool {
 	if p == "" {
 		return false
@@ -67,7 +67,7 @@ func numericPIN(p string) bool {
 	return true
 }
 
-// NewPIN genera un PIN di 6 cifre.
+// NewPIN generates a 6-digit PIN.
 func NewPIN() string {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
@@ -81,7 +81,7 @@ func hashToken(t string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// newSessionLocked crea una sessione e restituisce il token.
+// newSessionLocked creates a session and returns the token.
 func (s *Server) newSessionLocked() string {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -109,8 +109,8 @@ func (s *Server) saveSessionsLocked() {
 	}
 }
 
-// session dice se la richiesta ha una sessione valida; la allunga (e
-// rinnova il cookie se w != nil) quando è passato almeno un giorno.
+// session reports whether the request has a valid session; it extends it (and
+// renews the cookie if w != nil) when at least one day has passed.
 func (s *Server) session(w http.ResponseWriter, r *http.Request) bool {
 	c, err := r.Cookie(cookieName)
 	if err != nil || c.Value == "" {
@@ -146,8 +146,8 @@ func (s *Server) setCookie(w http.ResponseWriter, value string, maxAge int) {
 	})
 }
 
-// RevokeSessions chiude tutte le sessioni e le pagine collegate (PIN
-// rigenerato).
+// RevokeSessions closes all sessions and connected pages (PIN
+// regenerated).
 func (s *Server) RevokeSessions() {
 	s.mu.Lock()
 	s.sessions = map[string]int64{}
@@ -164,7 +164,7 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
-// retryAfterLocked dice tra quanto ip può riprovare (0 = subito).
+// retryAfterLocked reports how long until ip can retry (0 = immediately).
 func (s *Server) retryAfterLocked(ip string, now time.Time) time.Duration {
 	fails := s.failures[ip]
 	for len(fails) > 0 && now.Sub(fails[0]) >= failureWindow {
@@ -242,13 +242,13 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSession(w http.ResponseWriter, r *http.Request) {
 	if !s.session(w, r) {
-		// numeric: la pagina sceglie il tastierino numerico o la tastiera completa.
+		// numeric: the page chooses the numeric keypad or the full keyboard.
 		s.mu.Lock()
 		numeric := numericPIN(s.cfg.PIN)
 		s.mu.Unlock()
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "numeric": numeric, "lang": i18n.Current()})
 		return
 	}
-	// lang: la pagina usa la lingua dell'app.
+	// lang: the page uses the app language.
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "lang": i18n.Current()})
 }

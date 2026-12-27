@@ -19,17 +19,17 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Protocollo della pagina (vedi specs/09-network.md#page-protocol).
+// Page protocol (see specs/09-network.md#page-protocol).
 
 const (
 	liveEvery     = 100 * time.Millisecond // 10 Hz
-	snapshotEvery = 200 * time.Millisecond // al massimo uno ogni 200 ms
+	snapshotEvery = 200 * time.Millisecond // at most one every 200 ms
 	sendQueue     = 32
-	masterMinDB   = -60.0 // come il fader dell'app: in fondo = −∞
+	masterMinDB   = -60.0 // like the app fader: at the bottom = −∞
 	masterMaxDB   = 6.0
 )
 
-// Azioni globali ammesse dalla pagina.
+// Global actions allowed from the page.
 var webActions = []string{"stop_all", "cut_all", "pause_all", "stop_audio", "stop_visual"}
 
 type wireCue struct {
@@ -38,8 +38,8 @@ type wireCue struct {
 	Name      string   `json:"name"`
 	Color     string   `json:"color,omitempty"`
 	Kind      string   `json:"kind"`
-	Duration  *float64 `json:"duration"`           // nil = sconosciuta o infinita
-	Infinite  bool     `json:"infinite,omitempty"` // immagine senza durata
+	Duration  *float64 `json:"duration"`           // nil = unknown or infinite
+	Infinite  bool     `json:"infinite,omitempty"` // image without a duration
 	Slideshow bool     `json:"slideshow,omitempty"`
 	Status    string   `json:"status"` // ready, preparing, missing, error
 	Detail    string   `json:"detail,omitempty"`
@@ -64,7 +64,7 @@ type wireSnapshot struct {
 type wireActive struct {
 	ID        string  `json:"id"`
 	Pos       float64 `json:"pos"`
-	Len       float64 `json:"len"` // 0 = infinita
+	Len       float64 `json:"len"` // 0 = infinite
 	Paused    bool    `json:"paused,omitempty"`
 	Fading    bool    `json:"fading,omitempty"`
 	Loop      bool    `json:"loop,omitempty"`
@@ -85,7 +85,7 @@ type wireError struct {
 	Message string `json:"message"`
 }
 
-// wireCmd è un comando della pagina.
+// wireCmd is a command from the page.
 type wireCmd struct {
 	Type       string  `json:"type"`
 	Collection string  `json:"collection,omitempty"`
@@ -103,14 +103,14 @@ type client struct {
 	cancel context.CancelFunc
 }
 
-// hub tiene le pagine collegate e manda snapshot e stato live.
+// hub keeps the connected pages and sends snapshots and live state.
 type hub struct {
 	s *Server
 
 	mu      sync.Mutex
 	clients map[*client]bool
-	peak    float64 // massimo lineare dall'ultimo invio
-	dirty   bool    // snapshot da rimandare
+	peak    float64 // linear maximum since the last send
+	dirty   bool    // snapshot to resend
 	done    chan struct{}
 }
 
@@ -186,7 +186,7 @@ func (h *hub) run(events <-chan core.Event) {
 	}
 }
 
-// buildSnapshot codifica lo snapshot.
+// buildSnapshot encodes the snapshot.
 func (h *hub) buildSnapshot() []byte {
 	snap := h.s.core.Snapshot()
 	cfg := h.s.config()
@@ -276,7 +276,7 @@ func (h *hub) broadcast(b []byte) {
 	for c := range h.clients {
 		select {
 		case c.send <- b:
-		default: // pagina troppo lenta: la si chiude, si riconnetterà
+		default: // page too slow: close it, it will reconnect
 			c.cancel()
 		}
 	}
@@ -294,14 +294,14 @@ func (h *hub) remove(c *client) {
 	h.mu.Unlock()
 }
 
-// ---------------------------------------------------------------- connessione
+// ---------------------------------------------------------------- connection
 
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if !s.session(nil, r) {
 		http.Error(w, "accesso richiesto", http.StatusUnauthorized)
 		return
 	}
-	// Accept controlla che l'origine sia la pagina stessa.
+	// Accept checks that the origin is the page itself.
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		return
@@ -359,7 +359,7 @@ func (s *Server) reply(c *client, msg string) {
 
 var errUnknown = errors.New("comando sconosciuto")
 
-// run esegue un comando della pagina.
+// run executes a command from the page.
 func (s *Server) run(cmd wireCmd) error {
 	var err error
 	switch cmd.Type {

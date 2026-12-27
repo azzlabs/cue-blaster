@@ -1,10 +1,10 @@
-// Package i18n fornisce i testi dell'app nelle lingue disponibili (italiano e
-// inglese). Tutti i testi visibili passano da T; aggiungere una lingua
-// significa aggiungere un file JSON in translations/ e una voce in Languages.
+// Package i18n provides the app's texts in the available languages (Italian and
+// English). All visible texts go through T; adding a language
+// means adding a JSON file in translations/ and an entry in Languages.
 //
-// La lingua si sceglie all'avvio (Resolve): quella delle impostazioni, o in
-// automatico quella del sistema se disponibile, altrimenti l'inglese. Cambia
-// al riavvio: i testi si leggono quando si costruisce l'interfaccia.
+// The language is chosen at startup (Resolve): the one from the settings, or
+// automatically the system one if available, otherwise English. It changes
+// on restart: texts are read when the interface is built.
 package i18n
 
 import (
@@ -22,30 +22,30 @@ import (
 //go:embed translations/*.json
 var files embed.FS
 
-// Language è una lingua disponibile.
+// Language is an available language.
 type Language struct {
 	Code string // "it", "en"
-	Name string // nome nella lingua stessa (per il selettore)
+	Name string // name in the language itself (for the selector)
 }
 
-// Languages sono le lingue disponibili, nell'ordine del selettore.
+// Languages are the available languages, in selector order.
 var Languages = []Language{
 	{Code: "it", Name: "Italiano"},
 	{Code: "en", Name: "English"},
 }
 
-// DefaultLanguage è la lingua di riserva: quella del sistema se non è tra le
-// disponibili, e quella di una chiave che manca nella lingua scelta.
+// DefaultLanguage is the fallback language: used when the system one is not among the
+// available ones, and for a key missing in the chosen language.
 const DefaultLanguage = "en"
 
-// PrefLanguage è la preferenza della lingua: "" = automatica (del sistema).
+// PrefLanguage is the language preference: "" = automatic (the system's).
 const PrefLanguage = "ui.language"
 
 var (
 	mu       sync.RWMutex
 	current  string
 	table    map[string]string
-	fallback map[string]string // DefaultLanguage, per le chiavi mancanti
+	fallback map[string]string // DefaultLanguage, for missing keys
 	missing  = map[string]bool{}
 	loadOnce sync.Once
 )
@@ -62,7 +62,7 @@ func load(code string) (map[string]string, error) {
 	return m, nil
 }
 
-// SetLanguage carica i testi della lingua code.
+// SetLanguage loads the texts of language code.
 func SetLanguage(code string) error {
 	m, err := load(code)
 	if err != nil {
@@ -80,7 +80,7 @@ func SetLanguage(code string) error {
 	return nil
 }
 
-// Current restituisce il codice della lingua attiva.
+// Current returns the code of the active language.
 func Current() string {
 	ensureLoaded()
 	mu.RLock()
@@ -88,7 +88,7 @@ func Current() string {
 	return current
 }
 
-// Supported dice se code è una lingua disponibile.
+// Supported reports whether code is an available language.
 func Supported(code string) bool {
 	for _, l := range Languages {
 		if l.Code == code {
@@ -98,8 +98,8 @@ func Supported(code string) bool {
 	return false
 }
 
-// SystemLanguage è la lingua del sistema ("it", "en", …), senza regione. La
-// variabile d'ambiente CUEBLASTER_LANG la sostituisce (prove, test).
+// SystemLanguage is the system language ("it", "en", …), without region. The
+// CUEBLASTER_LANG environment variable overrides it (testing).
 func SystemLanguage() string {
 	if l := os.Getenv("CUEBLASTER_LANG"); l != "" {
 		return strings.ToLower(l)
@@ -109,8 +109,8 @@ func SystemLanguage() string {
 	return code
 }
 
-// Resolve sceglie la lingua da usare: pref se è una lingua disponibile,
-// altrimenti (automatica) system se disponibile, altrimenti DefaultLanguage.
+// Resolve picks the language to use: pref if it is an available language,
+// otherwise (automatic) system if available, otherwise DefaultLanguage.
 func Resolve(pref, system string) string {
 	if Supported(pref) {
 		return pref
@@ -134,10 +134,10 @@ func ensureLoaded() {
 	})
 }
 
-// T restituisce il testo per key nella lingua attiva. Con args il testo viene
-// formattato con fmt.Sprintf. Una chiave che manca nella lingua attiva usa
-// quella di riserva; se manca anche lì restituisce la chiave stessa (e lo
-// segnala una volta nel log), così l'errore si vede subito.
+// T returns the text for key in the active language. With args the text is
+// formatted with fmt.Sprintf. A key missing in the active language uses
+// the fallback one; if it is missing there too it returns the key itself (and
+// reports it once in the log), so the mistake shows up immediately.
 func T(key string, args ...any) string {
 	ensureLoaded()
 	mu.RLock()
@@ -161,19 +161,19 @@ func T(key string, args ...any) string {
 	return s
 }
 
-// Error è un errore il cui testo si traduce quando lo si legge: si può
-// creare all'avvio del programma (errori sentinella, var ErrX = ...), prima
-// che la lingua sia scelta, e funziona con errors.Is.
+// Error is an error whose text is translated when it is read: it can be
+// created at program startup (sentinel errors, var ErrX = ...), before
+// the language is chosen, and it works with errors.Is.
 type Error struct {
 	key     string
-	wrapped error // per Wrap
+	wrapped error // for Wrap
 }
 
-// NewError crea un errore con il testo della chiave key.
+// NewError creates an error with the text of key key.
 func NewError(key string) *Error { return &Error{key: key} }
 
-// Wrap è come NewError ma avvolge wrapped (errors.Is la trova): il testo di
-// key contiene un %v per il testo di wrapped.
+// Wrap is like NewError but wraps wrapped (errors.Is finds it): the text of
+// key contains a %v for the text of wrapped.
 func Wrap(key string, wrapped error) *Error { return &Error{key: key, wrapped: wrapped} }
 
 func (e *Error) Error() string {
@@ -185,14 +185,14 @@ func (e *Error) Error() string {
 
 func (e *Error) Unwrap() error { return e.wrapped }
 
-// Errorf è come fmt.Errorf con il formato preso dalla chiave key (anche con
-// %w). Il testo si traduce subito: da usare a programma avviato.
+// Errorf is like fmt.Errorf with the format taken from key key (%w
+// too). The text is translated immediately: to be used once the program is running.
 func Errorf(key string, args ...any) error { return fmt.Errorf(T(key), args...) }
 
-// Decimal restituisce il separatore decimale della lingua attiva.
+// Decimal returns the decimal separator of the active language.
 func Decimal() string { return T("format.decimal") }
 
-// Keys restituisce tutte le chiavi della lingua attiva (per i test).
+// Keys returns all the keys of the active language (for tests).
 func Keys() []string {
 	ensureLoaded()
 	mu.RLock()
@@ -204,5 +204,5 @@ func Keys() []string {
 	return out
 }
 
-// KeysOf restituisce le chiavi e i testi della lingua code (per i test).
+// KeysOf returns the keys and texts of language code (for tests).
 func KeysOf(code string) (map[string]string, error) { return load(code) }

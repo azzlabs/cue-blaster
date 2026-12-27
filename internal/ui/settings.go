@@ -20,20 +20,20 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Finestra delle impostazioni dell'app (vedi specs/05-interface.md#settings).
-// Ogni modifica si applica e si salva subito.
+// App settings window (see specs/05-interface.md#settings).
+// Every change is applied and saved immediately.
 
 type settingsWindow struct {
 	m       *MainWindow
 	win     fyne.Window
 	p       fyne.Preferences
-	refresh []func() // da richiamare quando lo stato cambia da fuori (menu)
+	refresh []func() // to call when the state changes from outside (menu)
 	keyRows []func()
-	poll    []func() // da richiamare periodicamente (ingressi MIDI, monitor)
+	poll    []func() // to call periodically (MIDI inputs, monitor)
 	tabs    *navTabs
 }
 
-// DevOpenSettings apre le impostazioni sulla scheda tab (sviluppo).
+// DevOpenSettings opens the settings on tab tab (development).
 func (m *MainWindow) DevOpenSettings(tab int) fyne.Window {
 	m.openSettings()
 	m.settingsUI.tabs.SelectIndex(tab)
@@ -42,7 +42,7 @@ func (m *MainWindow) DevOpenSettings(tab int) fyne.Window {
 
 var uiScales = []float64{0.9, 1, 1.1, 1.25, 1.5}
 
-// openSettings apre (o porta davanti) la finestra delle impostazioni.
+// openSettings opens (or brings to the front) the settings window.
 func (m *MainWindow) openSettings() {
 	if m.settingsWin != nil {
 		m.settingsWin.Show()
@@ -92,7 +92,7 @@ func (m *MainWindow) openSettings() {
 	s.win.Show()
 }
 
-// Schede della finestra delle impostazioni.
+// Tabs of the settings window.
 const (
 	settingsTabGeneral = iota
 	settingsTabDefaults
@@ -100,13 +100,13 @@ const (
 	settingsTabNetwork = 7
 )
 
-// openSettingsTab apre le impostazioni su una scheda.
+// openSettingsTab opens the settings on a tab.
 func (m *MainWindow) openSettingsTab(tab int) {
 	m.openSettings()
 	m.settingsUI.tabs.SelectIndex(tab)
 }
 
-// refreshSettings riallinea la finestra, se aperta, allo stato corrente.
+// refreshSettings realigns the window, if open, with the current state.
 func (m *MainWindow) refreshSettings() {
 	if m.settingsUI == nil {
 		return
@@ -121,14 +121,14 @@ func (s *settingsWindow) page(objs ...fyne.CanvasObject) fyne.CanvasObject {
 	return newTabPage(container.NewVScroll(container.NewThemeOverride(container.New(inset, container.NewVBox(objs...)), roomyTheme{})))
 }
 
-// tabPage è una scheda delle impostazioni che non propaga Refresh al
-// contenuto. Mostrare un widget lo rinfresca (Show chiama Refresh), e
-// ThemeOverride a ogni Refresh crea un nuovo ambito del tema: font da
-// rileggere e testi da rimisurare in tutta la pagina, decine di millisecondi
-// a click (con AppTabs, che rinfrescava tutte le schede, centinaia). I
-// controlli si aggiornano da soli quando cambiano valore; il cambio di tema
-// arriva comunque, perché Fyne lo applica visitando l'albero degli oggetti,
-// non con Refresh.
+// tabPage is a settings tab that does not propagate Refresh to its
+// content. Showing a widget refreshes it (Show calls Refresh), and
+// ThemeOverride at every Refresh creates a new theme scope: fonts to
+// reread and texts to remeasure across the whole page, tens of milliseconds
+// per click (with AppTabs, which refreshed all tabs, hundreds). The
+// controls update by themselves when they change value; the theme change
+// arrives anyway, because Fyne applies it by visiting the object tree,
+// not with Refresh.
 type tabPage struct {
 	widget.BaseWidget
 	content fyne.CanvasObject
@@ -142,10 +142,10 @@ func newTabPage(content fyne.CanvasObject) *tabPage {
 
 func (p *tabPage) CreateRenderer() fyne.WidgetRenderer { return widget.NewSimpleRenderer(p.content) }
 
-// Refresh ridisegna la scheda senza rinfrescarne il contenuto.
+// Refresh redraws the tab without refreshing its content.
 func (p *tabPage) Refresh() { canvas.Refresh(p) }
 
-// ---------------------------------------------------------------- controlli
+// ---------------------------------------------------------------- controls
 
 func (s *settingsWindow) check(label, key string, def bool, then func(bool)) *widget.Check {
 	c := widget.NewCheck(label, nil)
@@ -159,7 +159,7 @@ func (s *settingsWindow) check(label, key string, def bool, then func(bool)) *wi
 	return c
 }
 
-// number è un campo numerico salvato in key; vuoto = empty (se ammesso).
+// number is a numeric field saved in key; empty = empty (if allowed).
 func (s *settingsWindow) number(key string, def, lo, hi float64, empty bool, parse func(string) (float64, error), format func(float64) string, then func()) *fieldEntry {
 	cur := func() string {
 		v := s.p.FloatWithFallback(key, def)
@@ -199,7 +199,7 @@ func (s *settingsWindow) seconds(key string, def float64, empty bool, then func(
 	return s.number(key, def, 0, 3600, empty, parseSeconds, func(v float64) string { return formatNumber(v, 3) }, then)
 }
 
-// choice è un menu a tendina salvato in key come stringa.
+// choice is a drop-down menu saved in key as a string.
 func (s *settingsWindow) choice(key, def string, values, labels []string, then func()) *widget.Select {
 	sel := widget.NewSelect(labels, nil)
 	if i := slices.Index(values, s.p.StringWithFallback(key, def)); i >= 0 {
@@ -220,7 +220,7 @@ func formItems(items ...*widget.FormItem) *widget.Form { return widget.NewForm(i
 
 func fi(label string, o fyne.CanvasObject) *widget.FormItem { return widget.NewFormItem(label, o) }
 
-// ---------------------------------------------------------------- Generale
+// ---------------------------------------------------------------- General
 
 func (s *settingsWindow) general() fyne.CanvasObject {
 	m := s.m
@@ -261,7 +261,7 @@ func (s *settingsWindow) general() fyne.CanvasObject {
 	)
 }
 
-// ---------------------------------------------------------------- Default
+// ---------------------------------------------------------------- Defaults
 
 func (s *settingsWindow) defaults() fyne.CanvasObject {
 	m := s.m
@@ -419,7 +419,7 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 	)
 }
 
-// previewGroup è il gruppo del preascolto in cuffia nella scheda Audio (vedi
+// previewGroup is the headphone preview group in the Audio tab (see
 // specs/03-audio-engine.md#outputs).
 func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 	m := s.m
@@ -480,7 +480,7 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 		if !syncing && enable.Checked {
 			apply()
 		} else if !syncing {
-			m.exec(core.SetPreview{Enabled: false, Device: selectedID()}) // ricorda la scelta
+			m.exec(core.SetPreview{Enabled: false, Device: selectedID()}) // remember the choice
 		}
 	}
 	room.OnChanged = func(on bool) {
@@ -513,7 +513,7 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 	)
 }
 
-// ---------------------------------------------------------------- Aspetto
+// ---------------------------------------------------------------- Appearance
 
 func (s *settingsWindow) appearance() fyne.CanvasObject {
 	m := s.m
@@ -568,9 +568,9 @@ func (s *settingsWindow) appearance() fyne.CanvasObject {
 	)
 }
 
-// languageSelect sceglie la lingua: automatica (quella del sistema) o una
-// delle disponibili. Vale dal prossimo avvio: i testi si leggono quando si
-// costruisce l'interfaccia.
+// languageSelect chooses the language: automatic (the system's) or one
+// of the available ones. It applies from the next start: texts are read when the
+// interface is built.
 func (s *settingsWindow) languageSelect() *widget.Select {
 	codes := []string{""}
 	sys := i18n.Resolve("", i18n.SystemLanguage())
@@ -604,7 +604,7 @@ func (s *settingsWindow) languageSelect() *widget.Select {
 	return sel
 }
 
-// ---------------------------------------------------------------- In scena
+// ---------------------------------------------------------------- On stage
 
 func (s *settingsWindow) scene() fyne.CanvasObject {
 	m := s.m
@@ -634,7 +634,7 @@ func (s *settingsWindow) scene() fyne.CanvasObject {
 	)
 }
 
-// ---------------------------------------------------------------- Scorciatoie
+// ---------------------------------------------------------------- Shortcuts
 
 func (s *settingsWindow) shortcuts() fyne.CanvasObject {
 	k := s.m.keys
@@ -692,7 +692,7 @@ func (s *settingsWindow) updateKeys() {
 	}
 }
 
-// learn aspetta la prossima combinazione e la lega all'azione a.
+// learn waits for the next combination and binds it to action a.
 func (s *settingsWindow) learn(a *keyAction) {
 	k := s.m.keys
 	msg := widget.NewLabel(i18n.T("prefs.learn_prompt", a.label()))
@@ -735,9 +735,9 @@ func (s *settingsWindow) learn(a *keyAction) {
 	s.win.Canvas().Focus(catcher)
 }
 
-// keyCatcher è il riquadro che, con il focus, registra la prossima
-// combinazione di tasti (anche Esc, Tab e quelle con Cmd/Ctrl/Alt). I
-// modificatori si seguono a mano: KeyDown arriva prima delle scorciatoie.
+// keyCatcher is the box that, when focused, records the next
+// key combination (Esc, Tab and those with Cmd/Ctrl/Alt too). The
+// modifiers are tracked by hand: KeyDown arrives before shortcuts.
 type keyCatcher struct {
 	widget.BaseWidget
 	mods    fyne.KeyModifier

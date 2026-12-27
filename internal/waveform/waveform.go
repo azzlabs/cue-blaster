@@ -1,6 +1,6 @@
-// Package waveform calcola e codifica il riepilogo della forma d'onda di un
-// file audio (min/max per blocco), salvato in Analysis.Waveform e disegnato
-// dall'inspector (vedi specs/02-data-model.md#analysis-cache).
+// Package waveform computes and encodes the waveform summary of an
+// audio file (min/max per block), saved in Analysis.Waveform and drawn
+// by the inspector (see specs/02-data-model.md#analysis-cache).
 package waveform
 
 import (
@@ -11,26 +11,26 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/decode"
 )
 
-// MaxBuckets è il numero massimo di blocchi del riepilogo.
+// MaxBuckets is the maximum number of blocks in the summary.
 const MaxBuckets = 1000
 
-// minBucketFrames: un blocco non è mai più corto di così (file brevi).
+// minBucketFrames: a block is never shorter than this (short files).
 const minBucketFrames = 256
 
-// Peaks è il riepilogo: per ogni blocco il minimo e il massimo (−127…127)
-// dei campioni, su tutti i canali.
+// Peaks is the summary: for each block the minimum and maximum (−127…127)
+// of the samples, across all channels.
 type Peaks struct {
 	Min, Max []int8
 }
 
-// Len restituisce il numero di blocchi.
+// Len returns the number of blocks.
 func (p Peaks) Len() int { return len(p.Min) }
 
-// ErrStopped indica un calcolo interrotto.
+// ErrStopped reports an interrupted computation.
 var ErrStopped = errors.New("calcolo interrotto")
 
-// Compute decodifica tutto il file alla sua frequenza e ne calcola il
-// riepilogo. stop, se chiuso, interrompe il calcolo.
+// Compute decodes the whole file at its sample rate and computes its
+// summary. stop, if closed, interrupts the computation.
 func Compute(path string, stop <-chan struct{}) (Peaks, error) {
 	src, err := decode.Open(path, 0)
 	if err != nil {
@@ -78,7 +78,7 @@ func quant(v float32) int8 {
 	return int8(math.Round(float64(min(max(v, -1), 1)) * 127))
 }
 
-// Encode codifica il riepilogo in base64 (coppie min, max).
+// Encode encodes the summary in base64 (min, max pairs).
 func (p Peaks) Encode() string {
 	b := make([]byte, 0, 2*len(p.Min))
 	for i := range p.Min {
@@ -87,7 +87,7 @@ func (p Peaks) Encode() string {
 	return base64.StdEncoding.EncodeToString(b)
 }
 
-// Decode legge un riepilogo codificato con Encode.
+// Decode reads a summary encoded with Encode.
 func Decode(s string) (Peaks, bool) {
 	b, err := base64.StdEncoding.DecodeString(s)
 	if err != nil || len(b) < 2 || len(b)%2 != 0 {

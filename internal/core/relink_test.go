@@ -22,13 +22,13 @@ func TestRelinkMissing(t *testing.T) {
 	eventually(t, "analisi", func() bool { return cue(c, id).LoudnessMeasured() })
 	waitReady(t, c, id, otherID)
 
-	// Lo show "cambia computer": i file spariscono e riappaiono altrove.
+	// The show "changes computer": the files disappear and reappear elsewhere.
 	removeAll(t, filepath.Join(dir, "vecchio"))
 	if got := c.MissingFiles(); len(got) != 2 {
 		t.Fatalf("mancanti: %v", got)
 	}
 	newDir := filepath.Join(dir, "nuovo")
-	want := filepath.Join(newDir, "musica", "atto1", "tono.wav") // maiuscole diverse
+	want := filepath.Join(newDir, "musica", "atto1", "tono.wav") // different case
 	copyFile(t, tone, filepath.Join(newDir, "musica", "atto0", "Tono.wav"))
 	copyFile(t, tone, want)
 	copyFile(t, tone, filepath.Join(newDir, ".nascosta", "altro.wav"))
@@ -62,7 +62,7 @@ func TestRelinkMissing(t *testing.T) {
 		t.Fatal("ripeti")
 	}
 
-	// Nessun file trovato.
+	// No file found.
 	if err := c.Execute(RelinkMissing{Folder: filepath.Join(newDir, "musica")}); err != nil {
 		t.Fatal(err)
 	}

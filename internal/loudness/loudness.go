@@ -1,10 +1,10 @@
-// Package loudness misura il loudness integrato (ITU-R BS.1770-4) e il true
-// peak di un segnale stereo (vedi specs/06-dynamics-and-leveling.md#loudness-analysis).
+// Package loudness measures the integrated loudness (ITU-R BS.1770-4) and the true
+// peak of a stereo signal (see specs/06-dynamics-and-leveling.md#loudness-analysis).
 //
-// La misura riguarda il segnale come lo riproduce l'app: il decoder porta
-// tutto in stereo (un file mono finisce su L e R a −3 dB), quindi il loudness
-// di un file mono resta quello del canale singolo, e il true peak è quello
-// delle due uscite.
+// The measurement concerns the signal as the app plays it: the decoder brings
+// everything to stereo (a mono file ends up on L and R at −3 dB), so the loudness
+// of a mono file stays that of the single channel, and the true peak is that
+// of the two outputs.
 package loudness
 
 import (
@@ -19,14 +19,14 @@ const (
 	channels = decode.Channels
 
 	absoluteGate = -70.0 // LUFS
-	relativeGate = -10.0 // LU sotto il loudness dei blocchi sopra il gate assoluto
+	relativeGate = -10.0 // LU below the loudness of the blocks above the absolute gate
 	offset       = -0.691
 
-	segmentSec      = 0.1 // passo dei blocchi (sovrapposizione del 75 %)
-	segmentsInBlock = 4   // blocco da 400 ms
+	segmentSec      = 0.1 // block step (75 % overlap)
+	segmentsInBlock = 4   // 400 ms block
 )
 
-// biquad è un filtro IIR del secondo ordine (forma diretta I).
+// biquad is a second-order IIR filter (direct form I).
 type biquad struct {
 	b0, b1, b2, a1, a2 float64
 	x1, x2, y1, y2     [channels]float64
@@ -39,13 +39,13 @@ func (f *biquad) step(ch int, x float64) float64 {
 	return y
 }
 
-// kWeighting restituisce i due stadi del filtro K alla frequenza rate: i
-// coefficienti di BS.1770 sono dati a 48 kHz, qui si ricavano dai parametri
-// analogici equivalenti (come fa libebur128), così vale per ogni frequenza.
+// kWeighting returns the two stages of the K filter at sample rate rate: the
+// BS.1770 coefficients are given at 48 kHz, here they are derived from the equivalent
+// analog parameters (as libebur128 does), so it works at any sample rate.
 func kWeighting(rate int) (shelf, highpass biquad) {
 	fs := float64(rate)
 
-	// Stadio 1: mensola sugli acuti (+4 dB), modello della testa.
+	// Stage 1: high shelf (+4 dB), head model.
 	f0, g, q := 1681.974450955533, 3.999843853973347, 0.7071752369554196
 	k := math.Tan(math.Pi * f0 / fs)
 	vh := math.Pow(10, g/20)
@@ -59,7 +59,7 @@ func kWeighting(rate int) (shelf, highpass biquad) {
 		a2: (1 - k/q + k*k) / a0,
 	}
 
-	// Stadio 2: passa-alto (curva RLB).
+	// Stage 2: high-pass (RLB curve).
 	f0, q = 38.13547087602444, 0.5003270373238773
 	k = math.Tan(math.Pi * f0 / fs)
 	a0 = 1 + k/q + k*k
@@ -67,27 +67,27 @@ func kWeighting(rate int) (shelf, highpass biquad) {
 	return shelf, highpass
 }
 
-// Meter accumula un segnale stereo interleaved e ne misura loudness
-// integrato e true peak. Non è sicuro per l'uso concorrente.
+// Meter accumulates an interleaved stereo signal and measures its integrated
+// loudness and true peak. It is not safe for concurrent use.
 type Meter struct {
 	shelf, hp biquad
-	segLen    int                      // frame per segmento da 100 ms
-	segPos    int                      // frame nel segmento corrente
-	segSum    [channels]float64        // somma dei quadrati nel segmento corrente
-	recent    [segmentsInBlock]float64 // energia degli ultimi segmenti (somma sui canali)
+	segLen    int                      // frames per 100 ms segment
+	segPos    int                      // frames in the current segment
+	segSum    [channels]float64        // sum of squares in the current segment
+	recent    [segmentsInBlock]float64 // energy of the last segments (sum over the channels)
 	nSeg      int
-	blocks    []float64 // potenza media di ogni blocco da 400 ms
+	blocks    []float64 // mean power of each 400 ms block
 	peak      *truePeak
 }
 
-// NewMeter crea un misuratore per un segnale stereo a rate Hz.
+// NewMeter creates a meter for a stereo signal at rate Hz.
 func NewMeter(rate int) *Meter {
 	m := &Meter{segLen: max(int(math.Round(float64(rate)*segmentSec)), 1), peak: newTruePeak(rate)}
 	m.shelf, m.hp = kWeighting(rate)
 	return m
 }
 
-// Write aggiunge campioni stereo interleaved.
+// Write adds interleaved stereo samples.
 func (m *Meter) Write(buf []float32) {
 	frames := len(buf) / channels
 	for i := range frames {
@@ -107,7 +107,7 @@ func (m *Meter) Write(buf []float32) {
 func (m *Meter) endSegment() {
 	e := 0.0
 	for ch := range channels {
-		e += m.segSum[ch] // peso 1 per L e R
+		e += m.segSum[ch] // weight 1 for L and R
 		m.segSum[ch] = 0
 	}
 	m.segPos = 0
@@ -124,8 +124,8 @@ func (m *Meter) endSegment() {
 
 func lufs(power float64) float64 { return offset + 10*math.Log10(power) }
 
-// Integrated restituisce il loudness integrato in LUFS. ok è falso se non
-// c'è nessun blocco sopra i gate (silenzio o segnale più corto di 400 ms).
+// Integrated returns the integrated loudness in LUFS. ok is false if there
+// is no block above the gates (silence or a signal shorter than 400 ms).
 func (m *Meter) Integrated() (value float64, ok bool) {
 	absPower := math.Pow(10, (absoluteGate-offset)/10)
 	sum, n := 0.0, 0
@@ -152,7 +152,7 @@ func (m *Meter) Integrated() (value float64, ok bool) {
 	return lufs(sum / float64(n)), true
 }
 
-// TruePeak restituisce il true peak in dBTP (−∞ per il silenzio).
+// TruePeak returns the true peak in dBTP (−∞ for silence).
 func (m *Meter) TruePeak() float64 {
 	if m.peak.max <= 0 {
 		return math.Inf(-1)
@@ -162,29 +162,29 @@ func (m *Meter) TruePeak() float64 {
 
 // ---------------------------------------------------------------- file
 
-// Result è il risultato della misura di un file.
+// Result is the result of measuring a file.
 type Result struct {
-	IntegratedLUFS float64 // −∞ se HasLoudness è falso
-	HasLoudness    bool    // falso: silenzio o tratto più corto di 400 ms
-	TruePeakDBTP   float64 // −∞ per il silenzio
+	IntegratedLUFS float64 // −∞ if HasLoudness is false
+	HasLoudness    bool    // false: silence or a stretch shorter than 400 ms
+	TruePeakDBTP   float64 // −∞ for silence
 }
 
-// ErrStopped indica una misura interrotta.
+// ErrStopped reports an interrupted measurement.
 var ErrStopped = errors.New("analisi interrotta")
 
-// MeasureFile misura il tratto start–end (secondi; end ≤ 0 = fine del file)
-// di un file audio, decodificato alla sua frequenza. stop, se chiuso,
-// interrompe la misura.
+// MeasureFile measures the start–end stretch (seconds; end ≤ 0 = end of file)
+// of an audio file, decoded at its sample rate. stop, if closed,
+// interrupts the measurement.
 func MeasureFile(path string, start, end float64, stop <-chan struct{}) (Result, error) {
 	return MeasureFileProcessed(path, start, end, stop, nil)
 }
 
-// Processor elabora sul posto un blocco stereo interleaved prima della misura.
+// Processor processes an interleaved stereo block in place before measuring.
 type Processor func(buf []float32)
 
-// MeasureFileProcessed è come MeasureFile, ma prima di misurare passa il
-// segnale a un'elaborazione creata da newProc per la frequenza del file (per
-// esempio guadagno e compressore). newProc nil = nessuna elaborazione.
+// MeasureFileProcessed is like MeasureFile, but before measuring it passes the
+// signal through a processing created by newProc for the file's sample rate (for
+// example gain and compressor). newProc nil = no processing.
 func MeasureFileProcessed(path string, start, end float64, stop <-chan struct{}, newProc func(rate int) Processor) (Result, error) {
 	src, err := decode.Open(path, 0)
 	if err != nil {
@@ -200,7 +200,7 @@ func MeasureFileProcessed(path string, start, end float64, stop <-chan struct{},
 			return Result{}, err
 		}
 	}
-	left := int64(-1) // frame da leggere (−1 = fino in fondo)
+	left := int64(-1) // frames to read (−1 = to the end)
 	if end > 0 {
 		left = max(int64((end-start)*float64(rate)), 0)
 	}

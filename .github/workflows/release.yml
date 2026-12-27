@@ -1,8 +1,8 @@
 name: Release
 
-# Pacchetti per macOS, Windows e Linux (vedi scripts/package.sh).
-# - tag vX.Y.Z: costruisce i pacchetti e li pubblica in una release GitHub;
-# - avvio manuale: costruisce i pacchetti e li lascia come artifact del run.
+# Packages for macOS, Windows and Linux (see scripts/package.sh).
+# - tag vX.Y.Z: builds the packages and publishes them in a GitHub release;
+# - manual run: builds the packages and leaves them as artifacts of the run.
 
 on:
   push:
@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux su 22.04: l'AppImage richiede la glibc della macchina di build
-        # o più recente, quindi più è vecchia più distribuzioni la aprono.
+        # Linux on 22.04: the AppImage requires the glibc of the build machine
+        # or newer, so the older it is, the more distributions can open it.
         os: [macos-latest, windows-latest, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     defaults:
@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # scripts/version.sh conta i commit: serve la storia completa
+          fetch-depth: 0 # scripts/version.sh counts the commits: the full history is needed
 
       - uses: actions/setup-go@v7
         with:
@@ -41,7 +41,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          # appstream: appimagetool convalida i metadati AppStream dell'AppImage.
+          # appstream: appimagetool validates the AppImage's AppStream metadata.
           sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols libasound2-dev appstream
 
       - name: Test
@@ -50,8 +50,8 @@ jobs:
       - name: Strumento fyne
         run: go install fyne.io/tools/cmd/fyne@v1.7.5
 
-      # Versione e build da scripts/version.sh: dipendono solo dal commit,
-      # quindi sono le stesse nei tre job. Un tag o l'input le sostituiscono.
+      # Version and build from scripts/version.sh: they depend only on the commit,
+      # so they are the same in the three jobs. A tag or the input override them.
       - name: Versione
         run: |
           auto=$(scripts/version.sh)
@@ -66,8 +66,8 @@ jobs:
           echo "BUILD_NUMBER=$(scripts/version.sh --build)" >> "$GITHUB_ENV"
           echo "versione ${v:-$auto}, build $(scripts/version.sh --build)"
 
-      # libVLC con i plugin necessari (scripts/vlc-plugins.txt) dentro il
-      # pacchetto; su Linux si usa quella del sistema.
+      # libVLC with the required plugins (scripts/vlc-plugins.txt) inside the
+      # package; on Linux the system one is used.
       - name: VLC (macOS, Windows)
         if: runner.os != 'Linux'
         run: echo "VLC_DIR=$(scripts/fetch-vlc.sh "$RUNNER_TEMP/vlc")" >> "$GITHUB_ENV"

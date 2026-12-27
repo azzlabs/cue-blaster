@@ -17,7 +17,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		if d == "" {
 			continue
 		}
-		// libvlc.dll dipende da libvlccore.dll nella stessa cartella.
+		// libvlc.dll depends on libvlccore.dll in the same folder.
 		p, _ := syscall.UTF16PtrFromString(d)
 		_, _, _ = setDllDir.Call(uintptr(unsafe.Pointer(p)))
 		h, err := syscall.LoadLibrary(filepath.Join(d, "libvlc.dll"))

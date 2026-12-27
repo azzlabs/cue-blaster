@@ -8,29 +8,29 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Salvataggio di recupero (vedi specs/01-architecture.md#non-functional-requirements):
-// ogni AutosaveInterval, se ci sono modifiche non salvate, lo show viene
-// scritto accanto al suo file come <nome>.cueshow.autosave (per uno show senza
-// titolo, nel file indicato con SetUntitledAutosave). Il file si cancella
-// salvando, scartando le modifiche o chiudendo normalmente: se c'è ancora alla
-// riapertura, l'app si era chiusa male.
+// Recovery save (see specs/01-architecture.md#non-functional-requirements):
+// every AutosaveInterval, if there are unsaved changes, the show is
+// written next to its file as <name>.cueshow.autosave (for an untitled
+// show, to the file set with SetUntitledAutosave). The file is deleted
+// on save, when discarding changes or on normal exit: if it is still there on
+// reopening, the app did not exit cleanly.
 
-// AutosaveInterval è l'intervallo del salvataggio di recupero.
+// AutosaveInterval is the interval of the recovery save.
 const AutosaveInterval = 60 * time.Second
 
-// AutosaveSuffix è l'estensione del file di recupero.
+// AutosaveSuffix is the extension of the recovery file.
 const AutosaveSuffix = ".autosave"
 
-// SetUntitledAutosave sceglie dove salvare il recupero dello show senza
-// titolo (di solito nella cartella di configurazione dell'utente). Vuoto =
-// nessun recupero per gli show senza titolo.
+// SetUntitledAutosave chooses where to save the recovery of the untitled
+// show (usually in the user's config folder). Empty =
+// no recovery for untitled shows.
 func (c *Core) SetUntitledAutosave(path string) {
 	c.mu.Lock()
 	c.untitledAutosave = path
 	c.mu.Unlock()
 }
 
-// autosavePathFor restituisce il file di recupero di uno show ("" = senza titolo).
+// autosavePathFor returns the recovery file of a show ("" = untitled).
 func (c *Core) autosavePathFor(showPath string) string {
 	if showPath == "" {
 		return c.untitledAutosave
@@ -38,8 +38,8 @@ func (c *Core) autosavePathFor(showPath string) string {
 	return showPath + AutosaveSuffix
 }
 
-// RecoveryFile dice se esiste un salvataggio di recupero per lo show
-// showPath ("" = senza titolo) più recente dello show stesso.
+// RecoveryFile reports whether there is a recovery save for show
+// showPath ("" = untitled) newer than the show itself.
 func (c *Core) RecoveryFile(showPath string) (string, bool) {
 	c.mu.Lock()
 	auto := c.autosavePathFor(showPath)
@@ -53,7 +53,7 @@ func (c *Core) RecoveryFile(showPath string) (string, bool) {
 	}
 	if showPath != "" {
 		if si, err := os.Stat(showPath); err == nil && !ai.ModTime().After(si.ModTime()) {
-			return "", false // vecchio: lo show è stato salvato dopo
+			return "", false // stale: the show was saved afterwards
 		}
 	}
 	return auto, true
@@ -68,7 +68,7 @@ func removeAutosave(path string) {
 	}
 }
 
-// Autosave scrive il salvataggio di recupero se ci sono modifiche nuove.
+// Autosave writes the recovery save if there are new changes.
 func (c *Core) Autosave() error {
 	c.mu.Lock()
 	path := c.autosavePathFor(c.path)
@@ -86,7 +86,7 @@ func (c *Core) Autosave() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if !c.dirty || c.path != showPath {
-		removeAutosave(path) // salvato o cambiato show nel frattempo
+		removeAutosave(path) // show saved or changed in the meantime
 		return nil
 	}
 	c.autosaved = version

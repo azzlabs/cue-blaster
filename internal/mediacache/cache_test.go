@@ -40,13 +40,13 @@ func TestFillLookup(t *testing.T) {
 	if !ok || got.Audio != e.Audio || got.Duration != 20 {
 		t.Fatalf("Lookup: %+v %v", got, ok)
 	}
-	// Il file cambia: la voce non vale più.
+	// The file changes: the entry is no longer valid.
 	later := time.Now().Add(time.Hour)
 	_ = os.Chtimes(src, later, later)
 	if _, ok := c.Lookup(src); ok {
 		t.Fatal("file cambiato: trovato")
 	}
-	// Video senza audio.
+	// Video without audio.
 	mute := filepath.Join(dir, "m.mp4")
 	_ = os.WriteFile(mute, []byte("m"), 0o644)
 	e, err = c.Fill(mute, fakeExtractor(0, false), nil)
@@ -56,7 +56,7 @@ func TestFillLookup(t *testing.T) {
 	if got, ok := c.Lookup(mute); !ok || got.HasAudio || got.Duration != 8 {
 		t.Fatalf("muto Lookup: %+v %v", got, ok)
 	}
-	// Errore: niente voce.
+	// Error: no entry.
 	bad := filepath.Join(dir, "b.mp4")
 	_ = os.WriteFile(bad, []byte("b"), 0o644)
 	_, err = c.Fill(bad, func(src, dst string, p func(float64)) (float64, bool, error) {
@@ -85,13 +85,13 @@ func TestTrimLRU(t *testing.T) {
 		if _, err := c.Fill(src, fakeExtractor(1000, true), func(float64) {}); err != nil {
 			t.Fatal(err)
 		}
-		// Date di uso distinte (la più vecchia è la prima).
+		// Distinct use dates (the oldest is the first).
 		key, _ := Key(src)
 		old := time.Now().Add(time.Duration(i-10) * time.Minute)
 		_ = os.Chtimes(c.AudioPath(key), old, old)
 		_ = os.Chtimes(c.metaPath(key), old, old)
 	}
-	// Tre voci da ~1 KB con limite 2,5 KB: alla terza la prima è uscita.
+	// Three ~1 KB entries with a 2.5 KB limit: at the third the first is gone.
 	if _, ok := c.Lookup(srcs[0]); ok {
 		t.Fatal("la più vecchia è rimasta")
 	}

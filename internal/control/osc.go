@@ -8,8 +8,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// OSCMessage è un messaggio OSC 1.0 decodificato. Gli argomenti sono int32,
-// float32, string o bool (T/F).
+// OSCMessage is a decoded OSC 1.0 message. Arguments are int32,
+// float32, string or bool (T/F).
 type OSCMessage struct {
 	Address string
 	Args    []any
@@ -17,8 +17,8 @@ type OSCMessage struct {
 
 var errOSC = i18n.NewError("err.osc_malformed")
 
-// ParseOSC decodifica un pacchetto OSC (messaggio o bundle, anche annidato).
-// I timetag dei bundle si ignorano.
+// ParseOSC decodes an OSC packet (message or bundle, nested too).
+// Bundle timetags are ignored.
 func ParseOSC(b []byte) ([]OSCMessage, error) {
 	return parseOSC(b, 0)
 }
@@ -65,7 +65,7 @@ func parseOSCMessage(b []byte) (OSCMessage, error) {
 	}
 	m := OSCMessage{Address: addr}
 	if len(rest) == 0 {
-		return m, nil // messaggio senza argomenti né type tag (OSC 1.0 vecchio)
+		return m, nil // message without arguments or type tag (old OSC 1.0)
 	}
 	tags, rest, err := oscString(rest)
 	if err != nil || !strings.HasPrefix(tags, ",") {
@@ -97,13 +97,13 @@ func parseOSCMessage(b []byte) (OSCMessage, error) {
 		case 'N', 'I':
 			m.Args = append(m.Args, nil)
 		default:
-			return OSCMessage{}, errOSC // tipi non gestiti (blob, double…)
+			return OSCMessage{}, errOSC // unhandled types (blob, double…)
 		}
 	}
 	return m, nil
 }
 
-// oscString legge una stringa OSC (terminata da 0 e allineata a 4 byte).
+// oscString reads an OSC string (0-terminated and aligned to 4 bytes).
 func oscString(b []byte) (string, []byte, error) {
 	i := 0
 	for i < len(b) && b[i] != 0 {
@@ -119,7 +119,7 @@ func oscString(b []byte) (string, []byte, error) {
 	return string(b[:i]), b[n:], nil
 }
 
-// EncodeOSC codifica un messaggio (usato dai test e per provare un server).
+// EncodeOSC encodes a message (used by tests and to try out a server).
 func EncodeOSC(m OSCMessage) []byte {
 	str := func(s string) []byte {
 		b := append([]byte(s), 0)
@@ -159,7 +159,7 @@ func EncodeOSC(m OSCMessage) []byte {
 	return append(out, data...)
 }
 
-// EncodeBundle codifica un bundle con i pacchetti indicati.
+// EncodeBundle encodes a bundle with the given packets.
 func EncodeBundle(packets ...[]byte) []byte {
 	out := append([]byte("#bundle\x00"), make([]byte, 8)...)
 	for _, p := range packets {
@@ -169,7 +169,7 @@ func EncodeBundle(packets ...[]byte) []byte {
 	return out
 }
 
-// argNumber legge un argomento numerico (int o float).
+// argNumber reads a numeric argument (int or float).
 func argNumber(a any) (float64, bool) {
 	switch v := a.(type) {
 	case int32:
@@ -180,7 +180,7 @@ func argNumber(a any) (float64, bool) {
 	return 0, false
 }
 
-// argBool legge un argomento booleano: T/F o un numero (≠ 0 = vero).
+// argBool reads a boolean argument: T/F or a number (≠ 0 = true).
 func argBool(a any) (bool, bool) {
 	if b, ok := a.(bool); ok {
 		return b, true

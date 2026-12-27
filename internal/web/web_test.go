@@ -22,7 +22,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// fakeHost registra le azioni globali.
+// fakeHost records the global actions.
 type fakeHost struct {
 	mu      sync.Mutex
 	actions []string
@@ -40,7 +40,7 @@ func (h *fakeHost) log() string {
 	return strings.Join(h.actions, ";")
 }
 
-// memStore tiene le sessioni in memoria.
+// memStore keeps the sessions in memory.
 type memStore struct {
 	mu sync.Mutex
 	m  map[string]int64
@@ -108,7 +108,7 @@ func status(t *testing.T, cl *http.Client, url string) int {
 	return resp.StatusCode
 }
 
-// PIN, limite dei tentativi, sessione con cookie, uscita.
+// PIN, attempt limit, cookie session, logout.
 func TestLogin(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)
@@ -126,7 +126,7 @@ func TestLogin(t *testing.T) {
 	if got := login(t, cl, e.ts.URL, "123456"); got != http.StatusTooManyRequests {
 		t.Fatalf("dopo 5 errori anche il PIN giusto aspetta: %d", got)
 	}
-	// Passato il minuto si riprova.
+	// After a minute you can retry.
 	e.s.now = func() time.Time { return time.Now().Add(2 * time.Minute) }
 	if got := login(t, cl, e.ts.URL, "123456"); got != http.StatusOK {
 		t.Fatalf("PIN giusto: %d", got)
@@ -141,7 +141,7 @@ func TestLogin(t *testing.T) {
 			t.Fatalf("token corto: %q", c.Value)
 		}
 	}
-	// La sessione sopravvive a un riavvio (stesso store).
+	// The session survives a restart (same store).
 	s2 := New(e.c, e.host, e.store)
 	defer s2.Close()
 	ts2 := httptest.NewServer(s2.handler())
@@ -152,7 +152,7 @@ func TestLogin(t *testing.T) {
 	if got := status(t, cl2, ts2.URL+"/web/api/session"); got != http.StatusOK {
 		t.Fatalf("dopo il riavvio: %d", got)
 	}
-	// Uscita.
+	// Logout.
 	resp, _ := cl.Post(e.ts.URL+"/web/api/logout", "application/json", nil)
 	resp.Body.Close()
 	if got := status(t, cl, e.ts.URL+"/web/api/session"); got != http.StatusUnauthorized {
@@ -176,7 +176,7 @@ func dial(t *testing.T, e *env, cl *http.Client, origin string) (*websocket.Conn
 	return conn, err
 }
 
-// read legge il prossimo messaggio del tipo voluto.
+// read reads the next message of the wanted type.
 func read(t *testing.T, conn *websocket.Conn, typ string) map[string]any {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -213,8 +213,8 @@ func eventually(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("timeout: %s", what)
 }
 
-// Il WebSocket: solo con la sessione e dalla pagina stessa; snapshot, live,
-// comandi ammessi e rifiutati.
+// The WebSocket: only with the session and from the page itself; snapshot, live,
+// allowed and rejected commands.
 func TestWebSocket(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)
@@ -252,11 +252,11 @@ func TestWebSocket(t *testing.T) {
 	}
 	eventually(t, "pronta", func() bool { return e.c.Snapshot().Status[id] == core.StatusReady })
 
-	// Avvio a tocco: la cue diventa attiva (nel live).
+	// Tap start: the cue becomes active (in live).
 	write(t, conn, wireCmd{Type: "toggle", ID: id})
 	eventually(t, "attiva", func() bool { return e.c.Snapshot().Active[id] })
 
-	// Playhead: su una cue, dopo l'ultima, indietro di una; delta fuori misura rifiutato.
+	// Playhead: on a cue, after the last, back by one; out-of-range delta rejected.
 	ph := func() string { return e.c.Snapshot().Playheads[col.ID] }
 	write(t, conn, wireCmd{Type: "playhead", Collection: col.ID})
 	eventually(t, "playhead in fondo", func() bool { return ph() == "" })
@@ -269,7 +269,7 @@ func TestWebSocket(t *testing.T) {
 		t.Fatalf("errore playhead: %v", m)
 	}
 
-	// Azioni globali dall'elenco, le altre no.
+	// Global actions from the list, not the others.
 	write(t, conn, wireCmd{Type: "action", Name: "stop_audio"})
 	write(t, conn, wireCmd{Type: "action", Name: "quit"})
 	if m := read(t, conn, "error"); m["message"] != errUnknown.Error() {
@@ -281,14 +281,14 @@ func TestWebSocket(t *testing.T) {
 	eventually(t, "azioni", func() bool {
 		return e.host.log() == "stop_audio=0;master_fader=-3;master_fader=6;master_fader=-120"
 	})
-	// Volume dal web spento.
+	// Volume from the web off.
 	e.s.Configure(Config{HTTP: true, PIN: "123456", AllowVolume: false})
 	if m := read(t, conn, "snapshot"); m["volume"] != false {
 		t.Fatalf("permesso nello snapshot: %v", m)
 	}
 	write(t, conn, wireCmd{Type: "master_volume", DB: -3})
 	read(t, conn, "error")
-	// Cue inesistente: errore del nucleo.
+	// Nonexistent cue: core error.
 	write(t, conn, wireCmd{Type: "toggle", ID: "nope"})
 	if m := read(t, conn, "error"); !strings.Contains(m["message"].(string), "Avvio") {
 		t.Fatalf("errore: %v", m)
@@ -297,7 +297,7 @@ func TestWebSocket(t *testing.T) {
 		t.Fatalf("client: %d", e.s.Clients())
 	}
 
-	// PIN rigenerato: pagina chiusa e sessione non più valida.
+	// PIN regenerated: page closed and session no longer valid.
 	e.s.RevokeSessions()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -325,7 +325,7 @@ func freePort(t *testing.T) int {
 	return ln.Addr().(*net.TCPAddr).Port
 }
 
-// Server vero in HTTPS: certificato generato e riusato, porta occupata.
+// Real HTTPS server: certificate generated and reused, port in use.
 func TestHTTPS(t *testing.T) {
 	e := newEnv(t)
 	dir := t.TempDir()
@@ -356,7 +356,7 @@ func TestHTTPS(t *testing.T) {
 			t.Fatalf("URL: %s", u)
 		}
 	}
-	// Riavvio: stesso certificato.
+	// Restart: same certificate.
 	e.s.Configure(Config{})
 	if e.s.Running() || e.s.Fingerprint() != "" {
 		t.Fatal("spento")
@@ -365,7 +365,7 @@ func TestHTTPS(t *testing.T) {
 	if e.s.Fingerprint() != fp {
 		t.Fatal("il certificato salvato va riusato")
 	}
-	// Porta occupata da un altro server.
+	// Port in use by another server.
 	other := New(e.c, e.host, nil)
 	defer other.Close()
 	other.Configure(Config{Enabled: true, Port: port, HTTP: true})
@@ -374,7 +374,7 @@ func TestHTTPS(t *testing.T) {
 	}
 }
 
-// Il certificato si rigenera quando compare un indirizzo nuovo.
+// The certificate is regenerated when a new address appears.
 func TestCertRegenerated(t *testing.T) {
 	dir := t.TempDir()
 	a, err := loadOrCreateCert(dir, []string{"10.0.0.5"})
@@ -412,7 +412,7 @@ func TestValidPIN(t *testing.T) {
 	}
 }
 
-// sessionNumeric legge il suggerimento della tastiera dalla risposta senza sessione.
+// sessionNumeric reads the keyboard hint from the response without a session.
 func sessionNumeric(t *testing.T, cl *http.Client, base string) bool {
 	t.Helper()
 	resp, err := cl.Get(base + "/web/api/session")
@@ -429,8 +429,8 @@ func sessionNumeric(t *testing.T, cl *http.Client, base string) bool {
 	return *r.Numeric
 }
 
-// PIN alfanumerico scelto a mano: si entra solo con maiuscole e minuscole
-// giuste, e la pagina passa dal tastierino alla tastiera completa.
+// Hand-picked alphanumeric PIN: you get in only with the right upper and lower
+// case, and the page switches from the keypad to the full keyboard.
 func TestAlphanumericPIN(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)
@@ -449,7 +449,7 @@ func TestAlphanumericPIN(t *testing.T) {
 	}
 }
 
-// api/session indica la lingua dell'app, con e senza sessione: la pagina la usa.
+// api/session reports the app language, with and without a session: the page uses it.
 func TestSessionLanguage(t *testing.T) {
 	e := newEnv(t)
 	cl := e.client(t)

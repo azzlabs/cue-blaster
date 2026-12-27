@@ -13,13 +13,13 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// Sezioni dell'inspector che si chiudono con un click sul titolo (vedi
-// specs/05-interface.md#inspector). Lo stato è per sezione, uguale per
-// tutte le cue, e resta nelle preferenze.
+// Inspector sections that collapse with a click on the title (see
+// specs/05-interface.md#inspector). The state is per section, the same for
+// all cues, and stays in the preferences.
 
-const prefCollapsedSections = "ui.inspector.collapsed_sections" // JSON: id delle sezioni chiuse
+const prefCollapsedSections = "ui.inspector.collapsed_sections" // JSON: ids of the collapsed sections
 
-// collapsible è una sezione con titolo cliccabile e contenuto.
+// collapsible is a section with a clickable title and content.
 type collapsible struct {
 	m      *MainWindow
 	id     string
@@ -28,7 +28,7 @@ type collapsible struct {
 	obj    *fyne.Container
 }
 
-// collapsibleSection crea una sezione dell'inspector che si può chiudere.
+// collapsibleSection creates an inspector section that can collapse.
 func collapsibleSection(m *MainWindow, id, title string, objs ...fyne.CanvasObject) *collapsible {
 	c := &collapsible{m: m, id: id, body: container.NewVBox(objs...)}
 	c.header = newSectionToggle(title, sectionIcon(id), c.toggle)
@@ -42,13 +42,13 @@ func (c *collapsible) setTitle(t string) { c.header.label.SetText(t) }
 
 func (c *collapsible) title() string { return c.header.label.Text }
 
-// shown dice se la sezione compare nell'inspector per la selezione attuale.
+// shown reports whether the section appears in the inspector for the current selection.
 func (c *collapsible) shown() bool {
 	return c.obj.Visible() && c.m.inspector != nil && c.m.inspector.body.Visible()
 }
 
-// openOnlySection apre l'inspector con la sola sezione id aperta: le altre si
-// chiudono (striscia dell'inspector chiuso).
+// openOnlySection opens the inspector with only section id expanded: the others
+// collapse (collapsed inspector strip).
 func (m *MainWindow) openOnlySection(id string) {
 	var set []string
 	for _, c := range m.sections {
@@ -67,8 +67,8 @@ func (m *MainWindow) openOnlySection(id string) {
 	m.inspector.scroll.ScrollToTop()
 }
 
-// sectionIcon è l'icona di una sezione (titolo e striscia dell'inspector
-// chiuso).
+// sectionIcon is the icon of a section (title and collapsed inspector
+// strip).
 func sectionIcon(id string) fyne.Resource {
 	switch id {
 	case "midi_out":
@@ -93,7 +93,7 @@ func sectionIcon(id string) fyne.Resource {
 	return theme.InfoIcon()
 }
 
-// Icone delle sezioni (solo riempimenti: il tema ricolora il fill, non lo
+// Section icons (fills only: the theme recolors the fill, not the
 // stroke).
 var (
 	loudnessIcon = theme.NewThemedResource(fyne.NewStaticResource("loudness.svg", []byte(
@@ -138,8 +138,8 @@ func (m *MainWindow) collapsedSections() []string {
 	return out
 }
 
-// sectionToggle è il titolo cliccabile: freccia, testo grande e una riga
-// sotto (come sectionHeader).
+// sectionToggle is the clickable title: arrow, large text and a line
+// below (like sectionHeader).
 type sectionToggle struct {
 	widget.BaseWidget
 	label   *widget.Label
@@ -173,7 +173,7 @@ func (t *sectionToggle) CreateRenderer() fyne.WidgetRenderer { return widget.New
 func (t *sectionToggle) Tapped(*fyne.PointEvent)             { t.onTap() }
 func (t *sectionToggle) Cursor() desktop.Cursor              { return desktop.PointerCursor }
 
-// menuRightIcon è il triangolino "▸" delle sezioni chiuse (gemello di
-// theme.MenuDropDownIcon, che è "▾").
+// menuRightIcon is the small "▸" triangle of collapsed sections (twin of
+// theme.MenuDropDownIcon, which is "▾").
 var menuRightIcon = theme.NewThemedResource(fyne.NewStaticResource("menu-right.svg", []byte(
 	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#000" d="M10 17l5-5-5-5v10z"/></svg>`)))

@@ -5,18 +5,18 @@ import (
 	"time"
 )
 
-// Stats descrive il comportamento del callback del driver audio.
+// Stats describes the behavior of the audio driver callback.
 type Stats struct {
-	Callbacks    uint64        // chiamate totali
-	FramesLast   uint32        // frame richiesti nell'ultima chiamata
-	MaxProcess   time.Duration // tempo massimo speso nel mixer per una chiamata
-	MaxInterval  time.Duration // intervallo massimo tra due chiamate
-	Late         uint64        // chiamate arrivate oltre 1,5× il periodo atteso
-	Overruns     uint64        // chiamate in cui il mixer ha impiegato più del periodo
-	PeriodFrames uint32        // frame per chiamata più frequenti (ultima osservata)
+	Callbacks    uint64        // total calls
+	FramesLast   uint32        // frames requested in the last call
+	MaxProcess   time.Duration // maximum time spent in the mixer for one call
+	MaxInterval  time.Duration // maximum interval between two calls
+	Late         uint64        // calls that arrived later than 1.5× the expected period
+	Overruns     uint64        // calls in which the mixer took longer than the period
+	PeriodFrames uint32        // most frequent frames per call (last observed)
 }
 
-// callbackStats è aggiornato dal thread audio senza lock né allocazioni.
+// callbackStats is updated by the audio thread without locks or allocations.
 type callbackStats struct {
 	callbacks  atomic.Uint64
 	framesLast atomic.Uint32
@@ -24,7 +24,7 @@ type callbackStats struct {
 	maxGap     atomic.Int64
 	late       atomic.Uint64
 	overruns   atomic.Uint64
-	lastStart  int64 // solo thread audio
+	lastStart  int64 // audio thread only
 }
 
 func storeMax(a *atomic.Int64, v int64) {

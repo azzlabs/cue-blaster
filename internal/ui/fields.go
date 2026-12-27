@@ -15,10 +15,10 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// errBadNumber è l'errore dei campi numerici non interpretabili.
+// errBadNumber is the error of numeric fields that cannot be parsed.
 var errBadNumber = errors.New("numero non valido")
 
-// parseSeconds legge un numero di secondi; accetta virgola o punto.
+// parseSeconds reads a number of seconds; it accepts comma or dot.
 func parseSeconds(s string) (float64, error) {
 	s = strings.TrimSpace(strings.ReplaceAll(s, ",", "."))
 	s = strings.TrimSuffix(strings.TrimSpace(strings.TrimSuffix(s, "s")), " ")
@@ -29,7 +29,7 @@ func parseSeconds(s string) (float64, error) {
 	return v, nil
 }
 
-// parseDB legge un valore in dB; "-inf", "−∞" e simili = −∞ (−120).
+// parseDB reads a value in dB; "-inf", "−∞" and similar = −∞ (−120).
 func parseDB(s string) (float64, error) {
 	t := strings.ToLower(strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "dB")))
 	t = strings.TrimSpace(strings.TrimSuffix(t, "db"))
@@ -41,18 +41,18 @@ func parseDB(s string) (float64, error) {
 	return parseSeconds(t)
 }
 
-// parsePercent legge una percentuale ("50", "50 %", "-12,5") come frazione.
+// parsePercent reads a percentage ("50", "50 %", "-12,5") as a fraction.
 func parsePercent(s string) (float64, error) {
 	t := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(s), "%"))
 	v, err := parseSeconds(strings.ReplaceAll(t, "−", "-"))
 	return v / 100, err
 }
 
-// formatPercent scrive una frazione in percentuale (senza simbolo).
+// formatPercent writes a fraction as a percentage (without the symbol).
 func formatPercent(v float64) string { return formatNumber(v*100, 1) }
 
-// parseTime legge un tempo: "83.5", "1:23,5", "1:23.500", "1:02:03.5".
-// Vuoto = 0.
+// parseTime reads a time: "83.5", "1:23,5", "1:23.500", "1:02:03.5".
+// Empty = 0.
 func parseTime(s string) (float64, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -69,7 +69,7 @@ func parseTime(s string) (float64, error) {
 			return 0, errBadNumber
 		}
 		if i < len(parts)-1 && (v != math.Trunc(v) || (i > 0 && v >= 60)) {
-			return 0, errBadNumber // ore e minuti interi, minuti < 60 se ci sono le ore
+			return 0, errBadNumber // whole hours and minutes, minutes < 60 if there are hours
 		}
 		if i == len(parts)-1 && len(parts) > 1 && v >= 60 {
 			return 0, errBadNumber
@@ -79,7 +79,7 @@ func parseTime(s string) (float64, error) {
 	return total, nil
 }
 
-// formatTimeMS scrive un tempo come m:ss.mmm (h:mm:ss.mmm oltre l'ora).
+// formatTimeMS writes a time as m:ss.mmm (h:mm:ss.mmm beyond one hour).
 func formatTimeMS(sec float64) string {
 	if sec < 0 {
 		sec = 0
@@ -92,9 +92,9 @@ func formatTimeMS(sec float64) string {
 	return fmt.Sprintf("%d:%02d.%03d", m, s, f)
 }
 
-// formatNumber scrive un numero con il separatore decimale della lingua
-// (virgola in italiano, punto in inglese), senza zeri inutili. I campi
-// accettano comunque entrambi (parseSeconds).
+// formatNumber writes a number with the language's decimal separator
+// (comma in Italian, dot in English), without useless zeros. Fields
+// accept both anyway (parseSeconds).
 func formatNumber(v float64, decimals int) string {
 	s := strconv.FormatFloat(v, 'f', decimals, 64)
 	if strings.Contains(s, ".") {
@@ -103,22 +103,22 @@ func formatNumber(v float64, decimals int) string {
 	return strings.ReplaceAll(s, ".", i18n.Decimal())
 }
 
-// ---------------------------------------------------------------- campo
+// ---------------------------------------------------------------- field
 
-// fieldEntry è un campo dell'inspector che applica il valore con Invio o
-// uscendo dal campo, sulle cue che erano selezionate quando lo si è
-// modificato. Esc lascia il campo e manda comunque lo stop di tutto
-// (specs/05-interface.md: Esc funziona sempre).
+// fieldEntry is an inspector field that applies the value on Enter or
+// when leaving the field, on the cues that were selected when it was
+// edited. Esc leaves the field and sends stop all anyway
+// (specs/05-interface.md: Esc always works).
 type fieldEntry struct {
 	widget.Entry
-	ids      []string // cue a cui applicare la modifica
+	ids      []string // cues to apply the edit to
 	dirty    bool
 	syncing  bool
 	focused  bool
-	onCommit func(ids []string, text string) bool // false = valore rifiutato
+	onCommit func(ids []string, text string) bool // false = value rejected
 	onEscape func()
 	revert   string
-	self     fyne.CanvasObject // il widget esterno (fieldEntry o wheelEntry)
+	self     fyne.CanvasObject // the outer widget (fieldEntry or wheelEntry)
 }
 
 func newFieldEntry(multiLine bool, onCommit func(ids []string, text string) bool) *fieldEntry {
@@ -142,8 +142,8 @@ func (e *fieldEntry) setup(self fyne.Widget, multiLine bool, onCommit func(ids [
 	e.OnSubmitted = func(string) { e.commit() }
 }
 
-// bind mostra il valore delle cue ids. Se il campo è in modifica sulle
-// stesse cue non lo tocca; se le cue sono cambiate, prima applica.
+// bind shows the value of cues ids. If the field is being edited on the
+// same cues it leaves it alone; if the cues changed, it applies first.
 func (e *fieldEntry) bind(ids []string, text, placeholder string) {
 	if e.dirty {
 		if equalIDs(e.ids, ids) && e.focused {
@@ -215,41 +215,41 @@ func equalIDs(a, b []string) bool {
 	return true
 }
 
-// ---------------------------------------------------------------- campo con la rotella
+// ---------------------------------------------------------------- wheel field
 
-// wheelNotch è lo scorrimento di uno scatto della rotella negli eventi di
-// Fyne (il trackpad ne manda frazioni).
+// wheelNotch is the scroll of one wheel notch in Fyne
+// events (the trackpad sends fractions of it).
 var wheelNotch = map[bool]float32{true: 10, false: 25}[runtime.GOOS == "darwin"]
 
-// wheelEntry è un campo numerico che si regola anche con la rotella (o il
-// trackpad) passandoci sopra: step per scatto, dieci volte tanto con
-// Maiuscole; il valore si applica subito. Solo questi campi intercettano la
-// rotella: sugli altri l'inspector continua a scorrere.
+// wheelEntry is a numeric field that can also be adjusted with the wheel (or the
+// trackpad) while hovering over it: step per notch, ten times as much with
+// Shift; the value is applied immediately. Only these fields intercept the
+// wheel: on the others the inspector keeps scrolling.
 type wheelEntry struct {
 	fieldEntry
-	step, lo, hi float64 // nelle unità mostrate
-	decimals     int     // cifre decimali del valore scritto
+	step, lo, hi float64 // in the units shown
+	decimals     int     // decimal digits of the written value
 	acc          float32
 }
 
 func newWheelEntry(step, lo, hi float64, onCommit func(ids []string, text string) bool) *wheelEntry {
 	w := &wheelEntry{step: step, lo: lo, hi: hi, decimals: 1}
-	// Senza lo scorrimento interno dell'Entry, che altrimenti riceverebbe lui
-	// la rotella (Fyne la dà all'oggetto scorrevole più interno).
+	// Without the Entry's internal scroll, which would otherwise receive the
+	// wheel itself (Fyne gives it to the innermost scrollable object).
 	w.Scroll = fyne.ScrollNone
 	w.setup(w, false, onCommit)
 	return w
 }
 
-// Scrolled implementa fyne.Scrollable.
+// Scrolled implements fyne.Scrollable.
 func (w *wheelEntry) Scrolled(ev *fyne.ScrollEvent) {
-	if w.Disabled() || strings.TrimSpace(w.Text) == "" { // valori diversi: niente da incrementare
+	if w.Disabled() || strings.TrimSpace(w.Text) == "" { // different values: nothing to increment
 		w.acc = 0
 		return
 	}
 	d := ev.Scrolled.DY
 	if d == 0 {
-		d = ev.Scrolled.DX // Maiuscole + rotella scorre in orizzontale
+		d = ev.Scrolled.DX // Shift + wheel scrolls horizontally
 	}
 	w.acc += d
 	n := int(w.acc / wheelNotch)
@@ -257,7 +257,7 @@ func (w *wheelEntry) Scrolled(ev *fyne.ScrollEvent) {
 		return
 	}
 	w.acc -= float32(n) * wheelNotch
-	v, err := parseDB(strings.TrimSuffix(strings.TrimSpace(w.Text), "%")) // accetta anche "dB" e "−"
+	v, err := parseDB(strings.TrimSuffix(strings.TrimSpace(w.Text), "%")) // also accepts "dB" and "−"
 	if err != nil {
 		return
 	}

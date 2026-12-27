@@ -11,8 +11,8 @@ package main
 #import <CoreAudio/AudioHardwareTapping.h>
 #include <unistd.h>
 
-// Cattura a valle: un process tap sul nostro processo, letto da un aggregate
-// device privato. Vede l'audio come lo riceve il sistema, dopo l'AUHAL.
+// Downstream capture: a process tap on our own process, read from a private
+// aggregate device. It sees the audio as the system receives it, after the AUHAL.
 
 #define TAP_MAX (48000 * 60)
 static float tapRec[TAP_MAX];
@@ -102,7 +102,7 @@ import (
 	"unsafe"
 )
 
-// tapEnabled attiva la cattura a valle (flag -tap).
+// tapEnabled enables downstream capture (-tap flag).
 var tapEnabled bool
 
 func tapBegin() {
@@ -129,8 +129,8 @@ func tapEnd() {
 	analyzeDownstream(x, rate)
 }
 
-// analyzeDownstream cerca nel segnale catturato buchi di silenzio e
-// discontinuità (salti nella derivata seconda del seno a 440 Hz).
+// analyzeDownstream looks in the captured signal for silent gaps and
+// discontinuities (jumps in the second derivative of the 440 Hz sine).
 func analyzeDownstream(x []float32, rate float64) {
 	if len(x) < int(rate/10) || rate == 0 {
 		fmt.Printf("  A VALLE: troppo poco segnale (%d campioni)\n", len(x))
@@ -144,13 +144,13 @@ func analyzeDownstream(x []float32, rate float64) {
 		fmt.Printf("  A VALLE: solo silenzio (picco %.6f): il permesso di registrazione audio potrebbe mancare\n", amp)
 		return
 	}
-	// Si salta l'inizio (il suono parte prima o dopo la cattura).
+	// The start is skipped (the sound starts before or after the capture).
 	start := 0
 	for start < len(x) && math.Abs(float64(x[start])) < amp/2 {
 		start++
 	}
 	start += int(rate / 20)
-	x = x[:max(start, len(x)-int(rate/4))] // la fine contiene lo spegnimento
+	x = x[:max(start, len(x)-int(rate/4))] // the end contains the shutdown
 	limit := 1.5*amp*math.Pow(2*math.Pi*440/rate, 2) + 1e-4
 	var disc, silentRuns int
 	secs := len(x)/int(rate) + 1
@@ -165,7 +165,7 @@ func analyzeDownstream(x []float32, rate float64) {
 		if math.Abs(float64(x[i])) < amp/100 {
 			run++
 		} else {
-			if run > 8 { // un seno a 440 Hz non resta vicino a zero per più di pochi campioni
+			if run > 8 { // a 440 Hz sine does not stay near zero for more than a few samples
 				holeSec[(i-run)/int(rate)]++
 				holeMs[(i-run)/int(rate)] += float64(run) * 1000 / rate
 				silentRuns++

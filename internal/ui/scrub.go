@@ -10,15 +10,15 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// scrubBar è la barra di avanzamento di una cue in riproduzione: mostra
-// posizione e tempo restante e, se la durata è finita, permette di spostarsi
-// col click o trascinando. Al passaggio del mouse indica il minutaggio sotto
-// il puntatore.
+// scrubBar is the progress bar of a playing cue: it shows
+// position and remaining time and, if the duration is finite, lets you move
+// by clicking or dragging. On hover it shows the time under
+// the pointer.
 type scrubBar struct {
 	widget.BaseWidget
 
 	pos, length float64
-	hover       float32 // x del puntatore; < 0 = fuori
+	hover       float32 // pointer x; < 0 = outside
 	dragging    bool
 	dragT       float64
 	alert       bool
@@ -40,7 +40,7 @@ func (b *scrubBar) set(pos, length float64) {
 	b.Refresh()
 }
 
-// setAlert colora di rosso il tempo (lampeggio degli ultimi secondi).
+// setAlert colors the time red (blinking in the last seconds).
 func (b *scrubBar) setAlert(on bool) {
 	if on != b.alert {
 		b.alert = on
@@ -105,7 +105,7 @@ func (b *scrubBar) MouseOut() {
 	b.Refresh()
 }
 
-// Cursor: la manina dove si può cliccare.
+// Cursor: the pointing hand where you can click.
 func (b *scrubBar) Cursor() desktop.Cursor {
 	if b.seekable() {
 		return desktop.PointerCursor
@@ -175,7 +175,7 @@ func (r *scrubRenderer) Layout(size fyne.Size) {
 	tip := r.tip.MinSize()
 	pad := float32(4)
 	tw, th := tip.Width+2*pad, tip.Height+2
-	tx := x + 4 // a destra del cursore, a sinistra se non c'è posto
+	tx := x + 4 // to the right of the cursor, to the left if there is no room
 	if tx+tw > size.Width {
 		tx = x - 4 - tw
 	}
@@ -215,7 +215,7 @@ func (r *scrubRenderer) Refresh() {
 	canvas.Refresh(b)
 }
 
-// formatTimeTenths: m:ss.d (o h:mm:ss.d).
+// formatTimeTenths: m:ss.d (or h:mm:ss.d).
 func formatTimeTenths(sec float64) string {
 	s := formatTimeMS(sec)
 	return s[:len(s)-2]

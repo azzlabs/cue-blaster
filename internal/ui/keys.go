@@ -14,16 +14,16 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Scorciatoie da tastiera rimappabili (vedi specs/05-interface.md#keyboard-shortcuts).
+// Remappable keyboard shortcuts (see specs/05-interface.md#keyboard-shortcuts).
 //
-// Fyne consegna i tasti in due modi: le combinazioni con Ctrl/Cmd/Alt come
-// scorciatoie (funzionano anche mentre si scrive in un campo), gli altri tasti
-// (anche con Shift, seguito a mano) come tasti semplici, solo quando il focus
-// non è su un campo. Le azioni che hanno una voce di menu mettono la loro
-// combinazione nella voce (su macOS la gestisce il menu nativo); le altre la
-// registrano sulla finestra.
+// Fyne delivers keys in two ways: combinations with Ctrl/Cmd/Alt as
+// shortcuts (they work even while typing in a field), other keys
+// (with Shift too, tracked by hand) as plain keys, only when the focus
+// is not on a field. Actions that have a menu item put their
+// combination on the item (on macOS the native menu handles it); the others
+// register it on the window.
 
-// keyBinding è un tasto con i suoi modificatori.
+// keyBinding is a key with its modifiers.
 type keyBinding struct {
 	Key  fyne.KeyName
 	Mods fyne.KeyModifier
@@ -33,7 +33,7 @@ const modsShortcut = fyne.KeyModifierControl | fyne.KeyModifierAlt | fyne.KeyMod
 
 func kb(key fyne.KeyName, mods fyne.KeyModifier) keyBinding { return keyBinding{key, mods} }
 
-// isShortcut: la combinazione arriva come scorciatoia (Ctrl, Cmd o Alt).
+// isShortcut: the combination arrives as a shortcut (Ctrl, Cmd or Alt).
 func (b keyBinding) isShortcut() bool { return b.Mods&modsShortcut != 0 }
 
 func (b keyBinding) shortcut() fyne.Shortcut {
@@ -54,8 +54,8 @@ var keySymbols = map[fyne.KeyName]string{
 	fyne.KeyLeftBracket: "[", fyne.KeyRightBracket: "]", fyne.KeyBackTick: "`",
 }
 
-// String scrive la combinazione per l'utente: simboli su macOS (⌃⌥⇧⌘S),
-// nomi altrove (Ctrl+Alt+Shift+S).
+// String writes the combination for the user: symbols on macOS (⌃⌥⇧⌘S),
+// names elsewhere (Ctrl+Alt+Shift+S).
 func (b keyBinding) String() string {
 	key := string(b.Key)
 	if l, ok := keyLabels[b.Key]; ok {
@@ -94,7 +94,7 @@ func bindingsText(bs []keyBinding) string {
 	}
 	var parts []string
 	for _, b := range bs {
-		// L'Invio del tastierino accompagna sempre Invio: non serve mostrarlo.
+		// The keypad Enter always comes with Enter: no need to show it.
 		if b.Key == fyne.KeyEnter && slices.Contains(bs, kb(fyne.KeyReturn, b.Mods)) {
 			continue
 		}
@@ -103,20 +103,20 @@ func bindingsText(bs []keyBinding) string {
 	return strings.Join(parts, " / ")
 }
 
-// keyAction è un'azione che si può legare a un tasto.
+// keyAction is an action that can be bound to a key.
 type keyAction struct {
 	id     string
-	group  string // sezione nella lista delle impostazioni
+	group  string // section in the settings list
 	def    []keyBinding
 	run    func()
-	output bool // vale anche dalla finestra di uscita
+	output bool // works from the output window too
 	items  []*fyne.MenuItem
 }
 
 func (a *keyAction) label() string { return i18n.T("action." + a.id) }
 
-// labelOr restituisce l'etichetta dell'azione, o id se l'azione non esiste
-// (es. i fader MIDI, che non sono scorciatoie).
+// labelOr returns the action's label, or id if the action does not exist
+// (e.g. MIDI faders, which are not shortcuts).
 func (a *keyAction) labelOr(id string) string {
 	if a == nil {
 		return actionLabel(id)
@@ -124,20 +124,20 @@ func (a *keyAction) labelOr(id string) string {
 	return a.label()
 }
 
-// actionLabel è l'etichetta di un'azione per id.
+// actionLabel is the label of an action by id.
 func actionLabel(id string) string { return i18n.T("action." + id) }
 
-// keyMap è l'elenco delle azioni con le combinazioni correnti.
+// keyMap is the list of actions with the current combinations.
 type keyMap struct {
 	m       *MainWindow
 	actions []*keyAction
 	byID    map[string]*keyAction
 	cur     map[string][]keyBinding
-	added   []fyne.Shortcut // scorciatoie registrate sulla finestra
-	learn   bool            // "Impara" in corso: niente scorciatoie dal menu
+	added   []fyne.Shortcut // shortcuts registered on the window
+	learn   bool            // "Learn" in progress: no shortcuts from the menu
 }
 
-// reservedKeys sono combinazioni fisse (menu standard e collezioni).
+// reservedKeys are fixed combinations (standard menus and collections).
 func reservedKeys() []keyBinding {
 	cmd := fyne.KeyModifierShortcutDefault
 	out := []keyBinding{}
@@ -219,7 +219,7 @@ func (k *keyMap) load() {
 	}
 }
 
-// save salva solo le azioni diverse dal default.
+// save saves only the actions that differ from the default.
 func (k *keyMap) save() {
 	out := map[string][]keyBinding{}
 	for _, a := range k.actions {
@@ -231,7 +231,7 @@ func (k *keyMap) save() {
 	k.m.app.Preferences().SetString(prefKeys, string(data))
 }
 
-// set lega l'azione id a b (nil = nessun tasto) e la toglie dalle altre.
+// set binds action id to b (nil = no key) and removes it from the others.
 func (k *keyMap) set(id string, b *keyBinding) {
 	if b == nil {
 		k.cur[id] = nil
@@ -240,7 +240,7 @@ func (k *keyMap) set(id string, b *keyBinding) {
 			k.cur[other] = slices.DeleteFunc(slices.Clone(bs), func(x keyBinding) bool { return x == *b })
 		}
 		k.cur[id] = []keyBinding{*b}
-		if b.Key == fyne.KeyReturn { // Invio della tastiera numerica insieme a Invio
+		if b.Key == fyne.KeyReturn { // numeric keypad Enter together with Enter
 			k.cur[id] = append(k.cur[id], kb(fyne.KeyEnter, b.Mods))
 		}
 	}
@@ -254,7 +254,7 @@ func (k *keyMap) reset(id string) {
 		k.load()
 	} else {
 		a := k.byID[id]
-		for other, bs := range k.cur { // il default torna libero
+		for other, bs := range k.cur { // the default becomes free again
 			if other != id {
 				k.cur[other] = slices.DeleteFunc(slices.Clone(bs), func(x keyBinding) bool { return slices.Contains(a.def, x) })
 			}
@@ -265,7 +265,7 @@ func (k *keyMap) reset(id string) {
 	k.apply()
 }
 
-// owner restituisce l'azione legata a b ("" se nessuna).
+// owner returns the action bound to b ("" if none).
 func (k *keyMap) owner(b keyBinding) *keyAction {
 	for _, a := range k.actions {
 		if slices.Contains(k.cur[a.id], b) {
@@ -275,8 +275,8 @@ func (k *keyMap) owner(b keyBinding) *keyAction {
 	return nil
 }
 
-// item crea la voce di menu dell'azione id (etichetta e scorciatoia seguono
-// le combinazioni correnti).
+// item creates the menu item of action id (label and shortcut follow
+// the current combinations).
 func (k *keyMap) item(id string) *fyne.MenuItem {
 	a := k.byID[id]
 	it := fyne.NewMenuItem(a.label(), a.run)
@@ -285,7 +285,7 @@ func (k *keyMap) item(id string) *fyne.MenuItem {
 	return it
 }
 
-// contextItem crea una voce per un menu contestuale (non registrata).
+// contextItem creates an item for a context menu (not registered).
 func (k *keyMap) contextItem(id string, run func()) *fyne.MenuItem {
 	a := k.byID[id]
 	it := fyne.NewMenuItem(a.label(), run)
@@ -293,8 +293,8 @@ func (k *keyMap) contextItem(id string, run func()) *fyne.MenuItem {
 	return it
 }
 
-// decorate mette la combinazione nella voce: come scorciatoia del menu se ha
-// Ctrl/Cmd/Alt, altrimenti tra parentesi nell'etichetta.
+// decorate puts the combination on the item: as a menu shortcut if it has
+// Ctrl/Cmd/Alt, otherwise in brackets in the label.
 func (k *keyMap) decorate(a *keyAction, it *fyne.MenuItem) {
 	it.Label, it.Shortcut = a.label(), nil
 	bs := k.cur[a.id]
@@ -310,11 +310,11 @@ func (k *keyMap) decorate(a *keyAction, it *fyne.MenuItem) {
 	it.Label += "  (" + bs[0].String() + ")"
 }
 
-// tip è il testo di un tooltip per l'azione id: nome e prima combinazione
-// assegnata, se c'è (es. "Stop di tutto (Esc)").
+// tip is the tooltip text for action id: name and first combination
+// assigned, if any (e.g. "Stop all (Esc)").
 func (k *keyMap) tip(id string) string { return k.tipWith(id, actionLabel(id)) }
 
-// tipWith è come tip ma con un testo a scelta al posto del nome dell'azione.
+// tipWith is like tip but with a chosen text instead of the action name.
 func (k *keyMap) tipWith(id, label string) string {
 	if bs := k.cur[id]; len(bs) > 0 {
 		return label + " (" + bs[0].String() + ")"
@@ -322,7 +322,7 @@ func (k *keyMap) tipWith(id, label string) string {
 	return label
 }
 
-// apply aggiorna menu e scorciatoie della finestra.
+// apply updates menus and window shortcuts.
 func (k *keyMap) apply() {
 	c := k.m.win.Canvas()
 	for _, s := range k.added {
@@ -334,7 +334,7 @@ func (k *keyMap) apply() {
 			k.decorate(a, it)
 		}
 		for i, b := range k.cur[a.id] {
-			// La prima combinazione di un'azione con voce di menu la gestisce il menu.
+			// The first combination of an action with a menu item is handled by the menu.
 			if !b.isShortcut() || (i == 0 && len(a.items) > 0) {
 				continue
 			}
@@ -353,7 +353,7 @@ func (k *keyMap) apply() {
 	}
 }
 
-// managed dice se la voce di menu appartiene a un'azione rimappabile.
+// managed reports whether the menu item belongs to a remappable action.
 func (k *keyMap) managed(it *fyne.MenuItem) bool {
 	for _, a := range k.actions {
 		if slices.Contains(a.items, it) {
@@ -363,15 +363,15 @@ func (k *keyMap) managed(it *fyne.MenuItem) bool {
 	return false
 }
 
-// setLearning sospende le scorciatoie (anche quelle del menu nativo) mentre
-// si registra una nuova combinazione.
+// setLearning suspends the shortcuts (native menu ones too) while
+// a new combination is being recorded.
 func (k *keyMap) setLearning(on bool) {
 	k.learn = on
 	k.apply()
 }
 
-// typed esegue l'azione legata a un tasto semplice (con o senza Shift).
-// output: solo le azioni ammesse dalla finestra di uscita.
+// typed runs the action bound to a plain key (with or without Shift).
+// output: only the actions allowed from the output window.
 func (k *keyMap) typed(key fyne.KeyName, shift, output bool) bool {
 	if k.learn {
 		return false
@@ -388,10 +388,10 @@ func (k *keyMap) typed(key fyne.KeyName, shift, output bool) bool {
 	return true
 }
 
-// ---------------------------------------------------------------- stop tutto
+// ---------------------------------------------------------------- stop all
 
-// panic: stop tutto con il fade di panico; premuto due volte entro la
-// finestra impostata (se attivo) diventa uno stop secco.
+// panic: stop all with the panic fade; pressed twice within the
+// configured window (if enabled) it becomes a hard stop.
 func (m *MainWindow) panic() {
 	p := m.app.Preferences()
 	now := time.Now()
@@ -405,8 +405,8 @@ func (m *MainWindow) panic() {
 	m.exec(core.StopAll{})
 }
 
-// escapeFromField: Esc in un campo dell'inspector applica il valore, esce
-// dal campo ed esegue l'azione legata a Esc (di default stop tutto).
+// escapeFromField: Esc in an inspector field applies the value, leaves
+// the field and runs the action bound to Esc (stop all by default).
 func (m *MainWindow) escapeFromField() {
 	if m.keys != nil {
 		m.keys.typed(fyne.KeyEscape, false, false)

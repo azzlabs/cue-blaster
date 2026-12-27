@@ -1,6 +1,6 @@
-// Package ui contiene finestre, pannelli e widget dell'applicazione. La UI
-// non tocca mai modello e motore: manda comandi al nucleo (internal/core) e si
-// aggiorna dai suoi eventi.
+// Package ui contains the application's windows, panels and widgets. The UI
+// never touches the model and the engine: it sends commands to the core (internal/core) and
+// updates from its events.
 package ui
 
 import (
@@ -30,7 +30,7 @@ import (
 
 const liveFrameTime = time.Second / 30
 
-// AudioInfo sono le informazioni dell'uscita audio lette dalla UI.
+// AudioInfo is the audio output information read by the UI.
 type AudioInfo interface {
 	Devices() ([]engine.DeviceInfo, error)
 	DeviceID() string
@@ -42,7 +42,7 @@ type AudioInfo interface {
 	Stats() (engine.Stats, bool)
 }
 
-// PreviewInfo sono le informazioni del preascolto in cuffia lette dalla UI.
+// PreviewInfo is the headphone preview information read by the UI.
 type PreviewInfo interface {
 	Enabled() bool
 	DeviceID() string
@@ -52,7 +52,7 @@ type PreviewInfo interface {
 	Status() (name string, rate int, ok bool)
 }
 
-// MainWindow è la finestra principale (vedi specs/05-interface.md#layout).
+// MainWindow is the main window (see specs/05-interface.md#layout).
 type MainWindow struct {
 	app     fyne.App
 	win     fyne.Window
@@ -62,22 +62,22 @@ type MainWindow struct {
 	version string
 
 	snap      core.Snapshot
-	live      map[string]core.ActiveCue // voci in sala
-	livePrev  map[string]core.ActiveCue // voci in cuffia
-	colID     string                    // collezione attiva
-	selCueID  string                    // cue principale della selezione (ancora per Shift+click)
-	sel       map[string]bool           // cue selezionate (contiene selCueID)
-	clipboard []show.Cue                // cue copiate
-	sections  []*collapsible            // sezioni dell'inspector
+	live      map[string]core.ActiveCue // room voices
+	livePrev  map[string]core.ActiveCue // phones voices
+	colID     string                    // active collection
+	selCueID  string                    // main cue of the selection (anchor for Shift+click)
+	sel       map[string]bool           // selected cues (contains selCueID)
+	clipboard []show.Cue                // copied cues
+	sections  []*collapsible            // inspector sections
 	panels    *panels
-	tips      *tooltips // tooltip della finestra principale
+	tips      *tooltips // main window tooltip
 	helpWin   *helpWindow
-	compClip  *show.Compressor // compressore copiato
-	eqClip    *show.EQ         // EQ copiato
+	compClip  *show.Compressor // copied compressor
+	eqClip    *show.EQ         // copied EQ
 
 	menu      *fyne.MainMenu
-	menuSig   string              // ultimo stato del menu applicato (vedi refreshMenu)
-	devices   []engine.DeviceInfo // dispositivi di uscita (vedi watchDevices)
+	menuSig   string              // last menu state applied (see refreshMenu)
+	devices   []engine.DeviceInfo // output devices (see watchDevices)
 	sidebar   *collectionsPanel
 	outPanel  *outputsPanel
 	sideTabs  *container.AppTabs
@@ -92,19 +92,19 @@ type MainWindow struct {
 	warnIsErr bool
 
 	lastEsc        time.Time
-	shift          bool // Shift premuto (vedi registerKeys)
+	shift          bool // Shift pressed (see registerKeys)
 	keys           *keyMap
 	settingsWin    fyne.Window
 	settingsUI     *settingsWindow
-	ext            *external // MIDI e OSC
-	web            *webCtl   // interfaccia web
+	ext            *external // MIDI and OSC
+	web            *webCtl   // web interface
 	statusRight    *fyne.Container
-	blinkSeconds   float64 // lampeggio del tempo rimanente (0 = no)
+	blinkSeconds   float64 // remaining-time blinking (0 = no)
 	refreshPending atomic.Bool
 	stop           chan struct{}
 }
 
-// NewMainWindow costruisce la finestra principale.
+// NewMainWindow builds the main window.
 func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo, version string) *MainWindow {
 	m := &MainWindow{
 		app:      app,
@@ -143,10 +143,10 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo
 	return m
 }
 
-// Window restituisce la finestra Fyne.
+// Window returns the Fyne window.
 func (m *MainWindow) Window() fyne.Window { return m.win }
 
-// quit chiude l'applicazione senza chiedere conferma.
+// quit closes the application without asking for confirmation.
 func (m *MainWindow) quit() {
 	close(m.stop)
 	m.outputs.close()
@@ -183,10 +183,10 @@ func (m *MainWindow) buildContent() fyne.CanvasObject {
 	return container.NewBorder(nil, bottom, nil, nil, main)
 }
 
-// ---------------------------------------------------------------- eventi
+// ---------------------------------------------------------------- events
 
-// listen riceve gli eventi del nucleo e programma un aggiornamento della UI
-// (più eventi ravvicinati producono un solo aggiornamento).
+// listen receives the core events and schedules a UI update
+// (several close-together events produce a single update).
 func (m *MainWindow) listen(events <-chan core.Event) {
 	for {
 		select {
@@ -212,8 +212,8 @@ func (m *MainWindow) listen(events <-chan core.Event) {
 	}
 }
 
-// refresh rilegge lo stato dal nucleo e aggiorna tutti i pannelli. reset
-// azzera le selezioni (nuovo show).
+// refresh rereads the state from the core and updates all panels. reset
+// clears the selections (new show).
 func (m *MainWindow) refresh(reset bool) {
 	m.snap = m.core.Snapshot()
 	cols := m.snap.Show.Collections
@@ -224,7 +224,7 @@ func (m *MainWindow) refresh(reset bool) {
 			m.colID = cols[0].ID
 		}
 	}
-	// La selezione resta solo sulle cue ancora presenti nella collezione attiva.
+	// The selection stays only on the cues still present in the active collection.
 	col := m.collection()
 	for id := range m.sel {
 		if col == nil || col.IndexOf(id) < 0 {
@@ -272,7 +272,7 @@ func (m *MainWindow) selectCollection(id string) {
 	m.refreshMenu()
 }
 
-// selectCue seleziona una sola cue.
+// selectCue selects a single cue.
 func (m *MainWindow) selectCue(id string) {
 	clear(m.sel)
 	if id != "" {
@@ -282,8 +282,8 @@ func (m *MainWindow) selectCue(id string) {
 	m.selectionChanged()
 }
 
-// clickCue gestisce il click su una cue: Cmd/Ctrl aggiunge o toglie, Shift
-// seleziona l'intervallo dall'ultima cue scelta.
+// clickCue handles the click on a cue: Cmd/Ctrl adds or removes, Shift
+// selects the range from the last cue chosen.
 func (m *MainWindow) clickCue(id string, mods fyne.KeyModifier) {
 	col := m.collection()
 	switch {
@@ -308,7 +308,7 @@ func (m *MainWindow) clickCue(id string, mods fyne.KeyModifier) {
 		for i := min(a, b); i <= max(a, b); i++ {
 			m.sel[col.Cues[i].ID] = true
 		}
-		m.selectionChanged() // l'ancora resta dov'era
+		m.selectionChanged() // the anchor stays where it was
 	default:
 		m.selectCue(id)
 	}
@@ -320,7 +320,7 @@ func (m *MainWindow) selectionChanged() {
 	m.refreshMenu()
 }
 
-// selectedIDs restituisce le cue selezionate nell'ordine della collezione.
+// selectedIDs returns the selected cues in collection order.
 func (m *MainWindow) selectedIDs() []string {
 	col := m.collection()
 	if col == nil {
@@ -349,7 +349,7 @@ func (m *MainWindow) updateTitle() {
 	m.win.SetTitle(name + " — " + i18n.T("app.title"))
 }
 
-// runLive aggiorna meter, avanzamento e pannello attivi a ~30 Hz.
+// runLive updates meters, progress and the active panel at ~30 Hz.
 func (m *MainWindow) runLive() {
 	t := time.NewTicker(liveFrameTime)
 	defer t.Stop()
@@ -398,15 +398,15 @@ func (m *MainWindow) runLive() {
 	}
 }
 
-// ---------------------------------------------------------------- dispositivi
+// ---------------------------------------------------------------- devices
 
-// devicePollTime è ogni quanto si rilegge l'elenco dei dispositivi audio.
+// devicePollTime is how often the list of audio devices is reread.
 const devicePollTime = 2 * time.Second
 
-// scanDevices elenca i dispositivi di uscita. Su Windows (WASAPI) costa
-// diversi millisecondi, di più con molti dispositivi: non va chiamata a ogni
-// aggiornamento della UI, che userebbe il thread principale e ritarderebbe
-// click e tasti. I menu e le impostazioni leggono m.devices.
+// scanDevices lists the output devices. On Windows (WASAPI) it costs
+// several milliseconds, more with many devices: it must not be called at every
+// UI update, which would use the main thread and delay
+// clicks and keys. Menus and settings read m.devices.
 func (m *MainWindow) scanDevices() []engine.DeviceInfo {
 	devs, err := m.audio.Devices()
 	if err != nil {
@@ -415,10 +415,10 @@ func (m *MainWindow) scanDevices() []engine.DeviceInfo {
 	return devs
 }
 
-// watchDevices rilegge i dispositivi in background e aggiorna m.devices (e i
-// menu) solo quando l'elenco cambia, per esempio collegando una scheda. last è
-// l'elenco iniziale (m.devices si legge solo dal thread principale). last è
-// l'elenco iniziale (m.devices si legge solo dal thread principale).
+// watchDevices rereads the devices in the background and updates m.devices (and the
+// menus) only when the list changes, for example when plugging in an interface.
+// last is the initial list (m.devices is read only from the main
+// thread).
 func (m *MainWindow) watchDevices(last []engine.DeviceInfo) {
 	t := time.NewTicker(devicePollTime)
 	defer t.Stop()
@@ -437,15 +437,15 @@ func (m *MainWindow) watchDevices(last []engine.DeviceInfo) {
 	}
 }
 
-// setDevices aggiorna l'elenco dei dispositivi mostrato da menu e impostazioni.
+// setDevices updates the list of devices shown by menus and settings.
 func (m *MainWindow) setDevices(devs []engine.DeviceInfo) {
 	m.devices = devs
 	m.refreshMenu()
 }
 
-// ---------------------------------------------------------------- comandi
+// ---------------------------------------------------------------- commands
 
-// exec esegue un comando e mostra l'eventuale errore.
+// exec executes a command and shows the error, if any.
 func (m *MainWindow) exec(cmd core.Command) bool {
 	if err := m.core.Execute(cmd); err != nil {
 		if errors.Is(err, core.ErrLocked) {
@@ -514,8 +514,8 @@ func (m *MainWindow) removeSelected() {
 	do()
 }
 
-// neighbourAfterRemoval sceglie la cue da selezionare dopo aver tolto ids:
-// la prima che segue l'ultima tolta, altrimenti quella prima della prima.
+// neighbourAfterRemoval picks the cue to select after removing ids:
+// the first after the last one removed, otherwise the one before the first.
 func (m *MainWindow) neighbourAfterRemoval(ids []string) string {
 	col := m.collection()
 	if col == nil || len(ids) == 0 {
@@ -580,7 +580,7 @@ func (m *MainWindow) addPaths(paths []string) {
 	m.exec(core.AddFiles{CollectionID: m.colID, AfterCueID: m.selCueID, Paths: paths})
 }
 
-// addMIDICue aggiunge una cue MIDI dopo la selezionata (vedi
+// addMIDICue adds a MIDI cue after the selected one (see
 // specs/10-external-control.md#midi-cues-m11g).
 func (m *MainWindow) addMIDICue() {
 	if m.colID != "" {
@@ -596,15 +596,15 @@ func (m *MainWindow) stepMaster(delta float64) {
 	m.setMaster(stepDB(m.snap.Show.Settings.Outputs.Main.VolumeDB, delta))
 }
 
-// stepPreviewMaster cambia di delta dB il master della cuffia.
+// stepPreviewMaster changes the phones master by delta dB.
 func (m *MainWindow) stepPreviewMaster(delta float64) {
 	if m.snap.PreviewOn {
 		m.exec(core.SetPreviewVolume{DB: stepDB(m.snap.Show.Settings.Outputs.Preview.VolumeDB, delta)})
 	}
 }
 
-// stepDB sposta un volume master di delta dB entro la scala del fader (in
-// fondo = −∞).
+// stepDB moves a master volume by delta dB within the fader scale (at the
+// bottom = −∞).
 func stepDB(db, delta float64) float64 {
 	db = math.Max(masterMinDB, math.Min(masterMaxDB, math.Max(db, masterMinDB)+delta))
 	if db <= masterMinDB {
@@ -613,7 +613,7 @@ func stepDB(db, delta float64) float64 {
 	return db
 }
 
-// togglePreviewSelected avvia o ferma in cuffia la cue selezionata.
+// togglePreviewSelected starts or stops the selected cue in phones.
 func (m *MainWindow) togglePreviewSelected() {
 	if m.selCueID == "" {
 		return
@@ -625,19 +625,19 @@ func (m *MainWindow) togglePreviewSelected() {
 	m.exec(core.TogglePreviewCue{ID: m.selCueID})
 }
 
-// togglePreviewRoom accende o spegne la sala in cuffia.
+// togglePreviewRoom turns room in phones on or off.
 func (m *MainWindow) togglePreviewRoom() {
 	m.exec(core.SetPreviewRoom{On: !m.prev.Room()})
 }
 
-// ---------------------------------------------------------------- stato e avvisi
+// ---------------------------------------------------------------- state and warnings
 
 func (m *MainWindow) showWarning(msg string) {
 	m.warning, m.warnUntil, m.warnIsErr = msg, time.Now().Add(8*time.Second), true
 	m.refreshStatus()
 }
 
-// showInfo mostra un messaggio informativo nella barra di stato.
+// showInfo shows an informational message in the status bar.
 func (m *MainWindow) showInfo(msg string) {
 	m.warning, m.warnUntil, m.warnIsErr = msg, time.Now().Add(4*time.Second), false
 	m.refreshStatus()
@@ -680,12 +680,12 @@ func (m *MainWindow) refreshStatus() {
 	m.status.SetText(text)
 }
 
-// ---------------------------------------------------------------- tastiera
+// ---------------------------------------------------------------- keyboard
 
 func (m *MainWindow) registerKeys() {
 	c := m.win.Canvas()
-	// Fyne non crea scorciatoie con il solo Shift (Shift+lettera arriva come
-	// tasto semplice): lo stato di Shift si segue a mano.
+	// Fyne does not create shortcuts with Shift alone (Shift+letter arrives as a
+	// plain key): the Shift state is tracked by hand.
 	if dc, ok := c.(desktop.Canvas); ok {
 		dc.SetOnKeyDown(func(e *fyne.KeyEvent) {
 			if e.Name == desktop.KeyShiftLeft || e.Name == desktop.KeyShiftRight {
@@ -705,9 +705,9 @@ func (m *MainWindow) registerKeys() {
 	}
 	m.keys.apply()
 
-	// Su macOS le scorciatoie dei menu le gestisce il menu nativo; altrove
-	// vanno registrate anche sulla finestra (quelle fisse: le azioni
-	// rimappabili le registra keyMap).
+	// On macOS menu shortcuts are handled by the native menu; elsewhere
+	// they must also be registered on the window (the fixed ones: remappable
+	// actions are registered by keyMap).
 	if runtime.GOOS != "darwin" {
 		for _, menu := range m.menu.Items {
 			for _, it := range menu.Items {
@@ -720,7 +720,7 @@ func (m *MainWindow) registerKeys() {
 	}
 }
 
-// ---------------------------------------------------------------- chiusura
+// ---------------------------------------------------------------- closing
 
 func (m *MainWindow) confirmClose() {
 	switch {
@@ -738,7 +738,7 @@ func (m *MainWindow) confirmClose() {
 	}
 }
 
-// fileName restituisce il nome del file dello show per i messaggi.
+// fileName returns the show file name for messages.
 func (m *MainWindow) fileName() string {
 	if m.snap.Path == "" {
 		return i18n.T("show.untitled")
@@ -746,8 +746,8 @@ func (m *MainWindow) fileName() string {
 	return filepath.Base(m.snap.Path)
 }
 
-// PreviewDeviceLost avvisa che il dispositivo della cuffia è sparito (il
-// preascolto è già spento).
+// PreviewDeviceLost warns that the phones device has disappeared (the
+// preview is already off).
 func (m *MainWindow) PreviewDeviceLost(name string) {
 	fyne.Do(func() {
 		slog.Warn("dispositivo della cuffia perso", "device", name)
@@ -755,8 +755,8 @@ func (m *MainWindow) PreviewDeviceLost(name string) {
 	})
 }
 
-// DeviceLost gestisce la scomparsa del dispositivo audio (chiamata da
-// un'altra goroutine): si passa al predefinito.
+// DeviceLost handles the disappearance of the audio device (called from
+// another goroutine): it switches to the default.
 func (m *MainWindow) DeviceLost(name string) {
 	fyne.Do(func() {
 		slog.Warn("dispositivo audio perso", "device", name)
@@ -766,14 +766,14 @@ func (m *MainWindow) DeviceLost(name string) {
 	})
 }
 
-// DevSelectFirst seleziona la prima cue della collezione attiva (solo
-// sviluppo: screenshot dell'inspector).
+// DevSelectFirst selects the first cue of the active collection (development
+// only: inspector screenshots).
 func (m *MainWindow) DevSelectFirst(scrollBottom bool) {
 	m.DevSelectFirstAt(map[bool]string{true: "comp"}[scrollBottom])
 }
 
-// DevSelectFirstAt seleziona la prima cue e scorre l'inspector fino alla
-// sezione indicata ("comp", "eq"; "" = in cima). Solo sviluppo.
+// DevSelectFirstAt selects the first cue and scrolls the inspector to the
+// given section ("comp", "eq"; "" = at the top). Development only.
 func (m *MainWindow) DevSelectFirstAt(section string) {
 	fyne.Do(func() {
 		if c := m.collection(); c != nil && len(c.Cues) > 0 {
@@ -792,9 +792,9 @@ func (m *MainWindow) DevSelectFirstAt(section string) {
 	}
 }
 
-// ---------------------------------------------------------------- playhead e GO
+// ---------------------------------------------------------------- playhead and GO
 
-// goActive: GO sulla collezione attiva.
+// goActive: GO on the active collection.
 func (m *MainWindow) goActive() {
 	if m.colID == "" {
 		return
@@ -822,7 +822,7 @@ func (m *MainWindow) playheadToSelection() {
 	}
 }
 
-// playheadCue restituisce la cue sotto il playhead della collezione attiva.
+// playheadCue returns the cue under the playhead of the active collection.
 func (m *MainWindow) playheadCue() *show.Cue {
 	col := m.collection()
 	if col == nil {
@@ -857,17 +857,17 @@ func (m *MainWindow) toggleSceneMode() {
 	m.exec(core.SetSceneMode{On: !m.snap.SceneMode})
 }
 
-// loadUIPrefs rilegge le impostazioni usate a ogni fotogramma.
+// loadUIPrefs rereads the settings used at every frame.
 func (m *MainWindow) loadUIPrefs() {
 	m.blinkSeconds = m.app.Preferences().FloatWithFallback(prefBlinkSeconds, defaultBlink)
 }
 
-// StartUp apre lo show iniziale: quello passato (path), altrimenti l'ultimo
-// se richiesto dalle impostazioni, altrimenti propone il recupero dello show
-// senza nome. Poi, se richiesto, entra in modalità scena.
+// StartUp opens the initial show: the one passed in (path), otherwise the last one
+// if the settings ask for it, otherwise it offers to recover the untitled
+// show. Then, if requested, it enters show mode.
 func (m *MainWindow) StartUp(path string) {
 	p := m.app.Preferences()
-	then := func() { // dopo l'apertura: in modalità scena l'apertura è bloccata
+	then := func() { // after opening: in show mode opening is locked
 		if p.Bool(PrefStartInScene) {
 			m.exec(core.SetSceneMode{On: true})
 		}

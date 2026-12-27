@@ -54,7 +54,7 @@ func TestTriggerModes(t *testing.T) {
 	setMode(t, c, ids[1], show.TriggerToggle)
 	setMode(t, c, ids[2], show.TriggerHold)
 
-	// restart: riavvia, senza muovere il playhead.
+	// restart: restarts, without moving the playhead.
 	_ = c.Execute(TriggerCues{IDs: ids[:1]})
 	render(eng, 0.2)
 	first := c.play.cueVoice[ids[0]]
@@ -69,7 +69,7 @@ func TestTriggerModes(t *testing.T) {
 	_ = c.Execute(CutAll{})
 	render(eng, 0.1)
 
-	// toggle: avvia, poi ferma.
+	// toggle: starts, then stops.
 	_ = c.Execute(TriggerCues{IDs: ids[1:2]})
 	if !c.Snapshot().Active[ids[1]] {
 		t.Fatal("toggle avvia")
@@ -82,7 +82,7 @@ func TestTriggerModes(t *testing.T) {
 	render(eng, 0.1)
 	eventually(t, "fermo", func() bool { return len(c.Snapshot().Active) == 0 })
 
-	// hold: il rilascio ferma la voce della pressione...
+	// hold: the release stops the voice of the press...
 	_ = c.Execute(TriggerCues{IDs: ids[2:]})
 	render(eng, 0.1)
 	_ = c.Execute(TriggerCues{IDs: ids[2:], Release: true})
@@ -91,9 +91,9 @@ func TestTriggerModes(t *testing.T) {
 	}
 	render(eng, 0.2)
 	eventually(t, "fermo", func() bool { return !c.Snapshot().Active[ids[2]] })
-	// ...ma non una voce partita da altro nel frattempo.
+	// ...but not a voice started by something else in the meantime.
 	_ = c.Execute(TriggerCues{IDs: ids[2:]})
-	_ = c.Execute(StartCue{ID: ids[2]}) // riavvio da OSC (o GO)
+	_ = c.Execute(StartCue{ID: ids[2]}) // restart from OSC (or GO)
 	_ = c.Execute(TriggerCues{IDs: ids[2:], Release: true})
 	if c.play.stopping[ids[2]] || !c.Snapshot().Active[ids[2]] {
 		t.Fatal("hold: il rilascio non ferma una voce riavviata da altro")
@@ -103,7 +103,7 @@ func TestTriggerModes(t *testing.T) {
 func TestSharedTriggerIsOneLaunch(t *testing.T) {
 	c, eng := newTestCore(t)
 	ids := addTones(t, c, 3)
-	// Tutte si fermano quando ne parte un'altra (default delle cue nuove).
+	// All of them stop when another starts (default for new cues).
 	_ = c.Execute(TriggerCues{IDs: ids[:2]})
 	render(eng, 0.1)
 	s := c.Snapshot()

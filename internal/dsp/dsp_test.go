@@ -48,7 +48,7 @@ func TestRampRetargetFromCurrentValue(t *testing.T) {
 	for range 5 {
 		r.Next()
 	}
-	r.Set(0, 5) // nessun salto: riparte da 0.5
+	r.Set(0, 5) // no jump: restarts from 0.5
 	if got := r.Next(); math.Abs(got-0.4) > 1e-12 {
 		t.Fatalf("primo frame dopo il cambio = %v, voglio 0.4", got)
 	}
@@ -65,7 +65,7 @@ func TestRampImmediate(t *testing.T) {
 func TestSineFrequency(t *testing.T) {
 	const rate = 48000
 	s := NewSine(1000, rate)
-	// Conta gli attraversamenti dello zero verso l'alto in un secondo.
+	// Counts upward zero crossings in one second.
 	prev := s.Next()
 	crossings := 0
 	for range rate - 1 {
@@ -97,12 +97,12 @@ func TestCurves(t *testing.T) {
 			t.Errorf("ParseCurve(%q) = %v", c.String(), got)
 		}
 	}
-	// Equal power: a metà la somma delle potenze di entrata e uscita è 1.
+	// Equal power: halfway, the sum of the in and out powers is 1.
 	in, out := CurveEqualPower.Shape(0.5), CurveEqualPower.Shape(0.5)
 	if math.Abs(in*in+out*out-1) > 1e-9 {
 		t.Error("equal power: potenza non costante a metà")
 	}
-	// Esponenziale: a metà vale −30 dB.
+	// Exponential: halfway it is −30 dB.
 	if db := LinearToDB(CurveExponential.Shape(0.5)); math.Abs(db+30) > 1e-9 {
 		t.Errorf("esponenziale a metà = %.2f dB, voglio −30", db)
 	}

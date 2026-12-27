@@ -4,24 +4,24 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// ShowDefaults sono i valori con cui nasce uno show nuovo (impostazioni
-// dell'app): da lì in poi valgono quelli salvati nello show.
+// ShowDefaults are the values a new show is created with (app
+// settings): from then on those saved in the show apply.
 type ShowDefaults struct {
 	LoudnessTargetLUFS float64
 	PanicFade          float64
-	FadeIn             float64 // fade-in proposto alle nuove cue
-	FadeOut            float64 // fade-out proposto alle nuove cue
+	FadeIn             float64 // fade-in suggested for new cues
+	FadeOut            float64 // fade-out suggested for new cues
 	Limiter            bool
 }
 
-// Defaults sono i default dell'app per show, cue e finestre di uscita nuove.
+// Defaults are the app defaults for new shows, cues and output windows.
 type Defaults struct {
 	Show      ShowDefaults
 	Cue       show.CueDefaults
-	OutputFit string // adattamento delle nuove finestre di uscita
+	OutputFit string // fit of new output windows
 }
 
-// FactoryDefaults sono i default di fabbrica.
+// FactoryDefaults are the factory defaults.
 func FactoryDefaults() Defaults {
 	return Defaults{
 		Show:      ShowDefaults{LoudnessTargetLUFS: DefaultTargetLUFS, PanicFade: 1, FadeIn: 0, FadeOut: 2, Limiter: true},
@@ -30,22 +30,22 @@ func FactoryDefaults() Defaults {
 	}
 }
 
-// SetDefaults imposta i default per i prossimi show, cue e finestre.
-// Non cambia lo show aperto.
+// SetDefaults sets the defaults for the next shows, cues and windows.
+// It does not change the open show.
 func (c *Core) SetDefaults(d Defaults) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.defaults = d
 }
 
-// Defaults restituisce i default correnti.
+// Defaults returns the current defaults.
 func (c *Core) Defaults() Defaults {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.defaults
 }
 
-// applyShowDefaults imposta su uno show nuovo i default dell'app.
+// applyShowDefaults sets the app defaults on a new show.
 func applyShowDefaults(s *show.Show, d ShowDefaults) {
 	st := &s.Settings
 	if d.LoudnessTargetLUFS != 0 {
@@ -57,9 +57,9 @@ func applyShowDefaults(s *show.Show, d ShowDefaults) {
 	st.Outputs.Main.Limiter = d.Limiter
 }
 
-// ApplyShowDefaults applica i default dei nuovi show allo show senza nome
-// creato all'avvio, se non è ancora stato toccato. A differenza di NewShow
-// non cancella il salvataggio di recupero dello show senza nome.
+// ApplyShowDefaults applies the new-show defaults to the untitled show
+// created at startup, if it has not been touched yet. Unlike NewShow
+// it does not delete the recovery save of the untitled show.
 func (c *Core) ApplyShowDefaults() {
 	c.mu.Lock()
 	defer c.mu.Unlock()

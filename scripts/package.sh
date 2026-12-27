@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Pacchetto di Cue Blaster per il sistema su cui gira (vedi specs/07-roadmap.md#m7--rifiniture-e-distribuzione).
+# Cue Blaster package for the system it runs on (see specs/07-roadmap.md#m7--polish-and-distribution).
 #
-#   scripts/package.sh [versione]     # es. 1.3.0; default: scripts/version.sh
+#   scripts/package.sh [version]      # e.g. 1.3.0; default: scripts/version.sh
 #
-# Risultato in dist/:
-#   macOS    CueBlaster-<v>-macos.zip            (.app universale, firma ad-hoc,
+# Result in dist/:
+#   macOS    CueBlaster-<v>-macos.zip            (universal .app, ad-hoc signed,
 #                                                  libVLC in Contents/Frameworks)
-#   Windows  CueBlaster-<v>-windows-amd64.zip    (cartella con l'.exe e vlc/)
-#   Linux    CueBlaster-<v>-linux-<arch>.tar.xz  (con Makefile di installazione)
+#   Windows  CueBlaster-<v>-windows-amd64.zip    (folder with the .exe and vlc/)
+#   Linux    CueBlaster-<v>-linux-<arch>.tar.xz  (with an install Makefile)
 #            CueBlaster-<v>-linux-<arch>.AppImage
-#   Su Linux libVLC non è inclusa: si usa quella del sistema (libvlc5).
+#   On Linux libVLC is not included: the system one is used (libvlc5).
 #
-# libVLC (vedi specs/08-video.md#distribuzione) viene presa da VLC_DIR
-# (scripts/fetch-vlc.sh la scarica: è quello che fa il CI) o, su macOS, da
-# /Applications/VLC.app. Con NO_VLC=1 il pacchetto è senza video.
+# libVLC (see specs/08-video.md#distribution) is taken from VLC_DIR
+# (scripts/fetch-vlc.sh downloads it: that is what CI does) or, on macOS, from
+# /Applications/VLC.app. With NO_VLC=1 the package has no video.
 #
-# Richiede il comando `fyne` (go install fyne.io/tools/cmd/fyne@v1.7.5); per
-# l'AppImage scarica appimagetool se non è nel PATH.
+# Requires the `fyne` command (go install fyne.io/tools/cmd/fyne@v1.7.5); for
+# the AppImage it downloads appimagetool if it is not in the PATH.
 #
-# Con VERBOSE=1 stampa anche ogni comando eseguito (set -x).
+# With VERBOSE=1 it also prints every command executed (set -x).
 set -euo pipefail
 [[ -n "${VERBOSE:-}" ]] && set -x
 
-# Messaggi di avanzamento, con i secondi trascorsi dall'inizio.
+# Progress messages, with the seconds elapsed since the start.
 start=$SECONDS
 step() { printf '\n==> [%3ds] %s\n' "$((SECONDS - start))" "$*"; }
 info() { printf '    %s\n' "$*"; }
@@ -34,9 +34,9 @@ src="$root/cmd/cueblaster"
 dist="$root/dist"
 name="Cue Blaster"
 
-# Versione e build: da VERSION e dai commit (scripts/version.sh), uguali sui
-# tre sistemi per lo stesso commit; argomento o VERSION/BUILD_NUMBER le
-# sostituiscono.
+# Version and build: from VERSION and the commits (scripts/version.sh), the same on the
+# three systems for the same commit; an argument or VERSION/BUILD_NUMBER
+# override them.
 version=${1:-${VERSION:-}}
 if [[ -z "$version" ]]; then
 	version=$("$root/scripts/version.sh")
@@ -62,14 +62,14 @@ info "fyne:       $fyne_bin"
 info "go:         $(go version 2>/dev/null || echo 'non trovato')"
 
 work=$(mktemp -d)
-# fyne package riscrive FyneApp.toml (incrementa Build): lo si rimette com'era,
-# anche se qualcosa va storto. Versione e build vere sono quelle passate qui.
+# fyne package rewrites FyneApp.toml (increments Build): it is restored as it was,
+# even if something goes wrong. The real version and build are those passed here.
 toml="$src/FyneApp.toml"
-cp -p "$toml" "$work/.FyneApp.toml.orig" # nascosto: non finisce in "prodotto"
+cp -p "$toml" "$work/.FyneApp.toml.orig" # hidden: it does not end up in "product"
 trap 'cp -p "$work/.FyneApp.toml.orig" "$toml"; rm -rf "$work"' EXIT
 mkdir -p "$dist"
 
-# Cartella di VLC da cui prendere libVLC ("" = pacchetto senza video).
+# VLC folder to take libVLC from ("" = package without video).
 vlc_dir=""
 if [[ -z "${NO_VLC:-}" ]]; then
 	vlc_dir=${VLC_DIR:-}
@@ -89,14 +89,14 @@ elif [[ "$(uname -s)" == Linux ]]; then
 fi
 info "temporanei: $work"
 
-package() { # $1 = sistema per fyne
+package() { # $1 = system for fyne
 	step "Compilazione e pacchetto con fyne ($1)"
 	(cd "$work" && "$fyne_bin" package --os "$1" --src "$src" --release \
 		--app-version "$version" --app-build "$build")
 	info "prodotto: $(cd "$work" && ls -d -- * | tr '\n' ' ')"
 }
 
-# size FILE: dimensione leggibile (du è presente ovunque, anche su macOS).
+# size FILE: readable size (du is available everywhere, macOS too).
 size() { du -h "$1" | cut -f1; }
 
 case "$(uname -s)" in
@@ -116,11 +116,11 @@ Darwin)
 		if [[ "$archs" != *x86_64* || "$archs" != *arm64* ]]; then
 			warn "libVLC solo $archs (per l'universale: VLC_DIR=\$(scripts/fetch-vlc.sh <dir>))"
 		fi
-		# Ogni libreria va firmata: su Apple Silicon il codice non firmato non si carica.
+		# Every library must be signed: on Apple Silicon unsigned code does not load.
 		step "Firma ad-hoc delle librerie"
 		find "$fw" -name '*.dylib' -print0 | xargs -0 codesign --force --sign - 2>/dev/null
 	fi
-	# Firma ad-hoc dell'intero bundle: senza, macOS segnala l'app come danneggiata.
+	# Ad-hoc signature of the whole bundle: without it, macOS reports the app as damaged.
 	step "Firma ad-hoc e verifica del bundle"
 	codesign --force --deep --sign - "$app"
 	codesign --verify --deep --strict "$app"
@@ -137,8 +137,8 @@ MINGW* | MSYS* | CYGWIN*)
 	rm -f "$out"
 	dir="$work/zip/$name"
 	mkdir -p "$dir"
-	# fyne (tools v1.7.x) su Windows lascia l'exe nella cartella dei sorgenti,
-	# non in quella corrente come fa con .app e .tar.xz: lo si cerca in tutte e due.
+	# fyne (tools v1.7.x) on Windows leaves the exe in the source folder,
+	# not in the current one as it does with .app and .tar.xz: look in both.
 	exe=""
 	for c in "$work/$name.exe" "$src/$name.exe"; do
 		[[ -f "$c" ]] && exe=$c && break
@@ -151,9 +151,9 @@ MINGW* | MSYS* | CYGWIN*)
 	mv "$exe" "$dir/"
 	info "$name.exe ($(size "$dir/$name.exe"))"
 
-	# Le DLL importate devono essere solo di sistema: una DLL del runtime di
-	# MinGW (libstdc++, libgcc, libwinpthread) manca sui PC senza MSYS2.
-	# Il link statico è in cmd/cueblaster/link_windows.go.
+	# Imported DLLs must be system ones only: a DLL of the MinGW
+	# runtime (libstdc++, libgcc, libwinpthread) is missing on PCs without MSYS2.
+	# The static link is in cmd/cueblaster/link_windows.go.
 	step "Controllo delle DLL importate"
 	if command -v objdump >/dev/null; then
 		dlls=$(objdump -p "$dir/$name.exe" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr -d '\r' | sort -fu)
@@ -184,7 +184,7 @@ Linux)
 	mv "$work/$name.tar.xz" "$out"
 	info "$out ($(size "$out"))"
 
-	# AppImage: binario, icona e .desktop presi dal tarball di fyne.
+	# AppImage: binary, icon and .desktop taken from fyne's tarball.
 	step "Preparazione AppDir"
 	appdir="$work/AppDir"
 	mkdir -p "$work/tar" "$appdir/usr/bin"
@@ -198,8 +198,8 @@ Linux)
 	info "binario: ${bin#"$work/tar/"} ($(size "$bin"))"
 	cp "$bin" "$appdir/usr/bin/cueblaster"
 	cp "$src/Icon.png" "$appdir/cueblaster.png"
-	# Il nome del .desktop è l'ID AppStream (lo stesso di FyneApp.toml): i
-	# metadati in usr/share/metainfo devono avere lo stesso nome.
+	# The .desktop name is the AppStream ID (the same as FyneApp.toml): the
+	# metadata in usr/share/metainfo must have the same name.
 	appid=com.azzlabs.cueblaster
 	cat >"$appdir/$appid.desktop" <<-EOF
 		[Desktop Entry]
@@ -212,9 +212,9 @@ Linux)
 		Categories=AudioVideo;Audio;
 		Terminal=false
 	EOF
-	# Metadati AppStream: nome, descrizione e versione nei software center
-	# (GNOME Software, KDE Discover) e negli strumenti come AppImageLauncher.
-	# Data della release: quella del commit, uguale su tutte le macchine.
+	# AppStream metadata: name, description and version in software centers
+	# (GNOME Software, KDE Discover) and in tools like AppImageLauncher.
+	# Release date: the commit's, the same on all machines.
 	reldate=$(git -C "$root" log -1 --format=%cs 2>/dev/null || date +%F)
 	mkdir -p "$appdir/usr/share/metainfo"
 	cat >"$appdir/usr/share/metainfo/$appid.appdata.xml" <<-EOF
@@ -256,13 +256,13 @@ Linux)
 		</component>
 	EOF
 	info "AppStream: usr/share/metainfo/$appid.appdata.xml ($version, $reldate)"
-	# Il validatore cerca il .desktop del <launchable> in usr/share/applications;
-	# appimagetool lo vuole nella radice dell'AppDir: c'è in tutti e due i posti.
+	# The validator looks for the <launchable>'s .desktop in usr/share/applications;
+	# appimagetool wants it in the AppDir root: it is in both places.
 	mkdir -p "$appdir/usr/share/applications"
 	cp "$appdir/$appid.desktop" "$appdir/usr/share/applications/"
-	# appimagetool fallisce anche per i soli avvisi ma non dice quali sono:
-	# li si stampa prima. Niente URL nei metadati (il repository è privato e
-	# il controllo in rete darebbe url-not-reachable).
+	# appimagetool fails even for warnings alone but does not say which ones:
+	# they are printed first. No URL in the metadata (the repository is private and
+	# the network check would give url-not-reachable).
 	if command -v appstreamcli >/dev/null; then
 		step "Convalida AppStream"
 		appstreamcli validate-tree --explain "$appdir" || warn "appstreamcli segnala problemi (sopra): appimagetool si fermerà"
@@ -279,7 +279,7 @@ Linux)
 	else
 		info "appimagetool: $tool"
 	fi
-	# --appimage-extract-and-run: niente FUSE richiesto sulla macchina di build.
+	# --appimage-extract-and-run: no FUSE required on the build machine.
 	appimage="$dist/CueBlaster-$version-linux-$arch.AppImage"
 	step "AppImage $(basename "$appimage")"
 	ARCH=$arch "$tool" --appimage-extract-and-run "$appdir" "$appimage"

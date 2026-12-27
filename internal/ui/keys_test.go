@@ -49,7 +49,7 @@ func TestKeyRemapPersists(t *testing.T) {
 	defer a.Quit()
 	m := &MainWindow{app: a, win: a.NewWindow("")}
 	m.initKeys()
-	// G al posto di Spazio per GO; S passa da stop cue a GO.
+	// G instead of Space for GO; S moves from stop cue to GO.
 	g := kb(fyne.KeyS, 0)
 	m.keys.set("go", &g)
 	if m.keys.owner(g).id != "go" || len(m.keys.cur["stop_cue"]) != 0 {

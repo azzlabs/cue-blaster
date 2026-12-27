@@ -22,7 +22,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/winctl"
 )
 
-// Finestre di uscita video (vedi specs/08-video.md#video-output-windows).
+// Video output windows (see specs/08-video.md#video-output-windows).
 
 const (
 	bringHereW, bringHereH = 640, 360
@@ -30,33 +30,33 @@ const (
 	cursorHideAfter        = 2 * time.Second
 )
 
-// outputs gestisce le finestre di uscita dello show.
+// outputs manages the show's output windows.
 type outputs struct {
 	m       *MainWindow
 	mgr     *video.Manager
 	wins    map[string]*outputWindow
 	screens []winctl.Screen
-	vlcErr  error // libVLC non disponibile (nil = caricata o in caricamento)
+	vlcErr  error // libVLC not available (nil = loaded or loading)
 	vlcLib  *vlc.Lib
 }
 
-// outputWindow è una finestra di uscita.
+// outputWindow is an output window.
 type outputWindow struct {
 	o     *outputs
 	id    string
 	title string
-	// win nasce alla prima apertura (ensureWin), non con la definizione:
-	// fyne crea la finestra nativa solo in Show, e una finestra senza
-	// finestra nativa fa andare in panic fyne 2.8 su Windows quando riapplica
-	// il tema (setDarkMode → GetWin32Window su nil). Succede a ogni modifica
-	// nella cartella %APPDATA%\fyne, per esempio la rotazione del log.
+	// win is created on first opening (ensureWin), not with the definition:
+	// fyne creates the native window only in Show, and a window without a
+	// native window makes fyne 2.8 panic on Windows when it reapplies
+	// the theme (setDarkMode → GetWin32Window on nil). It happens at every change
+	// in the %APPDATA%\fyne folder, for example log rotation.
 	win     fyne.Window
 	surface *outputSurface
-	view    *winctl.VideoView // dove disegna libVLC (nil se non disponibile)
+	view    *winctl.VideoView // where libVLC draws (nil if not available)
 	open    bool
-	full    bool // stato del tutto schermo applicato
+	full    bool // fullscreen state applied
 	lastPx  [2]int
-	placed  winctl.Rect // dove l'ha messa l'app: se non cambia non c'è niente da salvare
+	placed  winctl.Rect // where the app put it: if it does not change there is nothing to save
 }
 
 func newOutputs(m *MainWindow) *outputs {
@@ -66,7 +66,7 @@ func newOutputs(m *MainWindow) *outputs {
 	}, nil)
 	o.mgr.Start()
 	o.screens, _ = winctl.Screens()
-	go func() { // libVLC impiega qualche secondo a caricarsi
+	go func() { // libVLC takes a few seconds to load
 		newR, lib, err := video.VLCRenderer()
 		fyne.Do(func() {
 			o.vlcErr, o.vlcLib = err, lib
@@ -91,8 +91,8 @@ func (o *outputs) close() {
 	o.mgr.Close()
 }
 
-// sync allinea le finestre alle definizioni dello show. loaded: show appena
-// aperto, si aprono le finestre con "apri con lo show".
+// sync aligns the windows with the show definitions. loaded: show just
+// opened, the windows with "open with the show" are opened.
 func (o *outputs) sync(loaded bool) {
 	defs := o.m.snap.Show.Settings.VideoOutputs
 	for id, w := range o.wins {
@@ -116,7 +116,7 @@ func (o *outputs) sync(loaded bool) {
 		if w.win != nil {
 			w.win.SetTitle(def.Name)
 		}
-		// Uno specchio ha lo sfondo del suo originale.
+		// A mirror has the background of its original.
 		root := o.m.snap.Show.RootOutput(&defs[i])
 		w.surface.setBackground(root.Background, root.Fit)
 		o.mgr.SetBackground(def.ID, root.Background != nil && *root.Background != "")
@@ -125,7 +125,7 @@ func (o *outputs) sync(loaded bool) {
 	o.syncBackdrops()
 }
 
-// mirrors restituisce le finestre specchio dello show (specchio → originale).
+// mirrors returns the show's mirror windows (mirror → original).
 func (o *outputs) mirrors() map[string]string {
 	out := map[string]string{}
 	sh := o.m.snap.Show
@@ -138,8 +138,8 @@ func (o *outputs) mirrors() map[string]string {
 	return out
 }
 
-// rootID restituisce l'originale della finestra id (id stessa se non è uno
-// specchio).
+// rootID returns the original of window id (id itself if it is not a
+// mirror).
 func (o *outputs) rootID(id string) string {
 	if d := o.def(id); d != nil {
 		return o.m.snap.Show.RootOutput(d).ID
@@ -147,8 +147,8 @@ func (o *outputs) rootID(id string) string {
 	return id
 }
 
-// groupOpen dice se, oltre a except, è aperta un'altra finestra del gruppo
-// di root (l'originale e i suoi specchi).
+// groupOpen reports whether, besides except, another window of the group
+// of root (the original and its mirrors) is open.
 func (o *outputs) groupOpen(root, except string) bool {
 	for id, w := range o.wins {
 		if id != except && w.open && o.rootID(id) == root {
@@ -169,8 +169,8 @@ func (o *outputs) newWindow(def show.VideoOutput) *outputWindow {
 	return w
 }
 
-// ensureWin crea la finestra fyne se non c'è ancora (vedi outputWindow.win):
-// va chiamata subito prima di Show.
+// ensureWin creates the fyne window if it does not exist yet (see outputWindow.win):
+// it must be called right before Show.
 func (w *outputWindow) ensureWin() {
 	if w.win != nil {
 		return
@@ -180,12 +180,12 @@ func (w *outputWindow) ensureWin() {
 	w.win.SetPadded(false)
 	w.win.Resize(fyne.NewSize(show.DefaultOutputWidth, show.DefaultOutputHeight))
 	w.win.SetCloseIntercept(w.hide)
-	// Dalla finestra di uscita passano solo GO, pausa e stop: gli altri tasti non
-	// devono modificare lo show per errore.
+	// Only GO, pause and stop go through the output window: other keys must not
+	// edit the show by mistake.
 	w.win.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { w.o.m.keys.typed(e.Name, false, true) })
 }
 
-// close chiude la finestra fyne, se è stata creata.
+// close closes the fyne window, if it has been created.
 func (w *outputWindow) close() {
 	if w.win != nil {
 		w.win.Close()
@@ -193,8 +193,8 @@ func (w *outputWindow) close() {
 	}
 }
 
-// native esegue f con il contesto nativo della finestra (niente se la
-// finestra non è ancora stata creata).
+// native runs f with the native context of the window (nothing if the
+// window has not been created yet).
 func (w *outputWindow) native(f func(ctx any)) {
 	if nw, ok := w.win.(driver.NativeWindow); ok {
 		nw.RunNative(f)
@@ -209,7 +209,7 @@ func (w *outputWindow) pixelSize() (int, int) {
 	return int(s.Width * sc), int(s.Height * sc)
 }
 
-// show apre la finestra sullo schermo e nella posizione salvati.
+// show opens the window on the saved screen and position.
 func (w *outputWindow) show() {
 	def := w.o.def(w.id)
 	if def == nil {
@@ -248,9 +248,9 @@ func (w *outputWindow) show() {
 	w.o.m.outPanel.refresh()
 }
 
-// hide nasconde la finestra; le cue in onda su di lei si fermano con il loro
-// fade-out, se non resta aperta un'altra finestra del gruppo (originale e
-// specchi).
+// hide hides the window; the cues on air on it stop with their
+// fade-out, unless another window of the group (original and
+// mirrors) stays open.
 func (w *outputWindow) hide() {
 	if !w.open {
 		return
@@ -285,9 +285,9 @@ func (w *outputWindow) toggle() {
 	}
 }
 
-// applyFullscreen mette o toglie il tutto schermo "da proiettore" (vedi
-// winctl.SetFullscreen) sullo schermo su cui si trova la finestra; uscendo
-// rimette bordi e posizione salvati.
+// applyFullscreen sets or removes "projector" fullscreen (see
+// winctl.SetFullscreen) on the screen the window is on; when leaving it
+// restores the saved borders and position.
 func (w *outputWindow) applyFullscreen(on bool) {
 	w.full = on
 	def := w.o.def(w.id)
@@ -322,7 +322,7 @@ func (w *outputWindow) setFullscreen(on bool) {
 		w.applyFullscreen(false)
 		w.full = false
 	} else {
-		w.saveGeometry() // la geometria salvata è quella in finestra
+		w.saveGeometry() // the saved geometry is the windowed one
 		w.applyFullscreen(true)
 		w.full = true
 	}
@@ -340,7 +340,7 @@ func (w *outputWindow) setBorderless(on bool) {
 	w.o.m.exec(core.SetVideoOutputWindow{ID: w.id, Borderless: &on})
 }
 
-// moveTo sposta la finestra su uno schermo (a tutto schermo se lo era).
+// moveTo moves the window to a screen (fullscreen if it was).
 func (w *outputWindow) moveTo(i int) {
 	if i < 0 || i >= len(w.o.screens) {
 		return
@@ -365,8 +365,8 @@ func (w *outputWindow) moveTo(i int) {
 	}
 }
 
-// bringHere porta la finestra, piccola e non a tutto schermo, sullo schermo
-// della finestra principale.
+// bringHere brings the window, small and not fullscreen, to the screen
+// of the main window.
 func (w *outputWindow) bringHere() {
 	if !w.open {
 		w.show()
@@ -390,7 +390,7 @@ func (w *outputWindow) bringHere() {
 	w.saveGeometry()
 }
 
-// saveGeometry salva schermo e posizione attuali (in finestra).
+// saveGeometry saves the current screen and position (windowed).
 func (w *outputWindow) saveGeometry() {
 	if !w.open || w.full {
 		return
@@ -415,7 +415,7 @@ func (w *outputWindow) saveGeometry() {
 	w.o.m.exec(core.SetVideoOutputWindow{ID: w.id, Geometry: &geo, Screen: &scr})
 }
 
-// ---------------------------------------------------------------- schermi
+// ---------------------------------------------------------------- screens
 
 func (o *outputs) refreshScreens() {
 	if s, err := winctl.Screens(); err == nil {
@@ -423,8 +423,8 @@ func (o *outputs) refreshScreens() {
 	}
 }
 
-// screenFor trova lo schermo salvato (nome e risoluzione, poi solo nome);
-// altrimenti il principale.
+// screenFor finds the saved screen (name and resolution, then name only);
+// otherwise the primary.
 func (o *outputs) screenFor(s *show.Screen) int {
 	if s != nil {
 		for i, x := range o.screens {
@@ -441,8 +441,8 @@ func (o *outputs) screenFor(s *show.Screen) int {
 	return winctl.Primary(o.screens)
 }
 
-// absGeometry restituisce la geometria salvata in coordinate globali sullo
-// schermo s (centrata se non c'è, ridotta se non ci sta).
+// absGeometry returns the saved geometry in global coordinates on
+// screen s (centered if there is none, shrunk if it does not fit).
 func (o *outputs) absGeometry(def *show.VideoOutput, s winctl.Screen) winctl.Rect {
 	g := def.Geometry
 	if g[2] <= 0 || g[3] <= 0 {
@@ -455,7 +455,7 @@ func (o *outputs) absGeometry(def *show.VideoOutput, s winctl.Screen) winctl.Rec
 	return r
 }
 
-// mainScreen è lo schermo della finestra principale.
+// mainScreen is the screen of the main window.
 func (o *outputs) mainScreen() int {
 	var r winctl.Rect
 	var err error
@@ -479,8 +479,8 @@ func (o *outputs) screenLabel(id string) string {
 	return fmt.Sprintf("%s %d×%d", d.Screen.Name, d.Screen.Width, d.Screen.Height)
 }
 
-// poll (1 Hz): salva gli spostamenti fatti a mano, segue le dimensioni e
-// recupera le finestre rimaste su uno schermo scollegato.
+// poll (1 Hz): saves moves made by hand, follows the size and
+// recovers windows left on a disconnected screen.
 func (o *outputs) poll() {
 	old := o.screens
 	o.refreshScreens()
@@ -508,7 +508,7 @@ func (o *outputs) poll() {
 	}
 }
 
-// bringAllHere porta tutte le finestre aperte sullo schermo dell'app.
+// bringAllHere brings all open windows to the app's screen.
 func (o *outputs) bringAllHere() {
 	for _, w := range o.wins {
 		if w.open {
@@ -517,7 +517,7 @@ func (o *outputs) bringAllHere() {
 	}
 }
 
-// identify mostra nome e schermo su ogni finestra aperta.
+// identify shows name and screen on every open window.
 func (o *outputs) identify() {
 	for _, w := range o.wins {
 		if !w.open {
@@ -534,7 +534,7 @@ func (o *outputs) identify() {
 	}
 }
 
-// add crea una nuova finestra di uscita e la apre.
+// add creates a new output window and opens it.
 func (o *outputs) add() {
 	n := len(o.m.snap.Show.Settings.VideoOutputs) + 1
 	if o.m.exec(core.AddVideoOutput{Name: fmt.Sprintf(i18n.T("outputs.default_name"), n)}) {
@@ -547,7 +547,7 @@ func (o *outputs) add() {
 	}
 }
 
-// duplicate crea uno specchio della finestra id e lo apre.
+// duplicate creates a mirror of window id and opens it.
 func (o *outputs) duplicate(id string) {
 	before := map[string]bool{}
 	for _, d := range o.m.snap.Show.Settings.VideoOutputs {
@@ -564,7 +564,7 @@ func (o *outputs) duplicate(id string) {
 	}
 }
 
-// statusText è il testo per la barra di stato ("" se il video va o non serve).
+// statusText is the text for the status bar ("" if video works or is not needed).
 func (o *outputs) statusText() string {
 	if o.vlcErr == nil || len(o.m.snap.Show.Settings.VideoOutputs) == 0 {
 		return ""
@@ -572,10 +572,10 @@ func (o *outputs) statusText() string {
 	return i18n.T("status.video_unavailable")
 }
 
-// ---------------------------------------------------------------- superficie
+// ---------------------------------------------------------------- surface
 
-// outputSurface è il contenuto della finestra: lo sfondo (nero o immagine),
-// sotto il video di libVLC, e la scritta di "Identifica".
+// outputSurface is the content of the window: the background (black or image),
+// under libVLC's video, and the "Identify" text.
 type outputSurface struct {
 	widget.BaseWidget
 	w        *outputWindow
@@ -644,8 +644,8 @@ func (s *outputSurface) identify(text string) {
 	})
 }
 
-// Resize segue la finestra: la vista del video è in frazioni della finestra
-// e va ricalcolata subito, non al controllo delle dimensioni (1 Hz).
+// Resize follows the window: the video view is in fractions of the window
+// and must be recomputed immediately, not at the size check (1 Hz).
 func (s *outputSurface) Resize(size fyne.Size) {
 	s.BaseWidget.Resize(size)
 	if s.w.view != nil {
@@ -653,9 +653,9 @@ func (s *outputSurface) Resize(size fyne.Size) {
 	}
 }
 
-// uiView porta sul thread della UI le chiamate del gestore dei visivi alla
-// vista nativa: AppKit, Win32 e Xlib vanno usati da lì, e il gestore non
-// deve aspettare la UI (vedi video.Manager).
+// uiView moves the visual manager's calls to the native view onto the UI
+// thread: AppKit, Win32 and Xlib must be used from there, and the manager must not
+// wait for the UI (see video.Manager).
 type uiView struct{ v *winctl.VideoView }
 
 func (u uiView) Handle() uintptr            { return u.v.Handle() }
@@ -666,13 +666,13 @@ func (u uiView) SetOpacity(a float64)       { fyne.Do(func() { u.v.SetOpacity(a)
 func (u uiView) Handle2() uintptr           { return u.v.Handle2() }
 func (u uiView) SetOpacity2(a float64)      { fyne.Do(func() { u.v.SetOpacity2(a) }) }
 
-// DoubleTapped alterna tutto schermo e finestra.
+// DoubleTapped toggles fullscreen and windowed.
 func (s *outputSurface) DoubleTapped(*fyne.PointEvent) { s.w.setFullscreen(!s.w.full) }
 
-// Tapped implementa fyne.Tappable (necessario per il doppio click).
+// Tapped implements fyne.Tappable (needed for the double click).
 func (s *outputSurface) Tapped(*fyne.PointEvent) {}
 
-// TappedSecondary apre il menu della finestra.
+// TappedSecondary opens the window menu.
 func (s *outputSurface) TappedSecondary(e *fyne.PointEvent) {
 	menu := s.w.o.menuFor(s.w.id)
 	if s.w.win == nil {
@@ -681,16 +681,16 @@ func (s *outputSurface) TappedSecondary(e *fyne.PointEvent) {
 	widget.ShowPopUpMenuAtPosition(menu, s.w.win.Canvas(), e.AbsolutePosition)
 }
 
-// MouseMoved implementa desktop.Hoverable (per nascondere il cursore).
+// MouseMoved implements desktop.Hoverable (to hide the cursor).
 func (s *outputSurface) MouseMoved(*desktop.MouseEvent) { s.lastMove = time.Now() }
 
-// MouseIn implementa desktop.Hoverable.
+// MouseIn implements desktop.Hoverable.
 func (s *outputSurface) MouseIn(*desktop.MouseEvent) { s.lastMove = time.Now() }
 
-// MouseOut implementa desktop.Hoverable.
+// MouseOut implements desktop.Hoverable.
 func (s *outputSurface) MouseOut() {}
 
-// Cursor nasconde il cursore dopo 2 s di inattività.
+// Cursor hides the cursor after 2 s of inactivity.
 func (s *outputSurface) Cursor() desktop.Cursor {
 	if time.Since(s.lastMove) > cursorHideAfter {
 		return desktop.HiddenCursor
@@ -698,7 +698,7 @@ func (s *outputSurface) Cursor() desktop.Cursor {
 	return desktop.DefaultCursor
 }
 
-// menuFor è il menu di una finestra (click destro e pannello).
+// menuFor is the menu of a window (right click and panel).
 func (o *outputs) menuFor(id string) *fyne.Menu {
 	w := o.wins[id]
 	def := o.def(id)
@@ -739,8 +739,8 @@ func (o *outputs) menuFor(id string) *fyne.Menu {
 	)
 }
 
-// updateLatency comunica al gestore dei visivi il ritardo dell'uscita audio:
-// circa due buffer (quello in riproduzione e quello in coda nel driver).
+// updateLatency tells the visual manager the audio output delay:
+// about two buffers (the one playing and the one queued in the driver).
 func (o *outputs) updateLatency() {
 	if _, rate, buffer, ok := o.m.audio.Status(); ok && rate > 0 {
 		o.mgr.SetLatency(2 * float64(buffer) / float64(rate))

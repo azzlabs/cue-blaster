@@ -19,11 +19,11 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Larghezze delle colonne della lista (0 = colonna flessibile).
+// Widths of the list columns (0 = flexible column).
 var cueColumns = []float32{28, 48, 0, 64, 56, 60, 44, 44, 60}
 
-// columnsLayout dispone gli oggetti in colonne a larghezza fissa; la colonna
-// con larghezza 0 prende lo spazio rimanente.
+// columnsLayout lays out the objects in fixed-width columns; the column
+// with width 0 takes the remaining space.
 type columnsLayout struct{ widths []float32 }
 
 func (l columnsLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
@@ -56,8 +56,8 @@ func (l columnsLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 	return fyne.NewSize(w+80, h)
 }
 
-// fractionLayout dimensiona il primo oggetto a una frazione della larghezza
-// (barra di avanzamento dietro al nome).
+// fractionLayout sizes the first object to a fraction of the width
+// (progress bar behind the name).
 type fractionLayout struct{ fraction *float32 }
 
 func (l fractionLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
@@ -68,7 +68,7 @@ func (l fractionLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 }
 func (l fractionLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.NewSize(0, 0) }
 
-// ---------------------------------------------------------------- lista
+// ---------------------------------------------------------------- list
 
 type cueList struct {
 	m           *MainWindow
@@ -108,7 +108,7 @@ func newCueList(m *MainWindow) *cueList {
 			o.(*cueRow).bind(c.Cues[i])
 		},
 	)
-	l.list.HideSeparators = true // li disegnano le righe, sotto la barra delle catene
+	l.list.HideSeparators = true // the rows draw them, below the chain bar
 
 	headCells := []fyne.CanvasObject{
 		colHeader(""), colHeader(i18n.T("cues.col.number")), colHeader(i18n.T("cues.col.name")),
@@ -155,19 +155,19 @@ func (l *cueList) updateLive() {
 
 func (l *cueList) scrollTo(i int) { l.list.ScrollTo(i) }
 
-// ---------------------------------------------------------------- riga
+// ---------------------------------------------------------------- row
 
 type cueRow struct {
 	widget.BaseWidget
 	l        *cueList
 	cueID    string
 	bg       *canvas.Rectangle
-	border   *canvas.Rectangle // bordo del playhead
+	border   *canvas.Rectangle // playhead border
 	progress *canvas.Rectangle
 	bar      *fyne.Container
 	fraction float32
 	status   *widget.Label
-	phones   *widget.Icon // la cue suona in cuffia
+	phones   *widget.Icon // the cue is playing in phones
 	number   *widget.Label
 	name     *widget.Label
 	kind     *widget.Icon
@@ -177,9 +177,9 @@ type cueRow struct {
 	fadeIn   *widget.Label
 	fadeOut  *widget.Label
 	follow   *widget.Label
-	chain    *canvas.Rectangle // barra della catena nel margine sinistro
+	chain    *canvas.Rectangle // chain bar in the left margin
 	chainPos chainPos
-	sep      *canvas.Rectangle // separatore sotto la riga
+	sep      *canvas.Rectangle // separator below the row
 	content  fyne.CanvasObject
 	wasLive  bool
 	color    string
@@ -251,7 +251,7 @@ func (r *cueRow) bind(q *show.Cue) {
 		d, ok = q.SlideshowDuration(r.l.m.snap.Slides[q.ID])
 	}
 	switch {
-	case q.IsMIDI(): // il messaggio al posto della durata
+	case q.IsMIDI(): // the message in place of the duration
 		r.duration.SetText(q.MIDIOut.Describe())
 	case ok:
 		r.duration.SetText(formatTime(d))
@@ -260,7 +260,7 @@ func (r *cueRow) bind(q *show.Cue) {
 	default:
 		r.duration.SetText("—")
 	}
-	r.volume.SetText(formatVolume(q.VolumeDB)) // il livellamento è nell'inspector
+	r.volume.SetText(formatVolume(q.VolumeDB)) // leveling is in the inspector
 	if q.IsMIDI() {
 		r.volume.SetText("")
 	}
@@ -273,7 +273,7 @@ func (r *cueRow) bind(q *show.Cue) {
 	r.updateLive()
 }
 
-// applyStyle colora la riga secondo selezione e stato.
+// applyStyle colors the row according to selection and state.
 func (r *cueRow) applyStyle() {
 	m := r.l.m
 	status := m.snap.Status[r.cueID]
@@ -295,7 +295,7 @@ func (r *cueRow) applyStyle() {
 		r.bg.FillColor = color.Transparent
 	}
 	r.bg.Refresh()
-	if r.sep != nil { // il tema può essere cambiato
+	if r.sep != nil { // the theme may have changed
 		r.sep.FillColor = theme.Color(theme.ColorNameSeparator)
 		r.sep.Refresh()
 	}
@@ -334,7 +334,7 @@ func (r *cueRow) applyStyle() {
 	r.status.Refresh()
 }
 
-// updateLive aggiorna la barra di avanzamento della cue, se è attiva.
+// updateLive updates the cue's progress bar, if it is active.
 func (r *cueRow) updateLive() {
 	a, live := r.l.m.live[r.cueID]
 	if !live {
@@ -358,19 +358,19 @@ func (r *cueRow) updateLive() {
 	} else {
 		r.progress.FillColor = withAlpha(ColorPlaying, 0x40)
 	}
-	r.bar.Refresh() // rifà il layout della barra con la nuova frazione
+	r.bar.Refresh() // redo the bar layout with the new fraction
 }
 
-// MouseDown seleziona subito: Tapped arriverebbe solo dopo l'attesa del
-// doppio click (~300 ms), perché la riga gestisce anche DoubleTapped.
+// MouseDown selects immediately: Tapped would arrive only after the
+// double-click wait (~300 ms), because the row also handles DoubleTapped.
 func (r *cueRow) MouseDown(e *desktop.MouseEvent) {
 	m := r.l.m
-	m.shift = e.Modifier&fyne.KeyModifierShift != 0 // riallinea lo Shift seguito a mano
+	m.shift = e.Modifier&fyne.KeyModifierShift != 0 // realign the hand-tracked Shift
 	if e.Button != desktop.MouseButtonPrimary || r.cueID == "" {
 		return
 	}
-	m.win.Canvas().Unfocus()                        // i tasti tornano alla lista
-	if e.Position.X < cueColumns[0]*uiScaleFactor { // click sul margine: playhead qui
+	m.win.Canvas().Unfocus()                        // keys go back to the list
+	if e.Position.X < cueColumns[0]*uiScaleFactor { // click on the margin: playhead here
 		m.exec(core.SetPlayhead{CollectionID: m.colID, CueID: r.cueID})
 		return
 	}
@@ -382,7 +382,7 @@ func (r *cueRow) Tapped(*fyne.PointEvent) {}
 
 func (r *cueRow) DoubleTapped(e *fyne.PointEvent) {
 	if e.Position.X < cueColumns[0]*uiScaleFactor && r.chainPos != chainNone {
-		r.l.m.selectChain(r.cueID) // doppio click sulla barra della catena
+		r.l.m.selectChain(r.cueID) // double click on the chain bar
 		return
 	}
 	r.l.m.selectCue(r.cueID)
@@ -392,7 +392,7 @@ func (r *cueRow) DoubleTapped(e *fyne.PointEvent) {
 func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	m := r.l.m
 	m.win.Canvas().Unfocus()
-	if !m.sel[r.cueID] { // il tasto destro su una cue fuori selezione la seleziona
+	if !m.sel[r.cueID] { // a right click on a cue outside the selection selects it
 		m.selectCue(r.cueID)
 	}
 	id := r.cueID
@@ -427,9 +427,9 @@ func (r *cueRow) TappedSecondary(e *fyne.PointEvent) {
 	widget.ShowPopUpMenuAtPosition(menu, m.win.Canvas(), e.AbsolutePosition)
 }
 
-// ---------------------------------------------------------------- catene
+// ---------------------------------------------------------------- chains
 
-// chainPos è la posizione di una cue nella sua catena (vedi
+// chainPos is the position of a cue in its chain (see
 // specs/04-cues-and-playback.md#chains).
 type chainPos int
 
@@ -440,8 +440,8 @@ const (
 	chainLast
 )
 
-// chainBounds restituisce gli indici della prima e dell'ultima cue della
-// catena che contiene la cue i (first == last: nessuna catena).
+// chainBounds returns the indexes of the first and last cue of the
+// chain containing cue i (first == last: no chain).
 func chainBounds(cues []*show.Cue, i int) (first, last int) {
 	first, last = i, i
 	for first > 0 && cues[first-1].Follows() {
@@ -483,15 +483,15 @@ func (r *cueRow) bindChain(q *show.Cue) {
 	r.chain.Refresh()
 }
 
-// chainLayout disegna la barra della catena a sinistra della riga: dalla metà
-// in giù sulla prima cue, piena in mezzo, fino a metà sull'ultima.
+// chainLayout draws the chain bar on the left of the row: from the middle
+// down on the first cue, full in between, down to the middle on the last.
 type chainLayout struct{ pos *chainPos }
 
 func (l chainLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 	w := 4 * uiScaleFactor
 	x := 3 * uiScaleFactor
-	// La barra esce dalla riga di quanto basta a coprire lo spazio tra le
-	// righe della lista, così la catena resta continua.
+	// The bar extends beyond the row just enough to cover the space between the
+	// list rows, so the chain stays continuous.
 	gap := theme.Padding()
 	top, bottom := -gap, size.Height+gap
 	switch *l.pos {
@@ -508,8 +508,8 @@ func (l chainLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 
 func (chainLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.Size{} }
 
-// separatorLayout mette il separatore nello spazio sotto la riga, come quelli
-// della lista (nascosti perché verrebbero disegnati sopra la barra).
+// separatorLayout puts the separator in the space below the row, like those
+// of the list (hidden because they would be drawn over the bar).
 type separatorLayout struct{}
 
 func (separatorLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
@@ -522,8 +522,8 @@ func (separatorLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
 
 func (separatorLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.Size{} }
 
-// followText è l'indicatore della concatenazione in lista: ↓ dopo la fine
-// (con l'anticipo), ⇉ insieme (con il ritardo).
+// followText is the chaining indicator in the list: ↓ after the end
+// (with the overlap), ⇉ together (with the delay).
 func followText(q *show.Cue) string {
 	switch q.Follow {
 	case show.FollowAfter:
@@ -540,7 +540,7 @@ func followText(q *show.Cue) string {
 	return ""
 }
 
-// selectChain seleziona tutta la catena della cue id.
+// selectChain selects the whole chain of cue id.
 func (m *MainWindow) selectChain(id string) {
 	_, col, i := m.snap.Show.FindCue(id)
 	if col == nil {
@@ -555,16 +555,16 @@ func (m *MainWindow) selectChain(id string) {
 	m.selectionChanged()
 }
 
-// ---------------------------------------------------------------- formattazione
+// ---------------------------------------------------------------- formatting
 
 func withAlpha(c color.NRGBA, a uint8) color.NRGBA { c.A = a; return c }
 
-// effectiveLUFS è il loudness che si sentirà: quello misurato più volume e
-// livellamento ("…" in analisi, "—" se non misurato, vuoto senza audio). Con
-// EQ o compressore attivi vale la misura fatta attraverso l'elaborazione al
-// livellamento, più il volume; se l'elaborazione è cambiata da allora (o la
-// cue non è stata livellata con l'elaborazione) è "—" fino al prossimo
-// livellamento.
+// effectiveLUFS is the loudness that will be heard: the measured one plus volume and
+// leveling ("…" while analyzing, "—" if not measured, empty without audio). With
+// EQ or compressor on, the measurement made through the processing at
+// leveling time applies, plus the volume; if the processing has changed since then (or the
+// cue was not leveled with processing) it is "—" until the next
+// leveling.
 func effectiveLUFS(q *show.Cue, analyzing bool) string {
 	switch {
 	case !q.HasAudioTrack():
@@ -586,7 +586,7 @@ func effectiveLUFS(q *show.Cue, analyzing bool) string {
 	return formatSigned(*q.Analysis.IntegratedLUFS+q.GainDB(), 1, false)
 }
 
-// formatTime: m:ss (o h:mm:ss).
+// formatTime: m:ss (or h:mm:ss).
 func formatTime(sec float64) string {
 	if sec < 0 {
 		sec = 0

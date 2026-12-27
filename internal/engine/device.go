@@ -10,19 +10,19 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// DeviceInfo descrive un dispositivo di uscita.
+// DeviceInfo describes an output device.
 type DeviceInfo struct {
-	ID      string // identificativo di miniaudio (stringa esadecimale)
+	ID      string // miniaudio identifier (hex string)
 	Name    string
 	Default bool
 }
 
-// System incapsula il contesto di miniaudio. Ne serve uno per processo.
+// System wraps the miniaudio context. One is needed per process.
 type System struct {
 	ctx *malgo.AllocatedContext
 }
 
-// NewSystem inizializza il backend audio del sistema operativo.
+// NewSystem initializes the operating system's audio backend.
 func NewSystem() (*System, error) {
 	ctx, err := malgo.InitContext(nil, malgo.ContextConfig{}, nil)
 	if err != nil {
@@ -31,7 +31,7 @@ func NewSystem() (*System, error) {
 	return &System{ctx: ctx}, nil
 }
 
-// Close libera il contesto. Le uscite vanno chiuse prima.
+// Close frees the context. Outputs must be closed first.
 func (s *System) Close() {
 	if s.ctx != nil {
 		_ = s.ctx.Uninit()
@@ -40,7 +40,7 @@ func (s *System) Close() {
 	}
 }
 
-// PlaybackDevices elenca i dispositivi di uscita.
+// PlaybackDevices lists the output devices.
 func (s *System) PlaybackDevices() ([]DeviceInfo, error) {
 	infos, err := s.ctx.Devices(malgo.Playback)
 	if err != nil {
@@ -53,14 +53,14 @@ func (s *System) PlaybackDevices() ([]DeviceInfo, error) {
 	return out, nil
 }
 
-// OutputConfig configura l'apertura di un'uscita.
+// OutputConfig configures opening an output.
 type OutputConfig struct {
-	DeviceID     string // vuoto = dispositivo predefinito
-	BufferFrames int    // dimensione del periodo; 0 = 1024
-	SampleRate   int    // 0 = frequenza nativa del dispositivo
+	DeviceID     string // empty = default device
+	BufferFrames int    // period size; 0 = 1024
+	SampleRate   int    // 0 = native device sample rate
 }
 
-// Output è un'uscita audio aperta su un dispositivo, con il suo bus.
+// Output is an audio output open on a device, with its bus.
 type Output struct {
 	dev        *malgo.Device
 	bus        *Bus
@@ -70,13 +70,13 @@ type Output struct {
 	stats      callbackStats
 }
 
-// Stats restituisce le statistiche delle chiamate del driver dall'apertura.
+// Stats returns the driver call statistics since opening.
 func (o *Output) Stats() Stats { return o.stats.snapshot() }
 
-// ErrNoDevice indica che il dispositivo richiesto non esiste.
+// ErrNoDevice reports that the requested device does not exist.
 var ErrNoDevice = i18n.NewError("err.no_device")
 
-// OpenOutput apre e avvia un'uscita stereo float32.
+// OpenOutput opens and starts a float32 stereo output.
 func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 	if cfg.BufferFrames <= 0 {
 		cfg.BufferFrames = 1024
@@ -113,7 +113,7 @@ func (s *System) OpenOutput(cfg OutputConfig) (*Output, error) {
 	}
 
 	o := &Output{name: name, buffer: cfg.BufferFrames, deviceLost: make(chan struct{}, 1)}
-	var bus *Bus // impostato dopo InitDevice, quando si conosce la frequenza
+	var bus *Bus // set after InitDevice, when the sample rate is known
 
 	callbacks := malgo.DeviceCallbacks{
 		Data: func(out, _ []byte, frames uint32) {
@@ -165,17 +165,17 @@ func defaultDeviceName(s *System) string {
 	return "predefinito"
 }
 
-// Bus restituisce il bus dell'uscita.
+// Bus returns the output's bus.
 func (o *Output) Bus() *Bus { return o.bus }
 
-// Name restituisce il nome del dispositivo.
+// Name returns the device name.
 func (o *Output) Name() string { return o.name }
 
-// SampleRate restituisce la frequenza di lavoro.
+// SampleRate returns the working sample rate.
 func (o *Output) SampleRate() int { return o.bus.SampleRate() }
 
-// Internal descrive il formato con cui miniaudio parla al dispositivo
-// (diagnostica: se differisce dal nostro, miniaudio converte).
+// Internal describes the format miniaudio uses to talk to the device
+// (diagnostics: if it differs from ours, miniaudio converts).
 func (o *Output) Internal() string {
 	if o.dev == nil {
 		return ""
@@ -184,14 +184,14 @@ func (o *Output) Internal() string {
 		o.dev.PlaybackInternalChannels(), o.dev.PlaybackInternalFormat())
 }
 
-// BufferFrames restituisce la dimensione del periodo richiesta.
+// BufferFrames returns the requested period size.
 func (o *Output) BufferFrames() int { return o.buffer }
 
-// Stopped riceve un valore quando il dispositivo si ferma da solo
-// (es. scheda USB scollegata) o viene chiuso.
+// Stopped receives a value when the device stops by itself
+// (e.g. USB interface unplugged) or is closed.
 func (o *Output) Stopped() <-chan struct{} { return o.deviceLost }
 
-// Close ferma e libera il dispositivo.
+// Close stops and frees the device.
 func (o *Output) Close() {
 	if o.dev != nil {
 		_ = o.dev.Stop()

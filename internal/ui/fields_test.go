@@ -66,8 +66,8 @@ func TestEffectiveLUFS(t *testing.T) {
 		t.Fatalf("in analisi: %q", got)
 	}
 
-	// Con l'EQ acceso vale la misura attraverso l'elaborazione, finché
-	// l'elaborazione non cambia.
+	// With the EQ on, the measurement through the processing applies, as long as
+	// the processing does not change.
 	q.EQ = &show.EQ{Enabled: true, GainsDB: [10]float64{3}}
 	if got := effectiveLUFS(q, false); got != "—" {
 		t.Fatalf("EQ senza livellamento con elaborazione: %q", got)
@@ -85,7 +85,7 @@ func TestEffectiveLUFS(t *testing.T) {
 		t.Fatalf("EQ spento: %q", got)
 	}
 
-	q.Start = 1 // misura vecchia
+	q.Start = 1 // stale measurement
 	if got := effectiveLUFS(q, false); got != "—" {
 		t.Fatalf("non misurata: %q", got)
 	}

@@ -14,12 +14,12 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Modifiche al modello come operazioni invertibili (vedi
-// specs/09-network.md#preparation-in-v1): ogni operazione applicata
-// restituisce la propria inversa, che va nella pila di annulla. Annullare
-// applica l'inversa e ne ricava l'operazione da mettere nella pila di ripeti.
+// Model edits as invertible operations (see
+// specs/09-network.md#preparation-in-v1): every applied operation
+// returns its own inverse, which goes onto the undo stack. Undoing
+// applies the inverse and derives from it the operation to push onto the redo stack.
 
-// ErrInvalid indica un valore non accettabile per un campo.
+// ErrInvalid reports an unacceptable value for a field.
 var ErrInvalid = i18n.NewError("err.invalid")
 
 const (
@@ -29,12 +29,12 @@ const (
 )
 
 type op interface {
-	apply(c *Core) (inverse op, err error) // con c.mu bloccato
+	apply(c *Core) (inverse op, err error) // with c.mu locked
 }
 
 type historyEntry struct {
 	inv op
-	key string // modifiche con la stessa chiave ravvicinate = un solo passo
+	key string // close-together edits with the same key = a single step
 	at  time.Time
 }
 
@@ -44,7 +44,7 @@ type history struct {
 
 func (h *history) clear() { h.undo, h.redo = nil, nil }
 
-// doLocked applica un'operazione e la registra per l'annullamento.
+// doLocked applies an operation and records it for undo.
 func (c *Core) doLocked(o op, key string) error {
 	inv, err := o.apply(c)
 	if err != nil {
@@ -53,7 +53,7 @@ func (c *Core) doLocked(o op, key string) error {
 	now := time.Now()
 	h := &c.hist
 	if n := len(h.undo); key != "" && n > 0 && h.undo[n-1].key == key && now.Sub(h.undo[n-1].at) < coalesceAfter {
-		h.undo[n-1].at = now // resta l'inversa più vecchia: si torna a prima della serie
+		h.undo[n-1].at = now // the oldest inverse remains: undo goes back to before the series
 	} else {
 		h.undo = append(h.undo, historyEntry{inv: inv, key: key, at: now})
 		if len(h.undo) > historyLimit {
@@ -86,10 +86,10 @@ func (c *Core) undoLocked(redo bool) error {
 	return nil
 }
 
-// ---------------------------------------------------------------- gruppo
+// ---------------------------------------------------------------- group
 
-// opGroup applica più operazioni in ordine; l'inversa le annulla al
-// contrario. Se una fallisce, quelle già fatte vengono annullate.
+// opGroup applies several operations in order; the inverse undoes them in
+// reverse. If one fails, those already done are undone.
 type opGroup []op
 
 func (g opGroup) apply(c *Core) (op, error) {
@@ -108,7 +108,7 @@ func (g opGroup) apply(c *Core) (op, error) {
 	return inv, nil
 }
 
-// ---------------------------------------------------------------- campi delle cue
+// ---------------------------------------------------------------- cue fields
 
 type opSetCue struct {
 	id string
@@ -174,7 +174,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		return nil, ErrNotFound
 	}
 	f := o.f
-	// Inizio e fine vanno controllati insieme ai valori attuali.
+	// Start and end must be checked together with the current values.
 	start, end := q.Start, q.EndSeconds()
 	if f.Start != nil {
 		start = *f.Start
@@ -216,7 +216,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 			path := *f.AudioFile
 			q.AudioFile, q.Analysis = &path, nil
 			if path == "" {
-				q.AudioFile = nil // resta il visivo
+				q.AudioFile = nil // the visual remains
 			}
 		}
 	}
@@ -252,7 +252,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 		inv.TriggerMode = &old
 		q.TriggerMode = *f.TriggerMode
 		if q.TriggerMode == show.TriggerRestart {
-			q.TriggerMode = "" // il default non si scrive nel file
+			q.TriggerMode = "" // the default is not written to the file
 		}
 	}
 	if f.MIDITrigger != nil || f.ClearTrigger {
@@ -305,7 +305,7 @@ func (o opSetCue) apply(c *Core) (op, error) {
 	return opSetCue{id: o.id, f: inv}, nil
 }
 
-// fieldsKey descrive quali campi cambiano (per accorpare le modifiche).
+// fieldsKey describes which fields change (to merge edits).
 func fieldsKey(ids []string, f CueFields) string {
 	var b strings.Builder
 	b.WriteString("set:")
@@ -351,8 +351,8 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	for _, id := range x.IDs {
 		g = append(g, opSetCue{id: id, f: x.Fields})
 	}
-	// Coalescenza solo per i campi a regolazione continua: un cambio di
-	// colore o di file resta un passo a sé.
+	// Coalescing only for continuously adjusted fields: a change of
+	// color or file stays a step of its own.
 	key := ""
 	f := x.Fields
 	if f.AudioFile == nil && f.Color == nil && f.Loop == nil && f.FadeOutAtEnd == nil && f.FadeCurve == nil &&
@@ -364,11 +364,11 @@ func (c *Core) updateCuesLocked(x UpdateCues) error {
 	return c.doLocked(g, key)
 }
 
-// ---------------------------------------------------------------- inserimento e rimozione di cue
+// ---------------------------------------------------------------- cue insertion and removal
 
 type opInsertCues struct {
 	colID string
-	index int // -1 = in fondo
+	index int // -1 = at the end
 	cues  []*show.Cue
 }
 
@@ -409,15 +409,15 @@ func (o opDeleteCues) apply(c *Core) (op, error) {
 		inv = append(inv, opInsertCues{colID: col.ID, index: i, cues: []*show.Cue{q.Clone()}})
 		col.Cues = slices.Delete(col.Cues, i, i+1)
 	}
-	slices.Reverse(inv) // si reinseriscono al contrario, così gli indici tornano giusti
+	slices.Reverse(inv) // they are reinserted in reverse, so the indexes come back right
 	return inv, nil
 }
 
-// ---------------------------------------------------------------- spostamenti
+// ---------------------------------------------------------------- moves
 
 type opMoveCue struct {
 	id, colID string
-	index     int // posizione dopo averla tolta dalla collezione di origine
+	index     int // position after removing it from the source collection
 }
 
 func (o opMoveCue) apply(c *Core) (op, error) {
@@ -466,7 +466,7 @@ func (c *Core) moveCuesLocked(ids []string, delta int) error {
 	return c.doLocked(g, "")
 }
 
-// ---------------------------------------------------------------- collezioni
+// ---------------------------------------------------------------- collections
 
 type opInsertCollection struct {
 	index int
@@ -541,7 +541,7 @@ func (o opMoveCollection) apply(c *Core) (op, error) {
 	return opMoveCollection{id: o.id, index: i}, nil
 }
 
-// ---------------------------------------------------------------- incolla
+// ---------------------------------------------------------------- paste
 
 func (c *Core) pasteCuesLocked(x PasteCues) error {
 	col, _ := c.show.Collection(x.CollectionID)
@@ -554,8 +554,8 @@ func (c *Core) pasteCuesLocked(x PasteCues) error {
 			at = i + 1
 		}
 	}
-	// I numeri liberi si calcolano su una collezione di prova che cresce
-	// man mano, così due cue incollate insieme non prendono lo stesso numero.
+	// Free numbers are computed on a scratch collection that grows
+	// as we go, so two cues pasted together do not take the same number.
 	probe := &show.Collection{Cues: slices.Clone(col.Cues)}
 	cues := make([]*show.Cue, 0, len(x.Cues))
 	for i := range x.Cues {
@@ -580,7 +580,7 @@ func (c *Core) idInUseLocked(id string) bool {
 	return q != nil
 }
 
-// ---------------------------------------------------------------- impostazioni dello show
+// ---------------------------------------------------------------- show settings
 
 type opSetSettings struct{ f ShowSettingsFields }
 
@@ -609,7 +609,7 @@ func (o opSetSettings) apply(c *Core) (op, error) {
 	return inv, nil
 }
 
-// opSetPresets sostituisce i preset dello show (compressore o EQ).
+// opSetPresets replaces the show presets (compressor or EQ).
 type opSetPresets struct {
 	comp *[]show.CompPreset
 	eq   *[]show.EQPreset

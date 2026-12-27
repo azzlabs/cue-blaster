@@ -15,32 +15,32 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Controllo esterno: MIDI e OSC (vedi specs/10-external-control.md).
+// External control: MIDI and OSC (see specs/10-external-control.md).
 
-// Preferenze del controllo esterno.
+// External control preferences.
 const (
 	prefMIDIEnabled  = "control.midi.enabled"
-	prefMIDIExcluded = "control.midi.excluded" // JSON: nomi degli ingressi esclusi
-	prefMIDIBindings = "control.midi.bindings" // JSON: azione → messaggio
-	prefMIDIOutput   = "control.midi.output"   // nome dell'uscita delle cue MIDI ("" = nessuna)
+	prefMIDIExcluded = "control.midi.excluded" // JSON: names of the excluded inputs
+	prefMIDIBindings = "control.midi.bindings" // JSON: action → message
+	prefMIDIOutput   = "control.midi.output"   // name of the output for MIDI cues ("" = none)
 	prefOSCEnabled   = "control.osc.enabled"
 	prefOSCPort      = "control.osc.port"
 	prefOSCLocal     = "control.osc.local_only"
 )
 
-// external tiene router, ingressi MIDI e server OSC.
+// external holds router, MIDI inputs and OSC server.
 type external struct {
 	m      *MainWindow
 	router *control.Router
 	midi   *control.MIDIInputs
-	out    *control.MIDIOutput // uscita delle cue MIDI (M11g)
+	out    *control.MIDIOutput // output for MIDI cues (M11g)
 	osc    *control.OSCServer
 	oscErr error
 
 	midiLabel, oscLabel *widget.Label
 }
 
-// extHost è l'app vista dal router: le azioni vanno sul thread della UI.
+// extHost is the app as seen by the router: actions go to the UI thread.
 type extHost struct{ m *MainWindow }
 
 func (h extHost) Action(id string, v float64) {
@@ -76,7 +76,7 @@ func (h extHost) SelectCollection(id string) {
 	})
 }
 
-// stepCollection passa alla collezione precedente o successiva.
+// stepCollection switches to the previous or next collection.
 func (m *MainWindow) stepCollection(delta int) {
 	cols := m.snap.Show.Collections
 	_, i := m.snap.Show.Collection(m.colID)
@@ -85,7 +85,7 @@ func (m *MainWindow) stepCollection(delta int) {
 	}
 }
 
-// startExternal avvia il controllo esterno secondo le preferenze.
+// startExternal starts external control according to the preferences.
 func (m *MainWindow) startExternal() {
 	x := &external{m: m}
 	x.router = control.NewRouter(m.core, extHost{m})
@@ -133,7 +133,7 @@ func (x *external) excluded() []string {
 	return out
 }
 
-// applyMIDI riallinea gli ingressi MIDI alle preferenze.
+// applyMIDI realigns the MIDI inputs with the preferences.
 func (x *external) applyMIDI() {
 	p := x.m.app.Preferences()
 	on := p.BoolWithFallback(prefMIDIEnabled, true)
@@ -142,7 +142,7 @@ func (x *external) applyMIDI() {
 	showIf(x.midiLabel, on)
 }
 
-// applyOSC (ri)apre il server OSC secondo le preferenze.
+// applyOSC (re)opens the OSC server according to the preferences.
 func (x *external) applyOSC() {
 	p := x.m.app.Preferences()
 	if x.osc != nil {
@@ -166,8 +166,8 @@ func (x *external) applyOSC() {
 	slog.Info("OSC in ascolto", "port", port)
 }
 
-// updateActivity accende brevemente gli indicatori MIDI/OSC della barra di
-// stato a ogni messaggio (chiamata a ~30 Hz).
+// updateActivity briefly lights up the MIDI/OSC indicators of the status
+// bar at every message (called at ~30 Hz).
 func (x *external) updateActivity(now time.Time) {
 	midi, osc := x.router.Activity()
 	set := func(l *widget.Label, last time.Time, failed bool) {
@@ -187,8 +187,8 @@ func (x *external) updateActivity(now time.Time) {
 	set(x.oscLabel, osc, x.oscErr != nil)
 }
 
-// learnTrigger chiede il prossimo messaggio MIDI per la cue id (Impara
-// nell'inspector); done viene chiamata sul thread della UI.
+// learnTrigger asks for the next MIDI message for cue id (Learn
+// in the inspector); done is called on the UI thread.
 func (m *MainWindow) learnTrigger(id string, done func()) {
 	m.ext.router.Learn(func(t show.MIDITrigger) {
 		fyne.Do(func() {

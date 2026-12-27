@@ -14,8 +14,8 @@ import (
 
 const td = "../../testdata"
 
-// newTestCore crea un nucleo con un motore vero ma senza dispositivo: i test
-// fanno avanzare il tempo chiamando render.
+// newTestCore creates a core with a real engine but no device: tests
+// advance time by calling render.
 func newTestCore(t *testing.T) (*Core, *engine.Engine) {
 	t.Helper()
 	eng := engine.New(48000)
@@ -29,7 +29,7 @@ func render(eng *engine.Engine, seconds float64) {
 	buf := make([]float32, 512*engine.Channels)
 	for range int(seconds * 48000 / 512) {
 		eng.Render(buf)
-		time.Sleep(50 * time.Microsecond) // lascia lavorare lettori e pump
+		time.Sleep(50 * time.Microsecond) // let readers and pump work
 	}
 }
 
@@ -46,10 +46,10 @@ func eventually(t *testing.T, what string, cond func() bool) {
 
 func firstCollection(c *Core) *show.Collection { return c.Snapshot().Show.Collections[0] }
 
-// waitReady aspetta che le cue siano pronte, cioè che la preparazione in
-// background sia finita. Prima di cancellare un file nei test serve: la
-// preparazione che finisce dopo rimetterebbe la cue "pronta", e su Windows
-// il file ancora aperto non si cancella.
+// waitReady waits until the cues are ready, i.e. until the background
+// preparation has finished. It is needed before deleting a file in tests: a
+// preparation finishing afterwards would mark the cue "ready" again, and on Windows
+// a file that is still open cannot be deleted.
 func waitReady(t *testing.T, c *Core, ids ...string) {
 	t.Helper()
 	eventually(t, "cue pronte", func() bool {
@@ -63,15 +63,15 @@ func waitReady(t *testing.T, c *Core, ids ...string) {
 	})
 }
 
-// removeFile cancella path, riprovando finché serve: su Windows un file
-// ancora aperto (dalla forma d'onda calcolata dopo la preparazione) non si
-// può cancellare.
+// removeFile deletes path, retrying as long as needed: on Windows a file
+// still open (by the waveform computed after preparation) cannot
+// be deleted.
 func removeFile(t *testing.T, path string) {
 	t.Helper()
 	eventually(t, "cancellazione di "+filepath.Base(path), func() bool { return os.Remove(path) == nil })
 }
 
-// removeAll è come removeFile per una cartella intera.
+// removeAll is like removeFile for a whole folder.
 func removeAll(t *testing.T, path string) {
 	t.Helper()
 	eventually(t, "cancellazione di "+filepath.Base(path), func() bool { return os.RemoveAll(path) == nil })
@@ -121,7 +121,7 @@ func TestAddFolderSortsAndPrepares(t *testing.T) {
 		t.Fatal("numerazione progressiva")
 	}
 
-	// La preparazione in background porta le cue a pronte (o errore per il file non audio).
+	// The background preparation brings the cues to ready (or error for the non-audio file).
 	eventually(t, "preparazione", func() bool {
 		s := c.Snapshot()
 		for _, q := range s.Show.Collections[0].Cues {
@@ -174,11 +174,11 @@ func TestToggleStartsAndStops(t *testing.T) {
 		t.Fatalf("stato live: %+v", live)
 	}
 
-	_ = c.Execute(ToggleCue{ID: id}) // stop con fade-out (2 s di default, ma la cue dura 1 s)
+	_ = c.Execute(ToggleCue{ID: id}) // stop with fade-out (2 s by default, but the cue lasts 1 s)
 	if c.Live()[0].State != engine.StateFadingOut {
 		t.Fatalf("dopo lo stop la cue è in fade-out, ho %v", c.Live()[0].State)
 	}
-	_ = c.Execute(ToggleCue{ID: id}) // in fade-out: stop secco
+	_ = c.Execute(ToggleCue{ID: id}) // fading out: hard stop
 	render(eng, 0.05)
 	eventually(t, "fine della cue", func() bool { return !c.Snapshot().Active[id] })
 }
@@ -224,7 +224,7 @@ func TestSaveAndReopenWithRelativePaths(t *testing.T) {
 	if err := c.Execute(SaveShow{}); !errors.Is(err, ErrNoPath) {
 		t.Fatalf("salvare uno show nuovo senza percorso: %v", err)
 	}
-	path := filepath.Join(dir, "spettacolo") // l'estensione viene aggiunta
+	path := filepath.Join(dir, "spettacolo") // the extension is added
 	if err := c.Execute(SaveShow{Path: path}); err != nil {
 		t.Fatal(err)
 	}
@@ -262,12 +262,12 @@ func TestCollectionsAndOrdering(t *testing.T) {
 	files := []string{filepath.Join(td, "tone-48k-mono.wav"), filepath.Join(td, "tone-48k-stereo.wav")}
 	_ = c.Execute(AddFiles{CollectionID: sala, Paths: files})
 	cues := c.Snapshot().Show.Collections[0].Cues
-	_ = c.Execute(MoveCue{ID: cues[1].ID, Delta: -5}) // oltre l'inizio: si ferma in cima
+	_ = c.Execute(MoveCue{ID: cues[1].ID, Delta: -5}) // past the start: it stops at the top
 	cues2 := c.Snapshot().Show.Collections[0].Cues
 	if cues2[0].ID != cues[1].ID {
 		t.Fatal("la cue va spostata in cima")
 	}
-	// Inserimento dopo una cue specifica.
+	// Insertion after a specific cue.
 	_ = c.Execute(AddFiles{CollectionID: sala, AfterCueID: cues2[0].ID, Paths: files[:1]})
 	if got := c.Snapshot().Show.Collections[0].Cues[1].Name; got != "tone-48k-mono" {
 		t.Fatalf("inserimento dopo la selezione: %s", got)
@@ -341,7 +341,7 @@ func TestSeekCue(t *testing.T) {
 	if len(live) != 1 || live[0].Position < 0.5 || live[0].Position > 0.6 {
 		t.Fatalf("posizione dopo il seek: %+v", live)
 	}
-	// Una cue ferma: nessun errore, nessun effetto.
+	// A stopped cue: no error, no effect.
 	if err := c.Execute(SeekCue{ID: "nessuna", Position: 1}); err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +384,7 @@ func TestExclusivity(t *testing.T) {
 	}})
 	cues := firstCollection(c).Cues
 	a, b, x := cues[0].ID, cues[1].ID, cues[2].ID
-	// Le cue nuove si fermano quando ne parte un'altra (default).
+	// New cues stop when another one starts (default).
 	if !cues[0].StopOnOtherStart || cues[0].StopOthers {
 		t.Fatalf("default dell'esclusività: %+v", cues[0])
 	}
@@ -396,7 +396,7 @@ func TestExclusivity(t *testing.T) {
 	if len(c.Live()) != 2 {
 		t.Fatal("senza esclusività due cue suonano insieme")
 	}
-	// x ferma tutte le altre.
+	// x stops all the others.
 	_ = c.Execute(UpdateCues{IDs: []string{x}, Fields: CueFields{StopOthers: &on}})
 	_ = c.Execute(ToggleCue{ID: x})
 	s := c.Snapshot()
@@ -408,7 +408,7 @@ func TestExclusivity(t *testing.T) {
 	_ = c.Execute(CutAll{})
 	render(eng, 0.05)
 	eventually(t, "tutto fermo", func() bool { return len(c.Snapshot().Active) == 0 })
-	// a con "si ferma se ne parte un'altra": parte b, a si ferma.
+	// a with "stops when another starts": b starts, a stops.
 	_ = c.Execute(UpdateCues{IDs: []string{a}, Fields: CueFields{StopOnOtherStart: &on}})
 	_ = c.Execute(UpdateCues{IDs: []string{x}, Fields: CueFields{StopOthers: &off, StopOnOtherStart: &off}})
 	_ = c.Execute(ToggleCue{ID: a})

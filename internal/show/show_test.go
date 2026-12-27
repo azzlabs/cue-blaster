@@ -75,7 +75,7 @@ func TestSaveAsMovesRelativePaths(t *testing.T) {
 	oldDir, newDir := t.TempDir(), t.TempDir()
 	media := filepath.Join(oldDir, "a.wav")
 	s := New("S", "C")
-	s.Collections[0].Cues = append(s.Collections[0].Cues, s.NewAudioCue("1", "A", "a.wav", DefaultCueDefaults())) // relativo a oldDir
+	s.Collections[0].Cues = append(s.Collections[0].Cues, s.NewAudioCue("1", "A", "a.wav", DefaultCueDefaults())) // relative to oldDir
 	s.MakeAbsolute(oldDir)
 	if err := Save(s, filepath.Join(newDir, "s"+Extension)); err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestFraming(t *testing.T) {
 	if c := (Framing{X: 3, Y: -3, Zoom: 50}).Clamp(); c != (Framing{X: 1, Y: -1, Zoom: MaxZoom}) {
 		t.Fatalf("limiti: %+v", c)
 	}
-	// Da file: zoom mancante = 100 %, luminosità nei limiti.
+	// From a file: missing zoom = 100 %, brightness within limits.
 	s, err := Parse([]byte(`{"version":1,"settings":{"video_outputs":[{"id":"o","name":"P","framing":{"x":0.1}}]},
 		"collections":[{"id":"c","name":"C","cues":[{"id":"q","name":"Q","visual":{"kind":"image","file":"a.png","brightness":2}}]}]}`))
 	if err != nil {
@@ -192,8 +192,8 @@ func TestMirrors(t *testing.T) {
 		t.Fatalf("catene e orfani tolti: %+v", outs)
 	}
 	q, r := s.Collections[0].Cues[0], s.Collections[0].Cues[1]
-	// Una cue su uno specchio va sull'originale; senza finestra sulla prima
-	// che non è uno specchio.
+	// A cue on a mirror goes to the original; without a window, to the first
+	// one that is not a mirror.
 	if s.OutputOf(q).ID != "p" || s.OutputOf(r).ID != "p" || s.FitOf(q) != FitCover {
 		t.Fatalf("finestra: %s %s %s", s.OutputOf(q).ID, s.OutputOf(r).ID, s.FitOf(q))
 	}
@@ -203,14 +203,14 @@ func TestMirrors(t *testing.T) {
 }
 
 func TestSlideshow(t *testing.T) {
-	// Ordine naturale, senza maiuscole.
+	// Natural order, case-insensitive.
 	names := []string{"img10.png", "IMG2.png", "img1.png", "b.png", "a01.png", "a1.png"}
 	slices.SortFunc(names, naturalCompare)
 	if want := []string{"a01.png", "a1.png", "b.png", "img1.png", "IMG2.png", "img10.png"}; !slices.Equal(names, want) {
 		t.Fatalf("ordine: %v", names)
 	}
 
-	// Immagine corrente, successiva e dissolvenza dalla posizione.
+	// Current image, next one and crossfade from the position.
 	for _, c := range []struct {
 		pos     float64
 		n       int
@@ -219,13 +219,13 @@ func TestSlideshow(t *testing.T) {
 		x       float64
 	}{
 		{0, 3, true, 0, 1, 0},
-		{4.5, 3, true, 0, 1, 0.5},  // a metà della dissolvenza (5 s, 1 s)
-		{5, 3, true, 1, 2, 0},      // cambio fatto
-		{14.5, 3, true, 2, 0, 0.5}, // dall'ultima alla prima
+		{4.5, 3, true, 0, 1, 0.5},  // halfway through the crossfade (5 s, 1 s)
+		{5, 3, true, 1, 2, 0},      // change done
+		{14.5, 3, true, 2, 0, 0.5}, // from the last to the first
 		{15.2, 3, true, 0, 1, 0},
-		{14.5, 3, false, 2, -1, 0}, // senza loop l'ultima resta
+		{14.5, 3, false, 2, -1, 0}, // without loop the last one stays
 		{99, 3, false, 2, -1, 0},
-		{4.5, 1, true, 0, -1, 0}, // una sola immagine: niente dissolvenze
+		{4.5, 1, true, 0, -1, 0}, // a single image: no crossfades
 	} {
 		cur, nx, x := SlideAt(c.pos, c.n, 5, 1, c.loop)
 		if cur != c.cur || nx != c.nx || math.Abs(x-c.x) > 1e-9 {
@@ -233,7 +233,7 @@ func TestSlideshow(t *testing.T) {
 		}
 	}
 
-	// Default e limiti dei tempi.
+	// Timing defaults and limits.
 	v := &Visual{Kind: VisualSlideshow}
 	if d, xf, loop := v.SlideTiming(); d != 5 || xf != 1 || !loop {
 		t.Fatalf("default: %v %v %v", d, xf, loop)
@@ -244,7 +244,7 @@ func TestSlideshow(t *testing.T) {
 		t.Fatalf("limiti: %v %v %v", d, xf, loop)
 	}
 
-	// Round-trip con la cartella relativa allo show.
+	// Round-trip with the folder relative to the show.
 	dir := t.TempDir()
 	s := New("S", "C")
 	q := s.NewSlideshowCue("1", "Foto", filepath.Join(dir, "foto"), CueDefaults{})
@@ -290,7 +290,7 @@ func TestMIDIOut(t *testing.T) {
 		t.Fatal("Note Off solo per le note")
 	}
 
-	// Round-trip, con i valori fuori dai limiti riportati dentro.
+	// Round-trip, with out-of-range values brought back inside.
 	dir := t.TempDir()
 	s := New("S", "C")
 	q := s.NewMIDICue("1", "Scena", CueDefaults{})

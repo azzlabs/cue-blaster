@@ -1,15 +1,15 @@
-# Plugin di libVLC inclusi nei pacchetti (vedi specs/08-video.md#distribuzione).
-# Un nome per modulo: il file del plugin senza "lib" e "_plugin.<ext>".
-# I moduli che non esistono su un sistema vengono ignorati.
+# libVLC plugins included in the packages (see specs/08-video.md#distribution).
+# One name per module: the plugin file without "lib" and "_plugin.<ext>".
+# Modules that do not exist on a system are ignored.
 #
-# Lista ricavata dal log di libVLC (CUEBLASTER_VLC_VERBOSE=1) su video
-# H.264/H.265/ProRes/MPEG-2/MPEG-4/VP9/Theora/WMV in MP4, MOV, MKV, WebM, AVI,
-# MPG, MTS, WMV, OGV; immagini PNG, JPEG, BMP, GIF, WebP; estrazione
-# dell'audio, luminosità, marquee e snapshot.
-# Esclusi i decoder sotto GPL (faad, mad, a52): AAC, MP3 e AC3 li decodifica
+# List derived from libVLC's log (CUEBLASTER_VLC_VERBOSE=1) on
+# H.264/H.265/ProRes/MPEG-2/MPEG-4/VP9/Theora/WMV video in MP4, MOV, MKV, WebM, AVI,
+# MPG, MTS, WMV, OGV; PNG, JPEG, BMP, GIF, WebP images; audio
+# extraction, brightness, marquee and snapshot.
+# GPL decoders (faad, mad, a52) are excluded: AAC, MP3 and AC3 are decoded by
 # avcodec.
 
-# Accesso e flussi
+# Access and streams
 filesystem cache_read prefetch record
 
 # Demux
@@ -23,23 +23,23 @@ packetizer_copy packetizer_h264 packetizer_hevc packetizer_av1 packetizer_vc1
 packetizer_mpeg4video packetizer_mpegvideo packetizer_mpeg4audio
 packetizer_mpegaudio packetizer_a52 packetizer_dts packetizer_flac packetizer_mlp
 
-# Conversioni e filtri video (luminosità: adjust; "Identifica": marq + freetype)
+# Video conversions and filters (brightness: adjust; "Identify": marq + freetype)
 swscale chain yuvp i420_rgb i420_yuy2 i420_nv12 i422_i420 rv32 yuy2_i420 grey_yuv
 adjust marq freetype
 
-# Audio (estrazione: conversione, ricampionamento, mixaggio dei canali)
+# Audio (extraction: conversion, resampling, channel mixing)
 audio_format ugly_resampler speex_resampler trivial_channel_mixer
 simple_channel_mixer float_mixer integer_mixer
 
-# Estrazione dell'audio in WAV (stream output)
+# Audio extraction to WAV (stream output)
 stream_out_transcode stream_out_standard mux_wav access_output_file
 
-# Varie
+# Miscellaneous
 xml console_logger memory_keystore
 
-# macOS: decodifica hardware, uscita video nella vista, filtri Core Image
+# macOS: hardware decoding, video output in the view, Core Image filters
 videotoolbox cvpx glconv_cvpx caopengllayer macosx vout_macosx ci_filters auhal
 
-# Windows: decodifica hardware, uscite video e audio
+# Windows: hardware decoding, video and audio outputs
 d3d11va dxva2 direct3d11 direct3d9 direct3d11_filters direct3d9_filters glwin32
 wgl wingdi directdraw mmdevice directsound waveout

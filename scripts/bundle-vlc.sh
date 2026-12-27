@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Copia libVLC e i plugin elencati in scripts/vlc-plugins.txt in una cartella
-# del pacchetto (vedi specs/08-video.md#distribuzione).
+# Copies libVLC and the plugins listed in scripts/vlc-plugins.txt into a
+# package folder (see specs/08-video.md#distribution).
 #
-#   scripts/bundle-vlc.sh <cartella VLC> <destinazione>
+#   scripts/bundle-vlc.sh <VLC folder> <destination>
 #
-# <cartella VLC>: su macOS VLC.app/Contents/MacOS, su Windows la cartella
-# estratta dal 7z di VLC (scripts/fetch-vlc.sh le prepara entrambe).
-# Risultato: <destinazione>/libvlc.*, libvlccore.*, plugins/, VLC-COPYING.txt.
+# <VLC folder>: on macOS VLC.app/Contents/MacOS, on Windows the folder
+# extracted from the VLC 7z (scripts/fetch-vlc.sh prepares both).
+# Result: <destination>/libvlc.*, libvlccore.*, plugins/, VLC-COPYING.txt.
 set -euo pipefail
 
 src=${1:?cartella di VLC}

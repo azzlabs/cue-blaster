@@ -1,6 +1,6 @@
-// Package vlc contiene i binding minimi di libVLC 3.0.x, caricata a runtime
-// con purego: niente header né cgo, e senza la libreria l'app funziona lo
-// stesso (vedi specs/08-video.md#video-engine-libvlc).
+// Package vlc contains the minimal bindings of libVLC 3.0.x, loaded at runtime
+// with purego: no headers or cgo, and without the library the app works
+// anyway (see specs/08-video.md#video-engine-libvlc).
 package vlc
 
 import (
@@ -17,10 +17,10 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// ErrNotFound indica che libVLC non è installata o non si carica.
+// ErrNotFound reports that libVLC is not installed or does not load.
 var ErrNotFound = i18n.NewError("err.vlc_not_found")
 
-// Opzioni di libvlc_video_set_adjust_* (libvlc_video_adjust_option_t).
+// Options of libvlc_video_set_adjust_* (libvlc_video_adjust_option_t).
 const (
 	adjustEnable     = 0
 	adjustContrast   = 1
@@ -28,7 +28,7 @@ const (
 	adjustSaturation = 4
 )
 
-// Opzioni di libvlc_video_set_marquee_* (libvlc_video_marquee_option_t).
+// Options of libvlc_video_set_marquee_* (libvlc_video_marquee_option_t).
 const (
 	marqueeEnable   = 0
 	marqueeText     = 1
@@ -39,10 +39,10 @@ const (
 	marqueeTimeout  = 7
 )
 
-// State è lo stato di un media player (libvlc_state_t).
+// State is the state of a media player (libvlc_state_t).
 type State int32
 
-// Stati del player.
+// Player states.
 const (
 	StateNothing State = iota
 	StateOpening
@@ -54,10 +54,10 @@ const (
 	StateError
 )
 
-// Lib è libVLC caricata, con un'istanza condivisa.
+// Lib is the loaded libVLC, with a shared instance.
 type Lib struct {
 	Version string
-	Path    string // cartella da cui è stata caricata
+	Path    string // folder it was loaded from
 
 	inst uintptr
 
@@ -106,9 +106,9 @@ var (
 	loadErr  error
 )
 
-// Load carica libVLC una volta sola. La cartella si può forzare con
-// CUEBLASTER_LIBVLC; altrimenti si cerca accanto all'app e nei percorsi di
-// sistema.
+// Load loads libVLC only once. The folder can be forced with
+// CUEBLASTER_LIBVLC; otherwise it is looked up next to the app and in the system
+// paths.
 func Load() (*Lib, error) {
 	loadOnce.Do(func() { loaded, loadErr = load() })
 	return loaded, loadErr
@@ -170,7 +170,7 @@ func load() (*Lib, error) {
 		return nil, i18n.Errorf("err.vlc_version", ErrNotFound, l.Version)
 	}
 	args := []string{"--no-video-title-show", "--no-snapshot-preview", "--quiet"}
-	if os.Getenv("CUEBLASTER_VLC_VERBOSE") != "" { // diagnostica: log di libVLC su stderr
+	if os.Getenv("CUEBLASTER_VLC_VERBOSE") != "" { // diagnostics: libVLC log on stderr
 		args = []string{"--no-video-title-show", "--no-snapshot-preview", "-vv"}
 	}
 	l.inst = l.newInst(cArgs(args))
@@ -190,8 +190,8 @@ func register(fptr any, handle uintptr, name string) (err error) {
 	return nil
 }
 
-// cArgs costruisce argc/argv per libvlc_new. La memoria resta referenziata
-// da keep per tutta la vita del processo (libVLC può tenere i puntatori).
+// cArgs builds argc/argv for libvlc_new. The memory stays referenced
+// by keep for the whole life of the process (libVLC may keep the pointers).
 var keep [][]byte
 
 func cArgs(args []string) (int32, uintptr) {
@@ -209,14 +209,14 @@ func cArgs(args []string) (int32, uintptr) {
 
 // ---------------------------------------------------------------- player
 
-// Player è un media player libVLC, legato a una finestra.
+// Player is a libVLC media player, bound to a window.
 type Player struct {
 	l  *Lib
 	mp uintptr
 }
 
-// NewPlayer crea un player muto (l'audio lo suona il motore dell'app) che
-// non intercetta mouse e tastiera (li gestisce la finestra).
+// NewPlayer creates a muted player (the audio is played by the app engine) that
+// does not intercept mouse and keyboard (the window handles them).
 func (l *Lib) NewPlayer() (*Player, error) {
 	mp := l.playerNew(l.inst)
 	if mp == 0 {
@@ -227,11 +227,11 @@ func (l *Lib) NewPlayer() (*Player, error) {
 	return &Player{l: l, mp: mp}, nil
 }
 
-// SetDrawable collega il player alla finestra nativa (vedi Drawable).
+// SetDrawable binds the player to the native window (see Drawable).
 func (p *Player) SetDrawable(handle uintptr) { p.l.setDrawable(p.mp, handle) }
 
-// Load prepara un file. image: l'immagine resta finché non si ferma il
-// player; start: secondi da cui parte un video.
+// Load prepares a file. image: the image stays until the player is
+// stopped; start: seconds a video starts from.
 func (p *Player) Load(path string, image bool, start float64, loop bool) error {
 	m := p.l.mediaNewPath(p.l.inst, path)
 	if m == 0 {
@@ -255,7 +255,7 @@ func (p *Player) Load(path string, image bool, start float64, loop bool) error {
 	return nil
 }
 
-// Play avvia (o riprende) la riproduzione.
+// Play starts (or resumes) playback.
 func (p *Player) Play() error {
 	if p.l.playerPlay(p.mp) != 0 {
 		return fmt.Errorf("play: %s", p.l.errmsg())
@@ -263,7 +263,7 @@ func (p *Player) Play() error {
 	return nil
 }
 
-// SetPause mette in pausa o riprende.
+// SetPause pauses or resumes.
 func (p *Player) SetPause(on bool) {
 	v := int32(0)
 	if on {
@@ -272,34 +272,34 @@ func (p *Player) SetPause(on bool) {
 	p.l.playerSetPause(p.mp, v)
 }
 
-// Stop ferma il player: la finestra torna a mostrare il proprio contenuto.
+// Stop stops the player: the window goes back to showing its own content.
 func (p *Player) Stop() { p.l.playerStop(p.mp) }
 
-// Release libera il player.
+// Release frees the player.
 func (p *Player) Release() {
 	p.l.playerStop(p.mp)
 	p.l.playerRelease(p.mp)
 	p.mp = 0
 }
 
-// Time restituisce la posizione in millisecondi (-1 se non c'è un media).
+// Time returns the position in milliseconds (-1 if there is no media).
 func (p *Player) Time() int64 { return p.l.playerGetTime(p.mp) }
 
-// SetTime sposta la posizione (millisecondi).
+// SetTime moves the position (milliseconds).
 func (p *Player) SetTime(ms int64) { p.l.playerSetTime(p.mp, ms) }
 
-// SetRate cambia la velocità (1 = normale).
+// SetRate changes the rate (1 = normal).
 func (p *Player) SetRate(r float32) { p.l.playerSetRate(p.mp, r) }
 
-// State restituisce lo stato del player.
+// State returns the player state.
 func (p *Player) State() State { return State(p.l.playerGetState(p.mp)) }
 
-// Playing dice se il player sta riproducendo (ha superato apertura e
+// Playing reports whether the player is playing (it got past opening and
 // buffering).
 func (p *Player) Playing() bool { return p.State() == StatePlaying }
 
-// SetBrightness porta il visivo verso il nero come un'opacità su fondo nero:
-// 1 normale, 0 nero (vedi fadeParams).
+// SetBrightness takes the visual toward black like an opacity over black:
+// 1 normal, 0 black (see fadeParams).
 func (p *Player) SetBrightness(b float32) {
 	c, l, s := fadeParams(float64(min(max(b, 0), 1)))
 	p.l.adjustInt(p.mp, adjustEnable, 1)
@@ -308,22 +308,22 @@ func (p *Player) SetBrightness(b float32) {
 	p.l.adjustFloat(p.mp, adjustSaturation, s)
 }
 
-// fadeParams restituisce contrasto, luminosità e saturazione del filtro
-// "adjust" di libVLC per portare il visivo di k verso il nero, come
-// un'opacità su fondo nero.
+// fadeParams returns contrast, brightness and saturation of libVLC's "adjust"
+// filter to take the visual k of the way toward black, like
+// an opacity over black.
 //
-// La luminosità del filtro da sola sottrae una costante alla luma: le zone
-// scure finiscono subito a zero (contorni) e la crominanza resta piena
-// (colori sporchi). Il filtro calcola
+// The filter's brightness alone subtracts a constant from the luma: dark
+// areas go to zero immediately (banding) and the chroma stays full
+// (dirty colors). The filter computes
 //
-//	Y' = clip(lum + 128 − cont/2 + cont·Y/256), lum = (luminosità−1)·255, cont = contrasto·255
+//	Y' = clip(lum + 128 − cont/2 + cont·Y/256), lum = (brightness−1)·255, cont = contrast·255
 //
-// (interi troncati). Con contrasto k e lum scelta così che il termine
-// costante sia 16·(1−k), si ottiene Y' = 16 + k·(Y−16): la luma scala
-// attorno al nero del range video (16), senza schiacciare le ombre. La
-// saturazione k porta la crominanza verso il grigio neutro. A k = 0 la luma
-// va a 0, nero anche per i contenuti a range pieno. Il mezzo punto tiene il
-// troncamento di lum dal lato giusto.
+// (truncated integers). With contrast k and lum chosen so that the constant
+// term is 16·(1−k), we get Y' = 16 + k·(Y−16): the luma scales
+// around video-range black (16), without crushing the shadows. The
+// saturation k takes the chroma toward neutral gray. At k = 0 the luma
+// goes to 0, black even for full-range content. The half point keeps the
+// truncation of lum on the right side.
 func fadeParams(k float64) (contrast, brightness, saturation float32) {
 	cont := int(float32(k) * 255)
 	black := int(math.Round(videoBlack * (1 - k)))
@@ -338,17 +338,17 @@ func fadeParams(k float64) (contrast, brightness, saturation float32) {
 	return float32(k), float32(1 + (float64(lum)+half)/255), float32(k)
 }
 
-// videoBlack è il livello del nero della luma nel range video (limitato).
+// videoBlack is the luma black level in video (limited) range.
 const videoBlack = 16
 
-// SetFit adatta il visivo a una finestra w×h (pixel): "contain" con bande
-// nere, "cover" riempie tagliando, "stretch" deforma.
+// SetFit fits the visual to a w×h window (pixels): "contain" with black
+// bars, "cover" fills by cropping, "stretch" distorts.
 func (p *Player) SetFit(fit string, w, h int) {
 	ratio := ""
 	if w > 0 && h > 0 {
 		ratio = fmt.Sprintf("%d:%d", w, h)
 	}
-	p.l.setScale(p.mp, 0) // adatta alla finestra
+	p.l.setScale(p.mp, 0) // fit to the window
 	switch fit {
 	case "cover":
 		p.l.setAspect(p.mp, "")
@@ -362,7 +362,7 @@ func (p *Player) SetFit(fit string, w, h int) {
 	}
 }
 
-// Marquee mostra (text != "") o toglie un testo grande al centro del video.
+// Marquee shows (text != "") or removes a large text in the middle of the video.
 func (p *Player) Marquee(text string, size int) {
 	if text == "" {
 		p.l.marqueeInt(p.mp, marqueeEnable, 0)
@@ -371,14 +371,14 @@ func (p *Player) Marquee(text string, size int) {
 	p.l.marqueeString(p.mp, marqueeText, text)
 	p.l.marqueeInt(p.mp, marqueeColor, 0xffffff)
 	p.l.marqueeInt(p.mp, marqueeOpacity, 255)
-	p.l.marqueeInt(p.mp, marqueePosition, 0) // centro
+	p.l.marqueeInt(p.mp, marqueePosition, 0) // center
 	p.l.marqueeInt(p.mp, marqueeSize, int32(size))
 	p.l.marqueeInt(p.mp, marqueeTimeout, 0)
 	p.l.marqueeInt(p.mp, marqueeEnable, 1)
 }
 
-// VideoSize restituisce la dimensione del video in onda (0, 0 se non c'è
-// ancora un'uscita video).
+// VideoSize returns the size of the video on air (0, 0 if there is no
+// video output yet).
 func (p *Player) VideoSize() (int, int) {
 	var w, h uint32
 	if p.l.videoGetSize(p.mp, 0, &w, &h) != 0 {
@@ -387,7 +387,7 @@ func (p *Player) VideoSize() (int, int) {
 	return int(w), int(h)
 }
 
-// Snapshot salva il fotogramma corrente in un PNG (diagnostica).
+// Snapshot saves the current frame to a PNG (diagnostics).
 func (p *Player) Snapshot(path string, w, h int) error {
 	if p.l.takeSnapshot(p.mp, 0, path, uint32(w), uint32(h)) != 0 {
 		return fmt.Errorf("snapshot: %s", p.l.errmsg())

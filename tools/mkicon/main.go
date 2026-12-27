@@ -1,4 +1,4 @@
-// Comando mkicon: genera l'icona PNG dell'app da assets/icon.svg.
+// Command mkicon generates the app's PNG icon from assets/icon.svg.
 //
 //	go run ./tools/mkicon            # assets/icon.svg → cmd/cueblaster/Icon.png
 package main

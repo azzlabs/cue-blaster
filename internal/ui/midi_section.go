@@ -16,14 +16,14 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// midiSection è la sezione "MIDI" dell'inspector delle cue MIDI (vedi
+// midiSection is the "MIDI" section of the inspector for MIDI cues (see
 // specs/10-external-control.md#midi-cues-m11g).
 type midiSection struct {
 	p        *inspectorPanel
 	typ      *widget.Select
 	channel  *wheelEntry
 	number   *wheelEntry
-	note     *widget.Label // nome della nota accanto al numero
+	note     *widget.Label // note name next to the number
 	value    *wheelEntry
 	noteOff  *fieldEntry
 	test     *widget.Button
@@ -111,7 +111,7 @@ func (s *midiSection) entries() []*fieldEntry {
 	return []*fieldEntry{&s.channel.fieldEntry, &s.number.fieldEntry, &s.value.fieldEntry, s.noteOff}
 }
 
-// refresh mostra la sezione solo se la selezione è fatta di cue MIDI.
+// refresh shows the section only if the selection is made of MIDI cues.
 func (s *midiSection) refresh(cues []*show.Cue, ids []string) {
 	if len(cues) == 0 || slices.ContainsFunc(cues, func(q *show.Cue) bool { return !q.IsMIDI() }) {
 		s.root.Hide()
@@ -136,7 +136,7 @@ func (s *midiSection) refresh(cues []*show.Cue, ids []string) {
 	bindInt(s.number, func(m *show.MIDIOut) int { return m.Number })
 	bindInt(s.value, func(m *show.MIDIOut) int { return m.Value })
 
-	// Etichette e campi secondo il tipo (con tipi diversi: tutti).
+	// Labels and fields according to the type (with different types: all of them).
 	notes := !sameType || typ == show.MIDIOutNoteOn || typ == show.MIDIOutNoteOff
 	numLabel, valLabel := "midi_out.number", "midi_out.value"
 	switch {

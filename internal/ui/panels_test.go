@@ -18,8 +18,8 @@ func fixedBox(w float32) fyne.CanvasObject {
 	return r
 }
 
-// Divisore: offset rispettato, minimi rispettati, pannello collassato largo
-// quanto la sua striscia; il doppio click chiama onToggle.
+// Divider: offset respected, minimums respected, collapsed panel as wide
+// as its strip; the double click calls onToggle.
 func TestPanelSplit(t *testing.T) {
 	test.NewTempApp(t)
 	toggled := 0
@@ -28,11 +28,11 @@ func TestPanelSplit(t *testing.T) {
 	if lw, tw := s.lengths(1000 + th); lw != 500 || tw != 500 {
 		t.Fatalf("metà: %v %v", lw, tw)
 	}
-	s.Offset = 0.01 // sotto il minimo della prima parte
+	s.Offset = 0.01 // below the minimum of the first part
 	if lw, _ := s.lengths(1000 + th); lw != 50 {
 		t.Fatalf("minimo a sinistra: %v", lw)
 	}
-	s.Offset = 0.99 // oltre il minimo della seconda parte
+	s.Offset = 0.99 // beyond the minimum of the second part
 	if _, tw := s.lengths(1000 + th); tw != 100 {
 		t.Fatalf("minimo a destra: %v", tw)
 	}
@@ -50,7 +50,7 @@ func TestPanelSplit(t *testing.T) {
 	}
 }
 
-// Il testo verticale è ruotato: più alto che largo.
+// The vertical text is rotated: taller than wide.
 func TestRenderVertical(t *testing.T) {
 	test.NewTempApp(t)
 	img := renderVertical("Collezioni e uscite", 28, color.White)
@@ -62,8 +62,8 @@ func TestRenderVertical(t *testing.T) {
 	}
 }
 
-// Il tooltip compare dopo l'attesa, accanto al pulsante e dentro la finestra,
-// e sparisce uscendo con il mouse.
+// The tooltip appears after the wait, next to the button and inside the window,
+// and disappears when the mouse leaves.
 func TestTooltip(t *testing.T) {
 	test.NewTempApp(t)
 	tips := newTooltips()
@@ -91,7 +91,7 @@ func TestTooltip(t *testing.T) {
 	}
 }
 
-// Trascinare il divisore sposta l'offset; da collassato non si trascina.
+// Dragging the divider moves the offset; when collapsed it cannot be dragged.
 func TestPanelSplitDrag(t *testing.T) {
 	test.NewTempApp(t)
 	s := newPanelSplit(fixedBox(50), fixedBox(100), 0.5, 0, nil)
@@ -110,7 +110,7 @@ func TestPanelSplitDrag(t *testing.T) {
 	}
 }
 
-// Rotella sui campi del compressore: decimali del campo, passo e limiti.
+// Wheel on the compressor fields: field decimals, step and limits.
 func TestWheelEntryDecimals(t *testing.T) {
 	test.NewTempApp(t)
 	var got string
@@ -128,7 +128,7 @@ func TestWheelEntryDecimals(t *testing.T) {
 		t.Fatalf("limite: %q", got)
 	}
 	e2 := newWheelEntry(1, -60, 0, func(_ []string, text string) bool { got = text; return true })
-	e2.bind([]string{"q"}, "−12 dB", "") // soglia scritta a mano con il segno tipografico
+	e2.bind([]string{"q"}, "−12 dB", "") // threshold typed by hand with the typographic sign
 	w2 := test.NewWindow(container.NewVBox(e2))
 	w2.Resize(fyne.NewSize(200, 100))
 	test.Scroll(w2.Canvas(), fyne.NewPos(20, 10), 0, wheelNotch)

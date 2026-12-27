@@ -8,18 +8,18 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// panelSplit è un divisore orizzontale tra due parti, come container.Split
-// (stesso aspetto e trascinamento), con in più:
-//   - doppio click sul divisore: chiama onToggle (chiude o riapre il pannello);
-//   - collassato: una delle due parti (collapsed = -1 la prima, +1 la seconda)
-//     resta larga quanto la sua MinSize (la striscia del pannello chiuso) e il
-//     divisore non si trascina.
+// panelSplit is a horizontal divider between two parts, like container.Split
+// (same look and dragging), plus:
+//   - double click on the divider: calls onToggle (collapses or reopens the panel);
+//   - collapsed: one of the two parts (collapsed = -1 the first, +1 the second)
+//     stays as wide as its MinSize (the strip of the collapsed panel) and the
+//     divider cannot be dragged.
 //
-// container.Split non permette di intercettare il doppio click sul divisore.
+// container.Split does not allow intercepting the double click on the divider.
 type panelSplit struct {
 	widget.BaseWidget
 	leading, trailing fyne.CanvasObject
-	Offset            float64 // frazione dello spazio alla prima parte (se non collassato)
+	Offset            float64 // fraction of the space for the first part (if not collapsed)
 	collapsed         int
 	onToggle          func()
 	div               *splitDivider
@@ -42,7 +42,7 @@ func (s *panelSplit) thickness() float32 {
 	return 6
 }
 
-// lengths restituisce la larghezza delle due parti per la larghezza total.
+// lengths returns the width of the two parts for the width total.
 func (s *panelSplit) lengths(total float32) (float32, float32) {
 	avail := max(total-s.thickness(), 0)
 	lMin, tMin := s.leading.MinSize().Width, s.trailing.MinSize().Width
@@ -90,18 +90,18 @@ func (r *panelSplitRenderer) Refresh() {
 
 func (r *panelSplitRenderer) Destroy() {}
 
-// splitDivider è il divisore: si trascina e risponde al doppio click.
+// splitDivider is the divider: it can be dragged and responds to the double click.
 type splitDivider struct {
 	widget.BaseWidget
 	split   *panelSplit
 	hovered bool
-	dragX   float32 // posizione del divisore durante il trascinamento
+	dragX   float32 // divider position while dragging
 	drag    bool
 }
 
 func (d *splitDivider) Cursor() desktop.Cursor {
 	if d.split.collapsed != 0 {
-		return desktop.PointerCursor // si riapre con il doppio click
+		return desktop.PointerCursor // it reopens with the double click
 	}
 	return desktop.HResizeCursor
 }

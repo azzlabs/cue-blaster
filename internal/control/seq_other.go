@@ -2,9 +2,9 @@
 
 package control
 
-// midiAvailable: fuori da Linux non c'è nulla da controllare in anticipo.
+// midiAvailable: outside Linux there is nothing to check in advance.
 func midiAvailable() error { return nil }
 
-// hasMIDIInputs e hasMIDIOutputs: decide RtMidi (vedi seq_windows.go).
+// hasMIDIInputs and hasMIDIOutputs: RtMidi decides (see seq_windows.go).
 func hasMIDIInputs() bool  { return true }
 func hasMIDIOutputs() bool { return true }

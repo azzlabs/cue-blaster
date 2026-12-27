@@ -29,7 +29,7 @@ func TestGoAdvancesAndRestarts(t *testing.T) {
 	}
 	render(eng, 0.3)
 
-	// GO su una cue già attiva la riavvia da capo.
+	// GO on an already active cue restarts it from the top.
 	_ = c.Execute(SetPlayhead{CollectionID: col, CueID: ids[0]})
 	_ = c.Execute(Go{CollectionID: col})
 	render(eng, 0.05)
@@ -41,7 +41,7 @@ func TestGoAdvancesAndRestarts(t *testing.T) {
 		t.Fatalf("durante il riavvio la voce vecchia sfuma: %d voci", n)
 	}
 
-	// A fine lista il playhead si ferma.
+	// At the end of the list the playhead stops.
 	_ = c.Execute(MovePlayhead{CollectionID: col, Delta: 10})
 	if playheadOf(c) != "" {
 		t.Fatal("playhead dopo l'ultima")
@@ -88,7 +88,7 @@ func TestPlayheadFollowsEdits(t *testing.T) {
 	}
 }
 
-// chain prepara tre cue da 1 s: la prima concatenata alla seconda.
+// chain prepares three 1 s cues: the first chained to the second.
 func chain(t *testing.T, c *Core, overlap float64) []string {
 	ids := addTones(t, c, 3)
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{FadeOut: ptr(0.0)}})
@@ -114,7 +114,7 @@ func TestFollowAfterNaturalEnd(t *testing.T) {
 func TestFollowOverlapStartsBeforeEnd(t *testing.T) {
 	c, eng := newTestCore(t)
 	ids := chain(t, c, 0.5)
-	_ = c.Execute(ToggleCue{ID: ids[0]}) // avvio diretto: il playhead non si muove
+	_ = c.Execute(ToggleCue{ID: ids[0]}) // direct start: the playhead does not move
 	render(eng, 0.6)
 	eventually(t, "sovrapposizione", func() bool {
 		s := c.Snapshot()
@@ -138,7 +138,7 @@ func TestStopCancelsFollow(t *testing.T) {
 		t.Fatal("lo stop manuale annulla la concatenazione")
 	}
 
-	// In loop non c'è fine naturale: la successiva parte solo togliendo il loop.
+	// In loop there is no natural end: the next one starts only when the loop is removed.
 	on := true
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Loop: &on}})
 	_ = c.Execute(ToggleCue{ID: ids[0]})
@@ -196,7 +196,7 @@ func TestAutosaveAndRecovery(t *testing.T) {
 		t.Fatal("dopo le modifiche c'è il recupero")
 	}
 
-	// Un altro nucleo (l'app riaperta dopo un crash) lo recupera.
+	// Another core (the app reopened after a crash) recovers it.
 	c2, _ := newTestCore(t)
 	if err := c2.Execute(OpenShow{Path: path, Recover: true}); err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestAutosaveAndRecovery(t *testing.T) {
 		t.Fatal("salvando il recupero sparisce")
 	}
 
-	// Riaprire senza recuperare lo scarta.
+	// Reopening without recovering discards it.
 	_ = c.Execute(UpdateCues{IDs: []string{firstCollection(c).Cues[0].ID}, Fields: CueFields{Name: ptr("Ancora")}})
 	_ = c.Autosave()
 	_ = c2.Execute(OpenShow{Path: path})
@@ -222,7 +222,7 @@ func TestAutosaveAndRecovery(t *testing.T) {
 	}
 }
 
-// withChain: ids[0] parte insieme a ids[1] dopo delay secondi.
+// withChain: ids[0] starts together with ids[1] after delay seconds.
 func withChain(t *testing.T, c *Core, delay float64) []string {
 	ids := addTones(t, c, 3)
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{FadeOut: ptr(0.0)}})
@@ -251,7 +251,7 @@ func TestFollowWithStartsTogether(t *testing.T) {
 		t.Fatal("le cue dello stesso lancio non si fermano tra loro")
 	}
 
-	// Un lancio separato ferma le cue che lo prevedono.
+	// A separate launch stops the cues that ask for it.
 	_ = c.Execute(ToggleCue{ID: ids[2]})
 	render(eng, 0.1)
 	eventually(t, "lancio separato", func() bool {
@@ -280,7 +280,7 @@ func TestFollowWithDelay(t *testing.T) {
 	render(eng, 1.5)
 	eventually(t, "tutto fermo", func() bool { return len(c.Snapshot().Active) == 0 })
 
-	// Uno stop prima del ritardo annulla la successiva.
+	// A stop before the delay cancels the next one.
 	_ = c.Execute(ToggleCue{ID: ids[0]})
 	render(eng, 0.1)
 	_ = c.Execute(StopCue{ID: ids[0]})
@@ -290,7 +290,7 @@ func TestFollowWithDelay(t *testing.T) {
 		t.Fatal("lo stop prima del ritardo annulla la successiva")
 	}
 
-	// La pausa sospende il ritardo.
+	// Pause suspends the delay.
 	_ = c.Execute(ToggleCue{ID: ids[0]})
 	render(eng, 0.1)
 	_ = c.Execute(PauseCue{ID: ids[0]})

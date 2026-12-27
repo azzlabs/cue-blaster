@@ -19,7 +19,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Scheda "Controllo esterno" delle impostazioni (vedi
+// "External control" tab of the settings (see
 // specs/10-external-control.md#settings).
 func (s *settingsWindow) external() fyne.CanvasObject {
 	x := s.m.ext
@@ -78,8 +78,8 @@ func (s *settingsWindow) midiPorts(x *external) fyne.CanvasObject {
 	return container.NewVBox(enable, list, status, hint(i18n.T("ext.midi_hint")))
 }
 
-// midiOutput è la scelta dell'uscita delle cue MIDI (vedi
-// specs/10-external-control.md#midi-output), per nome.
+// midiOutput is the choice of the output for MIDI cues (see
+// specs/10-external-control.md#midi-output), by name.
 func (s *settingsWindow) midiOutput(x *external) fyne.CanvasObject {
 	none := i18n.T("ext.midi_out_none")
 	sel := widget.NewSelect(nil, nil)
@@ -90,7 +90,7 @@ func (s *settingsWindow) midiOutput(x *external) fyne.CanvasObject {
 		ports, _ := x.out.Ports()
 		opts := append([]string{none}, ports...)
 		if want != "" && !slices.Contains(ports, want) {
-			opts = append(opts, want) // scelta ma non collegata: resta visibile
+			opts = append(opts, want) // chosen but not connected: it stays visible
 		}
 		switch {
 		case want == "":
@@ -149,7 +149,7 @@ func (s *settingsWindow) midiGlobals(x *external) fyne.CanvasObject {
 		rows = append(rows, update)
 		var learn *widget.Button
 		learn = widget.NewButtonWithIcon(i18n.T("ext.learn"), theme.MediaRecordIcon(), func() {
-			if learn.Importance == widget.HighImportance { // secondo click: annulla
+			if learn.Importance == widget.HighImportance { // second click: cancel
 				x.router.Learn(nil)
 				learn.Importance = widget.MediumImportance
 				learn.SetText(i18n.T("ext.learn"))
@@ -168,7 +168,7 @@ func (s *settingsWindow) midiGlobals(x *external) fyne.CanvasObject {
 					b := m.midiBindings()
 					for other, ob := range b {
 						if ob == t && other != id {
-							delete(b, other) // il messaggio passa a questa azione
+							delete(b, other) // the message moves to this action
 						}
 					}
 					b[id] = t

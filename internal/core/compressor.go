@@ -11,40 +11,40 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Compressore per cue (vedi specs/06-dynamics-and-leveling.md#per-cue-compressor).
+// Per-cue compressor (see specs/06-dynamics-and-leveling.md#per-cue-compressor).
 
-// DefaultCompressor è il compressore di una cue appena attivato.
+// DefaultCompressor is the compressor of a cue that was just turned on.
 func DefaultCompressor() show.Compressor {
 	return show.Compressor{Enabled: true, ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}
 }
 
-// CompressorPreset è un preset dell'inspector: imposta tutto tranne il
-// makeup e lo stato acceso/spento.
+// CompressorPreset is an inspector preset: it sets everything except the
+// makeup and the on/off state.
 type CompressorPreset struct {
-	Key                                             string // chiave di traduzione: compressor.preset.<Key>
+	Key                                             string // translation key: compressor.preset.<Key>
 	ThresholdDB, Ratio, AttackMS, ReleaseMS, KneeDB float64
 }
 
-// CompressorPresets sono i preset proposti nell'inspector.
+// CompressorPresets are the presets offered in the inspector.
 var CompressorPresets = []CompressorPreset{
 	{Key: "light", ThresholdDB: -12, Ratio: 2, AttackMS: 10, ReleaseMS: 150, KneeDB: 6},
 	{Key: "voice", ThresholdDB: -20, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6},
 	{Key: "contain", ThresholdDB: -10, Ratio: 6, AttackMS: 2, ReleaseMS: 150, KneeDB: 6},
 }
 
-// Fields restituisce i campi di una modifica che applica il preset.
+// Fields returns the fields of an edit that applies the preset.
 func (p CompressorPreset) Fields() CueFields {
 	return CueFields{CompThresholdDB: &p.ThresholdDB, CompRatio: &p.Ratio, CompAttackMS: &p.AttackMS,
 		CompReleaseMS: &p.ReleaseMS, CompKneeDB: &p.KneeDB}
 }
 
-// Matches dice se il compressore ha i valori del preset.
+// Matches reports whether the compressor has the preset values.
 func (p CompressorPreset) Matches(c *show.Compressor) bool {
 	return c != nil && c.ThresholdDB == p.ThresholdDB && c.Ratio == p.Ratio && c.AttackMS == p.AttackMS &&
 		c.ReleaseMS == p.ReleaseMS && c.KneeDB == p.KneeDB
 }
 
-// Limiti dei parametri.
+// Parameter limits.
 var compRanges = []struct {
 	name     string
 	min, max float64
@@ -72,15 +72,15 @@ func validateCompressor(f CueFields) error {
 	return nil
 }
 
-// compressorEdited dice se la modifica tocca il compressore.
+// compressorEdited reports whether the edit touches the compressor.
 func (f CueFields) compressorEdited() bool {
 	return f.Compressor != nil || f.ClearCompressor || f.CompEnabled != nil || f.CompThresholdDB != nil ||
 		f.CompRatio != nil || f.CompAttackMS != nil || f.CompReleaseMS != nil || f.CompKneeDB != nil ||
 		f.CompMakeupDB != nil
 }
 
-// applyCompressor applica a q i campi del compressore e restituisce
-// l'inverso (per l'annulla).
+// applyCompressor applies the compressor fields to q and returns
+// the inverse (for undo).
 func applyCompressor(q *show.Cue, f CueFields, inv *CueFields) {
 	if !f.compressorEdited() {
 		return
@@ -117,8 +117,8 @@ func applyCompressor(q *show.Cue, f CueFields, inv *CueFields) {
 	}
 }
 
-// compParams restituisce i parametri del compressore attivo della cue (nil
-// se non c'è o è spento).
+// compParams returns the parameters of the cue's active compressor (nil
+// if there is none or it is off).
 func compParams(q *show.Cue) *dsp.CompParams {
 	c := q.Compressor
 	if c == nil || !c.Enabled {
@@ -128,12 +128,12 @@ func compParams(q *show.Cue) *dsp.CompParams {
 		ReleaseMS: c.ReleaseMS, KneeDB: c.KneeDB, MakeupDB: c.MakeupDB}
 }
 
-// compActive dice se la cue ha un compressore acceso.
+// compActive reports whether the cue has a compressor turned on.
 func compActive(q *show.Cue) bool { return q.Compressor != nil && q.Compressor.Enabled }
 
-// ---------------------------------------------------------------- EQ grafico
+// ---------------------------------------------------------------- graphic EQ
 
-// validateEQ controlla i campi dell'EQ.
+// validateEQ checks the EQ fields.
 func validateEQ(f CueFields) error {
 	if f.EQBand != nil && (*f.EQBand < 0 || *f.EQBand >= show.EQBandCount) {
 		return i18n.Errorf("err.eq_band", ErrInvalid)
@@ -159,7 +159,7 @@ func (f CueFields) eqEdited() bool {
 	return f.EQEnabled != nil || f.EQBand != nil || f.EQ != nil || f.ClearEQ
 }
 
-// applyEQ applica a q i campi dell'EQ e scrive l'inverso in inv.
+// applyEQ applies the EQ fields to q and writes the inverse into inv.
 func applyEQ(q *show.Cue, f CueFields, inv *CueFields) {
 	if !f.eqEdited() {
 		return
@@ -188,8 +188,8 @@ func applyEQ(q *show.Cue, f CueFields, inv *CueFields) {
 	}
 }
 
-// eqGains restituisce i guadagni dell'EQ attivo della cue (nil se spento o
-// piatto).
+// eqGains returns the gains of the cue's active EQ (nil if off or
+// flat).
 func eqGains(q *show.Cue) *dsp.EQGains {
 	if !q.EQ.Active() {
 		return nil
@@ -198,16 +198,16 @@ func eqGains(q *show.Cue) *dsp.EQGains {
 	return &g
 }
 
-// processingActive dice se la cue ha EQ o compressore attivi.
+// processingActive reports whether the cue has EQ or compressor active.
 func processingActive(q *show.Cue) bool { return compActive(q) || q.EQ.Active() }
 
-// EQPreset è un preset di EQ proposto nell'inspector.
+// EQPreset is an EQ preset offered in the inspector.
 type EQPreset struct {
-	Key     string // chiave di traduzione: eq.preset.<Key>
+	Key     string // translation key: eq.preset.<Key>
 	GainsDB [show.EQBandCount]float64
 }
 
-// EQPresets sono i preset di EQ proposti nell'inspector.
+// EQPresets are the EQ presets offered in the inspector.
 var EQPresets = []EQPreset{
 	{Key: "flat"},
 	{Key: "lowcut", GainsDB: [10]float64{-12, -9, -4}},
@@ -216,7 +216,7 @@ var EQPresets = []EQPreset{
 	{Key: "warm", GainsDB: [10]float64{0, 2, 2, 1, 0, 0, -1, -2, -2, -2}},
 }
 
-// ---------------------------------------------------------------- preset dello show
+// ---------------------------------------------------------------- show presets
 
 func (c *Core) saveCompPresetLocked(x SaveCompressorPreset) error {
 	name := strings.TrimSpace(x.Name)

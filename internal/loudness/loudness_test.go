@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// Segnali di EBU Tech 3341 (generati qui): sinusoidi a 1 kHz uguali su L e R,
-// a livelli in dBFS (picco) per un certo numero di secondi.
+// EBU Tech 3341 signals (generated here): 1 kHz sine waves, equal on L and R,
+// at levels in dBFS (peak) for a given number of seconds.
 type part struct {
 	dbfs, seconds float64
 }
@@ -33,7 +33,7 @@ func sine(rate int, parts []part, freq, phase float64) []float32 {
 
 func measure(rate int, buf []float32) *Meter {
 	m := NewMeter(rate)
-	for len(buf) > 0 { // a pezzi irregolari, come dal decoder
+	for len(buf) > 0 { // in irregular pieces, as from the decoder
 		k := min(len(buf), 2*1237)
 		m.Write(buf[:k])
 		buf = buf[k:]
@@ -79,8 +79,8 @@ func TestSilenceAndShort(t *testing.T) {
 }
 
 func TestTruePeak(t *testing.T) {
-	// A fs/4 con fase 45° i campioni stanno a 0,707 del picco: il sample peak
-	// sbaglia di 3 dB, il true peak no.
+	// At fs/4 with a 45° phase the samples sit at 0.707 of the peak: the sample peak
+	// is off by 3 dB, the true peak is not.
 	for _, rate := range []int{44100, 48000} {
 		buf := sine(rate, []part{{-6, 1}}, float64(rate)/4, math.Pi/4)
 		sp := 0.0
@@ -94,11 +94,11 @@ func TestTruePeak(t *testing.T) {
 			t.Errorf("%d Hz: true peak %.2f dBTP (atteso −6)", rate, tp)
 		}
 	}
-	// A bassa frequenza true peak = picco.
+	// At low frequency true peak = peak.
 	if tp := measure(48000, sine(48000, []part{{-1, 1}}, 997, 0)).TruePeak(); math.Abs(tp+1) > 0.05 {
 		t.Errorf("997 Hz: %.2f", tp)
 	}
-	// 96 kHz (2×) e 192 kHz (nessun sovracampionamento).
+	// 96 kHz (2×) and 192 kHz (no oversampling).
 	for _, rate := range []int{96000, 192000} {
 		if tp := measure(rate, sine(rate, []part{{-3, 1}}, 5000, 0.3)).TruePeak(); math.Abs(tp+3) > 0.2 {
 			t.Errorf("%d Hz: %.2f", rate, tp)
@@ -115,13 +115,13 @@ func TestMeasureFile(t *testing.T) {
 	if !full.HasLoudness || full.TruePeakDBTP > 0 {
 		t.Fatalf("misura: %+v", full)
 	}
-	// Mono: il decoder lo porta su L e R a −3 dB, il loudness resta quello
-	// del canale singolo. Basta che sia una misura sensata.
+	// Mono: the decoder brings it to L and R at −3 dB, the loudness stays that
+	// of the single channel. It is enough that the measurement is sensible.
 	mono, err := MeasureFile(filepath.Join(td, "tone-48k-mono.wav"), 0, 0, nil)
 	if err != nil || !mono.HasLoudness {
 		t.Fatalf("mono: %+v %v", mono, err)
 	}
-	// Un tratto più corto di 400 ms non ha loudness.
+	// A stretch shorter than 400 ms has no loudness.
 	short, err := MeasureFile(filepath.Join(td, "tone-48k-stereo.wav"), 0.1, 0.3, nil)
 	if err != nil || short.HasLoudness {
 		t.Fatalf("tratto corto: %+v %v", short, err)
@@ -131,7 +131,7 @@ func TestMeasureFile(t *testing.T) {
 	if _, err := MeasureFile(filepath.Join(td, "tone-48k-stereo.wav"), 0, 0, stop); !errors.Is(err, ErrStopped) {
 		t.Fatalf("interruzione: %v", err)
 	}
-	// Valori di riferimento misurati con ffmpeg (filtro ebur128).
+	// Reference values measured with ffmpeg (ebur128 filter).
 	for f, want := range map[string]float64{
 		"tone-48k-stereo.wav": -21.8, "tone-48k-mono.wav": -21.8, "tone-44k-stereo.flac": -21.8,
 		"tone-44k-stereo.mp3": -22.2, "tone-48k-stereo.ogg": -21.7,

@@ -12,57 +12,57 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// File danneggiati: un file che il decoder non riesce a leggere (errore a metà,
-// panic, lettura bloccata o troppo lenta) viene segnato per la sessione. Le
-// cue che lo usano restano in errore e non partono, così un GO non lancia di
-// nuovo una traccia che si interrompe. Il segno sparisce se il file cambia
-// (dimensione o data) o si riapre lo show.
+// Damaged files: a file the decoder cannot read (error halfway through,
+// panic, blocked or too slow read) is marked for the session. The
+// cues using it stay in error and do not start, so a GO does not launch
+// again a track that breaks off. The mark disappears if the file changes
+// (size or date) or the show is reopened.
 
-// ErrDamaged indica una cue il cui file è segnato come danneggiato.
+// ErrDamaged reports a cue whose file is marked as damaged.
 var ErrDamaged = i18n.NewError("err.corrupt")
 
-// errSlowFile: la preparazione o l'analisi di un file non finisce entro il
-// tempo concesso (di solito un file danneggiato).
+// errSlowFile: preparing or analyzing a file does not finish within the
+// allotted time (usually a damaged file).
 var errSlowFile = i18n.NewError("err.slow_file")
 
 const (
-	// syncPrepareTimeout è quanto un avvio aspetta la preparazione di una cue
-	// non ancora pronta, con il nucleo bloccato: oltre, la preparazione
-	// continua in background e l'avvio fallisce invece di bloccare l'app.
+	// syncPrepareTimeout is how long a start waits for the preparation of a cue
+	// that is not ready yet, with the core blocked: beyond that, preparation
+	// continues in the background and the start fails instead of blocking the app.
 	syncPrepareTimeout = time.Second
-	// prepareTimeout è il tempo massimo di una preparazione in background.
+	// prepareTimeout is the maximum time of a background preparation.
 	prepareTimeout = 20 * time.Second
 )
 
-// damagedError è l'errore delle cue con un file danneggiato: è ErrDamaged e
-// insieme la causa (per esempio decode.ErrCorrupt o engine.ErrStalled).
+// damagedError is the error of cues with a damaged file: it is ErrDamaged and
+// at the same time the cause (for example decode.ErrCorrupt or engine.ErrStalled).
 type damagedError struct{ cause error }
 
 func (e damagedError) Error() string {
 	if errors.Is(e.cause, decode.ErrCorrupt) {
-		return e.cause.Error() // dice già i18n.T("err.corrupt")
+		return e.cause.Error() // already says i18n.T("err.corrupt")
 	}
 	return ErrDamaged.Error() + ": " + e.cause.Error()
 }
 
 func (e damagedError) Unwrap() []error { return []error{ErrDamaged, e.cause} }
 
-// damage è un file segnato come danneggiato, con dimensione e data di quando
-// è stato segnato.
+// damage is a file marked as damaged, with size and date from when
+// it was marked.
 type damage struct {
 	size  int64
 	mtime string
 	err   error
 }
 
-// isDamage dice se err indica un file danneggiato (non un file mancante o un
-// formato non supportato).
+// isDamage reports whether err indicates a damaged file (not a missing file or an
+// unsupported format).
 func isDamage(err error) bool {
 	return errors.Is(err, decode.ErrCorrupt) || errors.Is(err, engine.ErrStalled) || errors.Is(err, errSlowFile)
 }
 
-// damagedLocked restituisce l'errore se path è segnato come danneggiato e non
-// è cambiato da allora; se è cambiato, il segno si toglie.
+// damagedLocked returns the error if path is marked as damaged and has not
+// changed since; if it has changed, the mark is removed.
 func (p *player) damagedLocked(path string) error {
 	d, ok := p.damaged[path]
 	if !ok || path == "" {
@@ -75,8 +75,8 @@ func (p *player) damagedLocked(path string) error {
 	return d.err
 }
 
-// markDamagedLocked segna path come danneggiato e mette in errore le cue che
-// lo usano. Restituisce vero se il segno è nuovo.
+// markDamagedLocked marks path as damaged and puts the cues that
+// use it in error. It returns true if the mark is new.
 func (p *player) markDamagedLocked(path string, cause error) bool {
 	if path == "" || !isDamage(cause) {
 		return false
@@ -90,7 +90,7 @@ func (p *player) markDamagedLocked(path string, cause error) bool {
 	}
 	err := damagedError{cause}
 	p.damaged[path] = damage{size: size, mtime: mtime, err: err}
-	prefix := path + "|" // vedi clipKey
+	prefix := path + "|" // see clipKey
 	for _, e := range p.clips {
 		if strings.HasPrefix(e.key, prefix) {
 			e.status, e.err, e.clip = StatusError, err, nil
@@ -99,8 +99,8 @@ func (p *player) markDamagedLocked(path string, cause error) bool {
 	return true
 }
 
-// markCueDamagedLocked segna il file della cue se err indica un danno.
-// Restituisce l'avviso per l'utente se il segno è nuovo, altrimenti "".
+// markCueDamagedLocked marks the cue's file if err indicates damage.
+// It returns the warning for the user if the mark is new, otherwise "".
 func (p *player) markCueDamagedLocked(cueID string, err error) string {
 	q, _, _ := p.c.show.FindCue(cueID)
 	if q == nil {
@@ -113,14 +113,14 @@ func (p *player) markCueDamagedLocked(cueID string, err error) string {
 	return i18n.T("msg.damaged_warning", q.Name, p.damaged[t.path].err)
 }
 
-// prepareNowLocked prepara una cue durante un avvio, con c.mu bloccato, ma
-// aspetta al massimo syncPrepareTimeout: un file danneggiato che il decoder
-// legge a fatica non deve bloccare l'app. Se il tempo scade (ok falso) la
-// preparazione continua in background e salva il risultato in e quando
-// finisce; se non finisce entro prepareTimeout, il file viene segnato.
+// prepareNowLocked prepares a cue during a start, with c.mu locked, but
+// waits at most syncPrepareTimeout: a damaged file the decoder
+// struggles to read must not block the app. If the time expires (ok false) the
+// preparation continues in the background and saves the result in e when
+// it finishes; if it does not finish within prepareTimeout, the file is marked.
 func (p *player) prepareNowLocked(cueID string, e *clipEntry, t track, start, end float64) (*engine.Clip, error, bool) {
 	mixer := p.mixer
-	// late gira dopo che l'avvio ha rinunciato: salva come un worker.
+	// late runs after the start has given up: it saves like a worker.
 	finish := func(clip *engine.Clip, err error) {
 		p.c.mu.Lock()
 		warn := ""
@@ -145,17 +145,17 @@ func (p *player) prepareNowLocked(cueID string, e *clipEntry, t track, start, en
 	return clip, err, ok
 }
 
-// withTimeout esegue f e aspetta al massimo d. Se il tempo scade restituisce
-// ok falso: f continua in una goroutine e, quando finisce, il suo risultato
-// va a late (se non è nil). Un decoder bloccato dentro una lettura non si può
-// interrompere: così almeno chi aspetta va avanti.
+// withTimeout runs f and waits at most d. If the time expires it returns
+// ok false: f continues in a goroutine and, when it finishes, its result
+// goes to late (if it is not nil). A decoder stuck inside a read cannot be
+// interrupted: this way at least whoever waits moves on.
 func withTimeout[T any](d time.Duration, f func() (T, error), late func(T, error)) (res T, err error, ok bool) {
 	type result struct {
 		v   T
 		err error
 	}
-	// Chi vince lo scambio da "in corso" decide a chi va il risultato:
-	// consegnato a chi aspetta, oppure abbandonato (e passato a late).
+	// Whoever wins the swap from "in progress" decides who gets the result:
+	// delivered to whoever waits, or abandoned (and passed to late).
 	const (
 		running = iota
 		delivered
@@ -180,7 +180,7 @@ func withTimeout[T any](d time.Duration, f func() (T, error), late func(T, error
 		if state.CompareAndSwap(running, abandoned) {
 			return res, errSlowFile, false
 		}
-		r := <-ch // f ha finito proprio adesso: il risultato vale
+		r := <-ch // f finished right now: the result is valid
 		return r.v, r.err, true
 	}
 }

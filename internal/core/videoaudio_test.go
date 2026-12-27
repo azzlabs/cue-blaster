@@ -11,9 +11,9 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// fakeVideo simula libVLC: "estrae" l'audio copiando un WAV di prova;
-// i file che finiscono in "-muto.mp4" non hanno audio. Con hold aperto
-// l'estrazione aspetta.
+// fakeVideo simulates libVLC: it "extracts" the audio by copying a test WAV;
+// files ending in "-muto.mp4" have no audio. With hold open
+// the extraction waits.
 type fakeVideo struct {
 	t     *testing.T
 	mu    sync.Mutex
@@ -75,7 +75,7 @@ func TestVideoCueExtraction(t *testing.T) {
 	if q.Kind() != show.KindVideo || !q.Visual.UseVideoAudio {
 		t.Fatalf("cue video: %+v", q.Visual)
 	}
-	// Senza libVLC: non disponibile, e non parte.
+	// Without libVLC: not available, and it does not start.
 	if st := c.Snapshot().Status[id]; st != StatusUnavailable {
 		t.Fatalf("senza strumenti: %v", st)
 	}
@@ -92,7 +92,7 @@ func TestVideoCueExtraction(t *testing.T) {
 	close(fv.hold)
 	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	q = cue(c, id)
-	if d, ok := q.Duration(); !ok || d < 0.9 || d > 1.1 { // il WAV di prova dura 1 s
+	if d, ok := q.Duration(); !ok || d < 0.9 || d > 1.1 { // the test WAV lasts 1 s
 		t.Fatalf("durata dall'audio estratto: %v %v", d, ok)
 	}
 	eventually(t, "misura e forma d'onda", func() bool {
@@ -100,8 +100,8 @@ func TestVideoCueExtraction(t *testing.T) {
 		return q.LoudnessMeasured() && q.Analysis.Waveform != ""
 	})
 
-	// Un'altra cue sullo stesso video non estrae di nuovo; nemmeno un nuovo
-	// nucleo con la stessa cache.
+	// Another cue on the same video does not extract again; nor does a new
+	// core with the same cache.
 	if err := c.Execute(AddFiles{CollectionID: firstCollection(c).ID, Paths: []string{q.Visual.File}}); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestVideoCueMutedAndPlayback(t *testing.T) {
 	if d, ok := q.Duration(); !ok || d != 3 {
 		t.Fatalf("durata del video muto: %v %v", d, ok)
 	}
-	// Taglio: la traccia silenziosa si accorcia.
+	// Trim: the silent track gets shorter.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Start: ptr(1.0)}})
 	eventually(t, "ripreparata", func() bool { return c.Snapshot().Status[id] == StatusReady })
 	if n := c.NextVisuals(); len(n) != 1 || n[0].CueID != id || n[0].FilePos != 1 {
@@ -145,7 +145,7 @@ func TestVideoCueMutedAndPlayback(t *testing.T) {
 		t.Fatalf("lunghezza della traccia: %+v", live)
 	}
 
-	// Audio e video insieme non si possono avere.
+	// Audio and video together are not allowed.
 	af := filepath.Join(td, "tone-48k-stereo.wav")
 	if err := c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{AudioFile: &af}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("audio su video: %v", err)

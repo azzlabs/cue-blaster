@@ -17,13 +17,13 @@ import (
 
 const (
 	waveHeight     = 84
-	markerGrab     = 10 // px: distanza entro cui si afferra un marcatore
+	markerGrab     = 10 // px: distance within which a marker is grabbed
 	markerMinGapPx = 2
 )
 
-// waveView disegna la forma d'onda di una cue con i marcatori di inizio e
-// fine (trascinabili; Alt+click = inizio, Alt+Shift+click = fine) e la
-// posizione di riproduzione.
+// waveView draws the waveform of a cue with the start and end
+// markers (draggable; Alt+click = start, Alt+Shift+click = end) and the
+// playback position.
 type waveView struct {
 	widget.BaseWidget
 
@@ -31,14 +31,14 @@ type waveView struct {
 	hasPeaks bool
 	duration float64
 	start    float64
-	end      float64 // fine effettiva (= duration se la cue arriva in fondo)
-	playhead float64 // < 0 = nessuna
+	end      float64 // effective end (= duration if the cue goes to the end)
+	playhead float64 // < 0 = none
 
-	locked bool // modalità scena: marcatori fermi
-	drag   int  // 0 nessuno, 1 inizio, 2 fine, -1 trascinamento a vuoto
+	locked bool // show mode: markers fixed
+	drag   int  // 0 none, 1 start, 2 end, -1 dragging on empty space
 	dragT  float64
 
-	// onPreview: durante il trascinamento; onCommit: valore scelto.
+	// onPreview: while dragging; onCommit: chosen value.
 	onPreview func(end bool, t float64)
 	onCommit  func(end bool, t float64)
 }
@@ -49,12 +49,12 @@ func newWaveView() *waveView {
 	return w
 }
 
-// set imposta dati e marcatori (end ≤ 0 = fine del file).
+// set sets data and markers (end ≤ 0 = end of file).
 func (w *waveView) set(peaks waveform.Peaks, ok bool, duration, start, end float64) {
 	if end <= 0 || end > duration {
 		end = duration
 	}
-	if w.drag > 0 { // non si tocca il marcatore che l'utente sta trascinando
+	if w.drag > 0 { // the marker the user is dragging is not touched
 		start, end = w.start, w.end
 	}
 	changed := ok != w.hasPeaks || duration != w.duration || start != w.start || end != w.end ||
@@ -87,7 +87,7 @@ func (w *waveView) tOf(x, width float32) float64 {
 	return math.Min(math.Max(float64(x/width)*w.duration, 0), w.duration)
 }
 
-// ---------------------------------------------------------------- interazione
+// ---------------------------------------------------------------- interaction
 
 func (w *waveView) Dragged(e *fyne.DragEvent) {
 	width := w.Size().Width
@@ -151,7 +151,7 @@ func abs32(v float32) float32 {
 	return v
 }
 
-// ---------------------------------------------------------------- disegno
+// ---------------------------------------------------------------- drawing
 
 func (w *waveView) MinSize() fyne.Size { return fyne.NewSize(120, waveHeight) }
 
@@ -234,7 +234,7 @@ func (r *waveRenderer) Refresh() {
 	canvas.Refresh(w)
 }
 
-// draw genera l'immagine della forma d'onda (in pixel reali).
+// draw generates the waveform image (in real pixels).
 func (r *waveRenderer) draw(width, height int) image.Image {
 	img := image.NewNRGBA(image.Rect(0, 0, width, height))
 	p := r.w.peaks
@@ -243,8 +243,8 @@ func (r *waveRenderer) draw(width, height int) image.Image {
 		return img
 	}
 	col := color.NRGBA{0x4f, 0xa3, 0xe0, 0xff}
-	// Si scala sul picco del file (i brani bassi restano leggibili), ma il
-	// silenzio non diventa rumore a tutta altezza.
+	// It is scaled to the file's peak (quiet tracks stay readable), but
+	// silence does not turn into full-height noise.
 	peak := int8(1)
 	for i := range n {
 		peak = max(peak, p.Max[i], -max(p.Min[i], -127))

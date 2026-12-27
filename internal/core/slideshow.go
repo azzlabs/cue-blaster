@@ -10,22 +10,22 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Slideshow a mano (vedi specs/08-video.md#slideshow-m11f): avanti e
-// indietro mettono la cue in pausa e passano all'immagine accanto; la pausa
-// riprende lo scorrimento automatico da lì.
+// Manual slideshow (see specs/08-video.md#slideshow-m11f): forward and
+// back pause the cue and move to the adjacent image; pause
+// resumes the automatic advance from there.
 
-// ErrNoSlideshow: nessuno slideshow in riproduzione.
+// ErrNoSlideshow: no slideshow playing.
 var ErrNoSlideshow = i18n.NewError("err.no_slideshow")
 
-// slideFade è un cambio d'immagine a mano in corso: dall'immagine from, a
-// partire da at (orologio di sistema: la voce è in pausa).
+// slideFade is a manual image change in progress: from image from,
+// starting at at (system clock: the voice is paused).
 type slideFade struct {
 	from string
 	at   time.Time
 }
 
-// stepSlideshow esegue StepSlideshow. Il salto della voce (slideshow senza
-// audio) avviene senza il lock del nucleo, come SeekCue.
+// stepSlideshow executes StepSlideshow. The voice jump (slideshow without
+// audio) happens without the core lock, like SeekCue.
 func (c *Core) stepSlideshow(x StepSlideshow) error {
 	c.mu.Lock()
 	seekTo, cueID, err := c.play.stepSlideLocked(x.ID, x.Delta)
@@ -40,8 +40,8 @@ func (c *Core) stepSlideshow(x StepSlideshow) error {
 	return nil
 }
 
-// lastSlideshowLocked restituisce l'ultimo slideshow avviato tra quelli in
-// riproduzione (e non in fermata).
+// lastSlideshowLocked returns the last slideshow started among those
+// playing (and not stopping).
 func (p *player) lastSlideshowLocked() string {
 	best, seq := "", uint64(0)
 	for id, s := range p.visualSeq {
@@ -53,9 +53,9 @@ func (p *player) lastSlideshowLocked() string {
 	return best
 }
 
-// stepSlideLocked mette in pausa lo slideshow cueID ("" = l'ultimo avviato)
-// e prepara il passaggio di delta immagini. Restituisce la posizione a cui
-// portare la voce (-1 = nessun salto: con l'audio si sposta solo l'immagine).
+// stepSlideLocked pauses slideshow cueID ("" = the last started)
+// and prepares the move by delta images. It returns the position to move
+// the voice to (-1 = no jump: with audio only the image moves).
 func (p *player) stepSlideLocked(cueID string, delta int) (float64, string, error) {
 	if cueID == "" {
 		cueID = p.lastSlideshowLocked()
@@ -76,14 +76,14 @@ func (p *player) stepSlideLocked(cueID string, delta int) (float64, string, erro
 	dur, xf, loop := q.Visual.SlideTiming()
 	eff := v.Position + p.slideShift[cueID]
 	cur, next, x := show.SlideAt(eff, n, dur, xf, loop)
-	// Si parte dall'immagine che si vede: in una dissolvenza oltre la metà,
-	// da quella che arriva.
+	// Start from the image you see: in a crossfade past halfway,
+	// from the incoming one.
 	base, k := cur, int(math.Floor(eff/dur))
 	if next >= 0 && x >= 0.5 {
 		base, k = next, k+1
 	}
 	if !loop {
-		k = base // senza loop il numero dell'intervallo è l'immagine
+		k = base // without loop the interval number is the image
 	}
 	target := base + delta
 	switch {
@@ -106,7 +106,7 @@ func (p *player) stepSlideLocked(cueID string, delta int) (float64, string, erro
 	} else {
 		delete(p.slideFade, cueID)
 	}
-	start := float64(k)*dur + 1e-6 // appena dentro l'intervallo dell'immagine
+	start := float64(k)*dur + 1e-6 // just inside the image's interval
 	if q.SlideshowOnly() {
 		delete(p.slideShift, cueID)
 		return start, cueID, nil
@@ -115,12 +115,12 @@ func (p *player) stepSlideLocked(cueID string, delta int) (float64, string, erro
 	return -1, cueID, nil
 }
 
-// slideStateLocked completa lo stato di uno slideshow in onda: immagine
-// corrente, successiva e dissolvenza, automatica o a mano.
+// slideStateLocked completes the state of a slideshow on air: current
+// image, next one and crossfade, automatic or manual.
 func (p *player) slideStateLocked(q *show.Cue, st *VisualState, pos float64) bool {
 	slides := p.slides[q.ID]
 	if len(slides) == 0 {
-		return false // cartella mancante: suona solo l'audio
+		return false // missing folder: only the audio plays
 	}
 	dur, xf, loop := q.Visual.SlideTiming()
 	cur, next, x := show.SlideAt(pos+p.slideShift[q.ID], len(slides), dur, xf, loop)
@@ -134,7 +134,7 @@ func (p *player) slideStateLocked(q *show.Cue, st *VisualState, pos float64) boo
 		case xf <= 0 || el >= xf:
 			delete(p.slideFade, q.ID)
 		case f.from == slides[cur]:
-			// Il salto della voce non è ancora arrivato: resta la partenza.
+			// The voice jump has not arrived yet: the starting point remains.
 			st.File, st.NextFile, st.Cross = f.from, "", 0
 		default:
 			st.File, st.NextFile, st.Cross = f.from, slides[cur], max(el/xf, 0)

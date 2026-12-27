@@ -12,18 +12,18 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )
 
-// curvePlot è un piccolo grafico di una funzione: la curva del compressore
-// (ingresso → uscita in dB) o la risposta dell'EQ (frequenza → dB).
+// curvePlot is a small graph of a function: the compressor curve
+// (input → output in dB) or the EQ response (frequency → dB).
 type curvePlot struct {
 	widget.BaseWidget
 	xMin, xMax, yMin, yMax float64
 	logX                   bool
-	gridX, gridY           []float64 // righe della griglia
+	gridX, gridY           []float64 // grid lines
 	labelsX                []plotLabel
-	diagonal               bool // retta y = x (compressore: nessuna compressione)
+	diagonal               bool // line y = x (compressor: no compression)
 	marker                 *float64
 	fn                     func(x float64) float64
-	dot                    *[2]float64 // punto dal vivo (nil = nascosto)
+	dot                    *[2]float64 // live dot (nil = hidden)
 	height                 float32
 }
 
@@ -40,7 +40,7 @@ func newCurvePlot(height float32) *curvePlot {
 	return p
 }
 
-// newCompPlot è il grafico del compressore: −60…0 dBFS in ingresso.
+// newCompPlot is the compressor graph: −60…0 dBFS input.
 func newCompPlot() *curvePlot {
 	p := newCurvePlot(150)
 	p.xMin, p.xMax, p.yMin, p.yMax = -60, 0, -60, 12
@@ -51,7 +51,7 @@ func newCompPlot() *curvePlot {
 	return p
 }
 
-// setComp mostra la curva statica del compressore c (con il makeup).
+// setComp shows the static curve of compressor c (with the makeup).
 func (p *curvePlot) setComp(c dsp.CompParams) {
 	p.fn = func(x float64) float64 { return dsp.CompCurveDB(c, x) }
 	thr := c.ThresholdDB
@@ -59,7 +59,7 @@ func (p *curvePlot) setComp(c dsp.CompParams) {
 	p.Refresh()
 }
 
-// newEQPlot è il grafico dell'EQ: 20 Hz … 20 kHz, ±15 dB.
+// newEQPlot is the EQ graph: 20 Hz … 20 kHz, ±15 dB.
 func newEQPlot() *curvePlot {
 	p := newCurvePlot(110)
 	p.xMin, p.xMax, p.yMin, p.yMax = 20, 20000, -15, 15
@@ -70,13 +70,13 @@ func newEQPlot() *curvePlot {
 	return p
 }
 
-// setEQ mostra la risposta dell'EQ con i guadagni g.
+// setEQ shows the EQ response with gains g.
 func (p *curvePlot) setEQ(g dsp.EQGains) {
 	p.fn = func(f float64) float64 { return dsp.EQResponseDB(g, f) }
 	p.Refresh()
 }
 
-// setDot sposta (o nasconde, con nil) il punto dal vivo.
+// setDot moves (or hides, with nil) the live dot.
 func (p *curvePlot) setDot(d *[2]float64) {
 	if (d == nil) == (p.dot == nil) && (d == nil || *d == *p.dot) {
 		return
@@ -125,7 +125,7 @@ func (r *curveRenderer) build() {
 	}
 }
 
-// px e py convertono i valori in coordinate del widget.
+// px and py convert values into widget coordinates.
 func (r *curveRenderer) px(x float64, w float32) float32 {
 	p := r.p
 	t := (x - p.xMin) / (p.xMax - p.xMin)

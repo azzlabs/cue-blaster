@@ -10,15 +10,15 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Finestre di uscita video (vedi specs/08-video.md#video-output-windows).
+// Video output windows (see specs/08-video.md#video-output-windows).
 
-// DefaultOutputName è il nome della finestra creata con la prima cue visiva.
+// DefaultOutputName is the name of the window created with the first visual cue.
 const DefaultOutputName = "Uscita %d"
 
-// MirrorOutputName è il nome di uno specchio appena creato.
+// MirrorOutputName is the name of a newly created mirror.
 const MirrorOutputName = "%s (specchio)"
 
-// ErrNoOutput indica una finestra di uscita inesistente.
+// ErrNoOutput reports a nonexistent output window.
 var ErrNoOutput = i18n.Wrap("err.no_output", ErrNotFound)
 
 type opInsertOutput struct {
@@ -123,7 +123,7 @@ func (c *Core) updateOutputLocked(x UpdateVideoOutput) error {
 	if f.MirrorOf != nil {
 		switch target, _ := c.show.VideoOutput(*f.MirrorOf); {
 		case *f.MirrorOf == "":
-			if out.IsMirror() { // diventa indipendente: tiene l'aspetto dell'originale
+			if out.IsMirror() { // it becomes independent: it keeps the original's look
 				f = withRootLook(f, c.show.RootOutput(out))
 			}
 		case target == nil:
@@ -140,7 +140,7 @@ func (c *Core) updateOutputLocked(x UpdateVideoOutput) error {
 	case f.Name != nil && !others && !f.framingEdited():
 		key = "output-name:" + x.ID
 	case f.Name == nil && !others && f.Framing == nil && !f.ClearFraming:
-		// Inquadratura regolata a passi: un solo annulla per campo.
+		// Framing adjusted in steps: a single undo per field.
 		key = fmt.Sprintf("output-framing:%s:%t%t%t", x.ID, f.FramingX != nil, f.FramingY != nil, f.FramingZoom != nil)
 	}
 	return c.doLocked(opSetOutput{id: x.ID, f: f}, key)
@@ -177,9 +177,9 @@ func (c *Core) setOutputWindowLocked(x SetVideoOutputWindow) error {
 	return nil
 }
 
-// withRootLook aggiunge a f adattamento, inquadratura e sfondo di root (se f
-// non li cambia già): uno specchio che diventa indipendente non cambia
-// aspetto.
+// withRootLook adds root's fit, framing and background to f (if f
+// does not already change them): a mirror that becomes independent does not change
+// look.
 func withRootLook(f VideoOutputFields, root *show.VideoOutput) VideoOutputFields {
 	if f.Fit == nil {
 		fit := root.Fit
@@ -204,7 +204,7 @@ func withRootLook(f VideoOutputFields, root *show.VideoOutput) VideoOutputFields
 	return f
 }
 
-// duplicateOutputLocked crea uno specchio dell'originale di id.
+// duplicateOutputLocked creates a mirror of the original of id.
 func (c *Core) duplicateOutputLocked(id string) error {
 	out, _ := c.show.VideoOutput(id)
 	if out == nil {
@@ -214,7 +214,7 @@ func (c *Core) duplicateOutputLocked(id string) error {
 	m := show.NewVideoOutput(fmt.Sprintf(MirrorOutputName, root.Name), root.Fit)
 	rootID := root.ID
 	m.MirrorOf = &rootID
-	// Subito dopo l'originale e i suoi specchi.
+	// Right after the original and its mirrors.
 	at := 0
 	for i, o := range c.show.Settings.VideoOutputs {
 		if o.ID == rootID || (o.IsMirror() && *o.MirrorOf == rootID) {
@@ -224,8 +224,8 @@ func (c *Core) duplicateOutputLocked(id string) error {
 	return c.doLocked(opInsertOutput{index: at, out: m}, "")
 }
 
-// removeOutputLocked elimina una finestra; i suoi specchi diventano
-// indipendenti con il suo aspetto (un solo passo di annulla).
+// removeOutputLocked deletes a window; its mirrors become
+// independent with its look (a single undo step).
 func (c *Core) removeOutputLocked(id string) error {
 	out, _ := c.show.VideoOutput(id)
 	if out == nil {
@@ -240,8 +240,8 @@ func (c *Core) removeOutputLocked(id string) error {
 	return c.doLocked(g, "")
 }
 
-// ensureOutputLocked restituisce l'operazione che crea la prima finestra di
-// uscita, se lo show non ne ha (nil altrimenti).
+// ensureOutputLocked returns the operation that creates the first output
+// window, if the show has none (nil otherwise).
 func (c *Core) ensureOutputOp() op {
 	if len(c.show.Settings.VideoOutputs) > 0 {
 		return nil

@@ -8,10 +8,10 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// withPreview collega al nucleo un secondo motore come preascolto.
+// withPreview connects a second engine to the core as the preview.
 func withPreview(t *testing.T, c *Core) *engine.Engine {
 	t.Helper()
-	pe := engine.New(44100) // un'altra frequenza: un altro dispositivo
+	pe := engine.New(44100) // another sample rate: another device
 	c.setPreviewMixer(pe)
 	t.Cleanup(func() { c.setPreviewMixer(nil); pe.Close() })
 	return pe
@@ -36,10 +36,10 @@ func TestPreviewOffRejects(t *testing.T) {
 func TestPreviewCueIsolated(t *testing.T) {
 	c, eng := newTestCore(t)
 	pe := withPreview(t, c)
-	ids := withChain(t, c, 0) // ids[0] parte insieme a ids[1]
+	ids := withChain(t, c, 0) // ids[0] starts together with ids[1]
 	col := firstCollection(c).ID
 
-	// In sala suona ids[2], che si ferma quando parte un'altra cue.
+	// In the room ids[2] plays, which stops when another cue starts.
 	_ = c.Execute(ToggleCue{ID: ids[2]})
 	if err := c.Execute(TogglePreviewCue{ID: ids[0]}); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func TestPreviewCueIsolated(t *testing.T) {
 		t.Fatalf("una voce in cuffia nel pannello, trovate %d", n)
 	}
 
-	// La stessa cue può suonare anche in sala.
+	// The same cue can also play in the room.
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Follow: ptr(show.FollowNone)}})
 	_ = c.Execute(ToggleCue{ID: ids[0]})
 	s = c.Snapshot()
@@ -79,7 +79,7 @@ func TestPreviewCueIsolated(t *testing.T) {
 		t.Fatal("sala e cuffia insieme")
 	}
 
-	// Pausa e stop in cuffia toccano solo la voce in cuffia.
+	// Pause and stop in phones only touch the phones voice.
 	renderBoth(eng, pe, 0.1)
 	if err := c.Execute(PauseCue{ID: ids[0], Preview: true}); err != nil {
 		t.Fatal(err)
@@ -98,14 +98,14 @@ func TestPreviewCueIsolated(t *testing.T) {
 		t.Fatal("la voce in sala continua")
 	}
 
-	// Toggle: avvia, poi ferma con il fade-out.
+	// Toggle: start, then stop with the fade-out.
 	_ = c.Execute(TogglePreviewCue{ID: ids[1]})
 	_ = c.Execute(TogglePreviewCue{ID: ids[1]})
 	if !c.prev.stopping[ids[1]] {
 		t.Fatal("il secondo toggle ferma la voce in cuffia")
 	}
 
-	// Stop tutto vale anche per la cuffia.
+	// Stop all applies to phones too.
 	_ = c.Execute(TogglePreviewCue{ID: ids[2]})
 	_ = c.Execute(CutAll{})
 	renderBoth(eng, pe, 0.2)
@@ -129,7 +129,7 @@ func TestAuditionGoesToPreview(t *testing.T) {
 		t.Fatal("l'ascolto va in cuffia e non tocca la voce in sala")
 	}
 
-	// I/O usano la voce in sala se c'è, altrimenti quella in cuffia.
+	// I/O use the room voice if there is one, otherwise the phones one.
 	_ = c.Execute(CutCue{ID: ids[0]})
 	renderBoth(eng, pe, 0.2)
 	eventually(t, "sala ferma", func() bool { return !c.Snapshot().Active[ids[0]] })
@@ -146,7 +146,7 @@ func TestPreviewMixerSwap(t *testing.T) {
 	withPreview(t, c)
 	ids := addTones(t, c, 1)
 	_ = c.Execute(TogglePreviewCue{ID: ids[0]})
-	c.setPreviewMixer(nil) // preascolto spento (o dispositivo perso)
+	c.setPreviewMixer(nil) // preview off (or device lost)
 	s := c.Snapshot()
 	if s.PreviewOn || len(s.PreviewActive) != 0 {
 		t.Fatal("spento il preascolto non restano voci in cuffia")

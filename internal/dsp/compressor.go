@@ -2,48 +2,48 @@ package dsp
 
 import "math"
 
-// CompParams sono i parametri di un compressore (vedi
+// CompParams are the parameters of a compressor (see
 // specs/06-dynamics-and-leveling.md#per-cue-compressor).
 type CompParams struct {
 	ThresholdDB float64 // −60 … 0
 	Ratio       float64 // 1 … 20 (20 = ∞)
-	AttackMS    float64 // 0,1 … 200
+	AttackMS    float64 // 0.1 … 200
 	ReleaseMS   float64 // 10 … 2000
 	KneeDB      float64 // 0 … 24
 	MakeupDB    float64 // 0 … 24
 }
 
-// makeupSmoothMS è la costante di tempo dei cambi di makeup durante la
-// riproduzione (evita i click trascinando il cursore).
+// makeupSmoothMS is the time constant of makeup changes during
+// playback (avoids clicks while dragging the slider).
 const makeupSmoothMS = 20
 
-// NeutralComp sono parametri che non cambiano il segnale: un compressore
-// spento suona così (la riduzione in corso si rilascia senza salti).
+// NeutralComp are parameters that do not change the signal: a compressor
+// that is off sounds like this (the ongoing reduction releases without jumps).
 var NeutralComp = CompParams{ThresholdDB: 0, Ratio: 1, AttackMS: 10, ReleaseMS: 150}
 
-// MaxRatio è il rapporto trattato come ∞ (il compressore diventa un limiter).
+// MaxRatio is the ratio treated as ∞ (the compressor becomes a limiter).
 const MaxRatio = 20.0
 
-// Compressor è un compressore feed-forward stereo collegato: rileva il picco
-// del più forte tra L e R e applica la stessa riduzione ai due canali.
-// L'inviluppo attack/release lavora in dominio logaritmico sulla riduzione di
-// guadagno (rilevatore "decoupled", Giannoulis et al. 2012).
+// Compressor is a stereo-linked feed-forward compressor: it detects the peak
+// of the louder of L and R and applies the same reduction to both channels.
+// The attack/release envelope works in the log domain on the gain
+// reduction ("decoupled" detector, Giannoulis et al. 2012).
 type Compressor struct {
 	rate   float64
 	thr    float64
 	slope  float64 // 1/ratio − 1 (≤ 0)
 	knee   float64
-	makeup float64 // obiettivo del makeup (dB)
-	mkCur  float64 // makeup corrente, che segue l'obiettivo in ~20 ms
+	makeup float64 // makeup target (dB)
+	mkCur  float64 // current makeup, which follows the target in ~20 ms
 	aMk    float64
 	aAtk   float64
 	aRel   float64
 
-	gr    float64 // riduzione corrente in dB (≤ 0)
-	maxGR float64 // riduzione massima dall'ultima lettura (≤ 0)
+	gr    float64 // current reduction in dB (≤ 0)
+	maxGR float64 // maximum reduction since the last read (≤ 0)
 }
 
-// NewCompressor crea un compressore alla frequenza indicata.
+// NewCompressor creates a compressor at the given sample rate.
 func NewCompressor(p CompParams, sampleRate int) *Compressor {
 	c := &Compressor{rate: float64(sampleRate)}
 	c.aMk = timeCoef(makeupSmoothMS, c.rate)
@@ -52,8 +52,8 @@ func NewCompressor(p CompParams, sampleRate int) *Compressor {
 	return c
 }
 
-// SetParams cambia i parametri senza azzerare lo stato (si può fare durante
-// la riproduzione).
+// SetParams changes the parameters without resetting the state (it can be done
+// during playback).
 func (c *Compressor) SetParams(p CompParams) {
 	c.thr = p.ThresholdDB
 	r := max(p.Ratio, 1)
@@ -75,7 +75,7 @@ func timeCoef(ms, rate float64) float64 {
 	return math.Exp(-1 / (ms / 1000 * rate))
 }
 
-// gainComputer restituisce la riduzione statica (dB, ≤ 0) per un livello x dB.
+// gainComputer returns the static reduction (dB, ≤ 0) for a level of x dB.
 func (c *Compressor) gainComputer(x float64) float64 {
 	d := x - c.thr
 	switch {
@@ -89,11 +89,11 @@ func (c *Compressor) gainComputer(x float64) float64 {
 	}
 }
 
-// Process comprime una coppia di campioni.
+// Process compresses a pair of samples.
 func (c *Compressor) Process(l, r float32) (float32, float32) {
 	a := math.Max(math.Abs(float64(l)), math.Abs(float64(r)))
 	target := 0.0
-	if a > 1e-6 { // sotto −120 dBFS la riduzione è comunque nulla
+	if a > 1e-6 { // below −120 dBFS the reduction is zero anyway
 		target = c.gainComputer(20 * math.Log10(a))
 	}
 	if target < c.gr {
@@ -109,17 +109,17 @@ func (c *Compressor) Process(l, r float32) (float32, float32) {
 	return l * g, r * g
 }
 
-// Idle dice se il compressore non cambia il segnale (rapporto 1, nessuna
-// riduzione né makeup in corso): chi lo usa può saltarlo.
+// Idle reports whether the compressor does not change the signal (ratio 1, no
+// reduction or makeup in progress): callers can skip it.
 func (c *Compressor) Idle() bool {
 	return c.slope == 0 && c.gr > -1e-4 && math.Abs(c.mkCur) < 1e-4 && c.makeup == 0
 }
 
-// Reduction restituisce la riduzione corrente in dB (≥ 0).
+// Reduction returns the current reduction in dB (≥ 0).
 func (c *Compressor) Reduction() float64 { return -c.gr }
 
-// TakeMaxReduction restituisce la riduzione massima (dB, ≥ 0) dall'ultima
-// chiamata e la azzera.
+// TakeMaxReduction returns the maximum reduction (dB, ≥ 0) since the last
+// call and resets it.
 func (c *Compressor) TakeMaxReduction() float64 {
 	v := -c.maxGR
 	c.maxGR = c.gr

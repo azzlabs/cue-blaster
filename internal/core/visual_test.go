@@ -12,7 +12,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// writePNG crea una piccola immagine di prova.
+// writePNG creates a small test image.
 func writePNG(t *testing.T, path string) string {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -64,8 +64,8 @@ func TestAddImagesCreatesOutput(t *testing.T) {
 	}
 	eventually(t, "pronta", func() bool { return c.Snapshot().Status[ids[0]] == StatusReady })
 
-	// Un solo passo di annulla toglie cue e finestra; la seconda aggiunta non
-	// crea un'altra finestra.
+	// A single undo step removes cue and window; the second addition does not
+	// create another window.
 	_ = c.Execute(Undo{})
 	if s := c.Snapshot().Show; len(s.Settings.VideoOutputs) != 0 || len(firstCollection(c).Cues) != 0 {
 		t.Fatal("annulla")
@@ -98,14 +98,14 @@ func TestImageCuePlayback(t *testing.T) {
 		v[0].Fit != show.FitContain || v[0].Envelope < 0.3 || v[0].Envelope > 0.7 {
 		t.Fatalf("visivo a metà fade-in: %+v", v)
 	}
-	// Finisce dopo 0,5 s e, concatenata, fa partire la seconda.
+	// It ends after 0.5 s and, chained, starts the second.
 	render(eng, 0.6)
 	eventually(t, "concatenazione", func() bool {
 		v := c.Visuals()
 		return len(v) == 1 && v[0].CueID == ids[1]
 	})
 
-	// Una nuova cue sulla stessa finestra ferma quella che c'era.
+	// A new cue on the same window stops the one that was there.
 	first := c.Visuals()[0].Seq
 	_ = c.Execute(ToggleCue{ID: ids[2]})
 	v = c.Visuals()
@@ -134,7 +134,7 @@ func TestVisualFieldEdits(t *testing.T) {
 	audio := addTones(t, c, 1)[0]
 	img := writePNG(t, filepath.Join(t.TempDir(), "logo.png"))
 
-	// Immagine aggiunta a una cue audio: immagine + audio.
+	// Image added to an audio cue: image + audio.
 	if err := c.Execute(UpdateCues{IDs: []string{audio}, Fields: CueFields{VisualFile: &img}}); err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestVisualFieldEdits(t *testing.T) {
 	if *q.Visual.Fit != show.FitCover || *q.Visual.Output != "x" {
 		t.Fatalf("adattamento e finestra: %+v", q.Visual)
 	}
-	// Tolto l'audio resta un'immagine; togliere anche l'immagine non si può.
+	// With the audio removed an image remains; removing the image too is not allowed.
 	_ = c.Execute(UpdateCues{IDs: []string{audio}, Fields: CueFields{AudioFile: ptr("")}})
 	if q := cue(c, audio); q.Kind() != show.KindImage || q.AudioFile != nil {
 		t.Fatalf("solo immagine: %+v", q)
@@ -188,8 +188,8 @@ func TestVideoOutputCommands(t *testing.T) {
 		t.Fatalf("adattamento: %v", err)
 	}
 
-	// Lo stato della finestra non entra nella cronologia: l'annulla torna
-	// alla modifica precedente e la geometria resta.
+	// The window state does not enter the history: undo goes back
+	// to the previous edit and the geometry stays.
 	_ = c.Execute(SetVideoOutputWindow{ID: id, Geometry: &[4]int{10, 20, 640, 360}, Borderless: ptr(true),
 		Screen: &show.Screen{Name: "HDMI", Width: 1920, Height: 1080}})
 	if !c.Snapshot().Dirty {
@@ -207,7 +207,7 @@ func TestVideoOutputCommands(t *testing.T) {
 	}
 	_ = c.Execute(SetSceneMode{On: false})
 
-	// Eliminata la finestra, le cue che la usavano vanno sulla prima.
+	// With the window deleted, the cues that used it go to the first.
 	ids := addImages(t, c, 1)
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualOutput: &id}})
 	_ = c.Execute(RemoveVideoOutput{ID: id})
@@ -240,8 +240,8 @@ func TestRelinkVisual(t *testing.T) {
 	eventually(t, "pronta", func() bool { return c.Snapshot().Status[ids[0]] == StatusReady })
 }
 
-// Inquadratura e luminosità: la cue parte da quella della finestra, il
-// tutto si annulla e arriva alle finestre (vedi specs/08-video.md).
+// Framing and brightness: the cue starts from the window's, everything
+// can be undone and reaches the windows (see specs/08-video.md).
 func TestFramingAndBrightness(t *testing.T) {
 	c, eng := newTestCore(t)
 	ids := addImages(t, c, 1)
@@ -253,7 +253,7 @@ func TestFramingAndBrightness(t *testing.T) {
 	if f := c.Snapshot().Show.FramingOf(q); f != (show.Framing{Y: -0.1, Zoom: 1}) {
 		t.Fatalf("dalla finestra: %+v", f)
 	}
-	// Lo zoom sulla cue parte dall'inquadratura della finestra.
+	// The zoom on the cue starts from the window's framing.
 	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualZoom: ptr(1.5)}}); err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestFramingAndBrightness(t *testing.T) {
 	if v := c.Visuals()[0]; v.Framing != (show.Framing{Y: -0.1, Zoom: 1.6}) || v.Brightness != 0.5 {
 		t.Fatalf("stato per le finestre: %+v", v)
 	}
-	// Torna a quella della finestra; annullando torna quella della cue.
+	// Back to the window's; undoing brings back the cue's.
 	if err := c.Execute(UpdateCues{IDs: ids, Fields: CueFields{ClearFraming: true}}); err != nil {
 		t.Fatal(err)
 	}
@@ -296,17 +296,17 @@ func TestFramingAndBrightness(t *testing.T) {
 	if q := cue(c, ids[0]); show.BrightnessOf(q) != 1 || q.Visual.Framing == nil {
 		t.Fatalf("annulla la luminosità: %v", show.BrightnessOf(q))
 	}
-	// Le due modifiche allo zoom ravvicinate sono un solo passo: annullando
-	// la cue torna senza inquadratura propria.
+	// The two close-together zoom edits are a single step: undoing
+	// the cue goes back to having no framing of its own.
 	_ = c.Execute(Undo{})
 	if q := cue(c, ids[0]); q.Visual.Framing != nil {
 		t.Fatalf("annulla lo zoom: %+v", q.Visual.Framing)
 	}
 }
 
-// Specchi: duplicare crea uno specchio dell'originale; una finestra con
-// specchi non diventa specchio; eliminando l'originale gli specchi diventano
-// indipendenti con il suo aspetto, in un solo passo di annulla.
+// Mirrors: duplicating creates a mirror of the original; a window with
+// mirrors does not become a mirror; deleting the original, the mirrors become
+// independent with its look, in a single undo step.
 func TestMirrorOutputs(t *testing.T) {
 	c, _ := newTestCore(t)
 	ids := addImages(t, c, 1)
@@ -325,7 +325,7 @@ func TestMirrorOutputs(t *testing.T) {
 		t.Fatalf("specchio dopo l'originale: %+v", outs)
 	}
 	mirror := outs[1].ID
-	// Duplicare lo specchio crea un altro specchio dell'originale.
+	// Duplicating the mirror creates another mirror of the original.
 	_ = c.Execute(DuplicateVideoOutput{ID: mirror})
 	outs = c.Snapshot().Show.Settings.VideoOutputs
 	if len(outs) != 4 || *outs[2].MirrorOf != orig || outs[3].Name != "Ledwall" {
@@ -337,7 +337,7 @@ func TestMirrorOutputs(t *testing.T) {
 	if err := c.Execute(UpdateVideoOutput{ID: outs[3].ID, Fields: VideoOutputFields{MirrorOf: &mirror}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("specchio di uno specchio: %v", err)
 	}
-	// La cue che punta allo specchio va sull'originale.
+	// The cue pointing to the mirror goes to the original.
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{VisualOutput: &mirror}})
 	if o := c.Snapshot().Show.OutputOf(cue(c, ids[0])); o.ID != orig {
 		t.Fatalf("cue sullo specchio: %s", o.ID)
@@ -379,7 +379,7 @@ func TestStopAudioAndVisual(t *testing.T) {
 		return 255
 	}
 
-	// Stop degli audio: la traccia sfuma con il suo fade-out, l'immagine resta.
+	// Stop audio: the track fades with its fade-out, the image stays.
 	if err := c.Execute(StopAudio{}); err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestStopAudioAndVisual(t *testing.T) {
 		t.Fatalf("il visivo resta in onda: %+v", v)
 	}
 
-	// Stop dei visivi: ora sfuma l'immagine.
+	// Stop visuals: now the image fades.
 	if err := c.Execute(StopVisual{}); err != nil {
 		t.Fatal(err)
 	}

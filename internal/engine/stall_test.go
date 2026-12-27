@@ -9,13 +9,13 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/decode"
 )
 
-// emptySource restituisce sempre 0 frame senza errore (decoder bloccato).
+// emptySource always returns 0 frames without error (stuck decoder).
 type emptySource struct{ memSource }
 
 func (*emptySource) Read([]float32) (int, error) { return 0, nil }
 
-// La preparazione di una sorgente che non avanza deve fallire, non girare
-// all'infinito (con il nucleo bloccato, l'app si fermava).
+// Preparing a source that does not advance must fail, not loop
+// forever (with the core blocked, the app froze).
 func TestPrepareStuckSourceFails(t *testing.T) {
 	e := newTestEngine(t)
 	done := make(chan error, 1)
@@ -35,8 +35,8 @@ func TestPrepareStuckSourceFails(t *testing.T) {
 	}
 }
 
-// hangSource dà i primi frame (il preroll) e poi si blocca dentro Read, come
-// un decoder che si pianta su un tratto rovinato.
+// hangSource gives the first frames (the preroll) and then blocks inside Read, like
+// a decoder that gets stuck on a corrupted stretch.
 type hangSource struct {
 	memSource
 	after   int64
@@ -51,8 +51,8 @@ func (h *hangSource) Read(dst []float32) (int, error) {
 	return h.memSource.Read(dst[:min(len(dst), int(h.after-h.pos)*Channels)])
 }
 
-// Una voce senza dati per StallSeconds finisce con ErrStalled invece di
-// restare muta e appesa.
+// A voice without data for StallSeconds ends with ErrStalled instead of
+// staying silent and hanging.
 func TestStalledVoiceEndsWithError(t *testing.T) {
 	e := newTestEngine(t)
 	release := make(chan struct{})
@@ -66,7 +66,7 @@ func TestStalledVoiceEndsWithError(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := start(t, e, c, VoiceParams{})
-	// Preroll (3 s), poi più di StallSeconds senza dati.
+	// Preroll (3 s), then more than StallSeconds without data.
 	render(e, int((PrerollSeconds+StallSeconds+1)*testRate))
 	ev := waitEvent(t, e, EventEnded, id)
 	if ev.Reason != EndError || !errors.Is(ev.Err, ErrStalled) {

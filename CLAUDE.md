@@ -1,5 +1,10 @@
 # Cue Blaster — notes for Claude
 
+## Language
+
+- Commit messages in **English** (title and body).
+- Code comments, specifications and READMEs in English. User guides are in `docs/it/` and `docs/en/`; UI texts live in `internal/i18n/translations`.
+
 ## Versions
 
 Versions are `major.minor.patch` (see [docs/en/building.md](docs/en/building.md#version)):

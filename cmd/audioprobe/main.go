@@ -1,17 +1,17 @@
-// Comando audioprobe: strumento di diagnostica. Suona il tono di prova sul
-// dispositivo indicato e stampa le statistiche del callback del driver, per
-// varie dimensioni del buffer.
+// Command audioprobe is a diagnostic tool. It plays the test tone on the
+// given device and prints the driver callback statistics, for
+// various buffer sizes.
 //
-// Uso: go run ./cmd/audioprobe [-device ID] [-buffers 128,256,512,1024] [-seconds 5] [-mute]
+// Usage: go run ./cmd/audioprobe [-device ID] [-buffers 128,256,512,1024] [-seconds 5] [-mute]
 //
 //	[-tap] [-watch] [-stress]
 //
-// -tap (macOS 14.2+) cattura con un process tap l'audio del processo come lo
-// riceve il sistema e cerca buchi e discontinuità: è l'unico modo di vedere
-// gli scatti che avvengono a valle del callback. La prima volta macOS chiede
-// il permesso di registrare l'audio.
+// -tap (macOS 14.2+) captures with a process tap the process audio as the
+// system receives it and looks for gaps and discontinuities: it is the only way to see
+// the glitches that happen downstream of the callback. The first time macOS asks
+// for permission to record audio.
 //
-// Con -play suona invece uno o più file insieme con il motore multi-voce:
+// With -play it instead plays one or more files together with the multi-voice engine:
 //
 //	go run ./cmd/audioprobe -play [-fadein 2] [-fadeout 3] [-start 10] [-end 40] [-seconds 20] file…
 package main
@@ -106,7 +106,7 @@ func probe(sys *engine.System, device string, buffer int, d time.Duration, mute 
 	if mute {
 		out.Bus().SetMasterDB(dsp.MinDB)
 	}
-	time.Sleep(50 * time.Millisecond) // il processo audio esiste solo dopo l'avvio
+	time.Sleep(50 * time.Millisecond) // the audio process exists only after startup
 	tapBegin()
 	time.Sleep(d)
 	tapEnd()
@@ -124,12 +124,12 @@ func fail(err error) {
 	os.Exit(1)
 }
 
-// sink è solo scritto: tiene vive le allocazioni di startStress, così il
-// compilatore non le toglie e il GC ha davvero lavoro.
+// sink is only written: it keeps startStress's allocations alive, so the
+// compiler does not remove them and the GC really has work to do.
 var sink [][]byte //nolint:unused // vedi sopra
 
-// startStress simula il carico dell'interfaccia: molte allocazioni brevi su
-// più goroutine, quindi GC frequenti.
+// startStress simulates the interface load: many short allocations on
+// several goroutines, hence frequent GCs.
 func startStress() {
 	for g := range 4 {
 		go func() {
@@ -145,8 +145,8 @@ func startStress() {
 	}
 }
 
-// playFiles suona i file insieme; dopo d avvia lo stop di tutte le voci con
-// il loro fade-out e aspetta che finiscano.
+// playFiles plays the files together; after d it stops all voices with
+// their fade-out and waits for them to finish.
 func playFiles(sys *engine.System, device string, buffer int, files []string, fadeIn, fadeOut, start, end float64, d time.Duration, mute bool, masterDB float64) {
 	if len(files) == 0 {
 		fail(fmt.Errorf("indica almeno un file"))
@@ -215,8 +215,8 @@ func playFiles(sys *engine.System, device string, buffer int, files []string, fa
 	fmt.Printf("driver: %d chiamate, ritardi %d, mixer max %.3f ms\n", s.Callbacks, s.Late, ms(s.MaxProcess))
 }
 
-// analyzeMix rende il mix a 48 kHz senza dispositivo e conta i campioni oltre
-// il fondo scala (che il dispositivo taglierebbe).
+// analyzeMix renders the mix at 48 kHz without a device and counts the samples above
+// full scale (which the device would clip).
 func analyzeMix(files []string, fadeIn, start, end float64, d time.Duration) {
 	const rate = 48000
 	eng := engine.New(rate)
@@ -235,7 +235,7 @@ func analyzeMix(files []string, fadeIn, start, end float64, d time.Duration) {
 	var peak float64
 	var over, total int
 	for range blocks {
-		time.Sleep(time.Millisecond) // lascia lavorare le goroutine di lettura
+		time.Sleep(time.Millisecond) // let the reader goroutines work
 		eng.Render(buf)
 		for _, x := range buf {
 			a := float64(x)

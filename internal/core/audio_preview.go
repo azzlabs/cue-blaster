@@ -10,13 +10,13 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Preascolto in cuffia (vedi specs/03-audio-engine.md#outputs): un secondo
-// dispositivo con il suo motore, il suo volume master e il suo limiter, più la
-// copia facoltativa del mix della sala.
+// Headphone preview (see specs/03-audio-engine.md#outputs): a second
+// device with its own engine, its own master volume and its own limiter, plus the
+// optional copy of the room mix.
 
-// PreviewAudio è l'uscita di preascolto vista dal nucleo.
+// PreviewAudio is the preview output as seen by the core.
 type PreviewAudio interface {
-	Mixer() Mixer // nil = preascolto spento
+	Mixer() Mixer // nil = preview off
 	SetMixerListener(func(Mixer))
 	SetMasterDB(db float64)
 	SetLimiter(on bool)
@@ -24,20 +24,20 @@ type PreviewAudio interface {
 	SetRoom(on bool)
 }
 
-// Preferenze del preascolto (impostazioni dell'app, non dello show).
+// Preview preferences (app settings, not show settings).
 const (
 	PrefPreviewEnabled = "audio.preview.enabled"
 	PrefPreviewDevice  = "audio.preview.device_id"
 	PrefPreviewRoom    = "audio.preview.room"
 )
 
-// ErrSameDevice indica un preascolto sullo stesso dispositivo della sala.
+// ErrSameDevice reports a preview on the same device as the room.
 var ErrSameDevice = i18n.NewError("err.same_device")
 
-// previewTapFrames è la capacità della presa sulla sala (≈ 1 s a 96 kHz).
+// previewTapFrames is the capacity of the room tap (≈ 1 s at 96 kHz).
 const previewTapFrames = 96000
 
-// PreviewOutput gestisce l'uscita di preascolto.
+// PreviewOutput manages the preview output.
 type PreviewOutput struct {
 	main  *AudioOutput
 	prefs PreviewPrefs
@@ -55,24 +55,24 @@ type PreviewOutput struct {
 	closing  bool
 	listener func(Mixer)
 
-	// OnDeviceLost viene chiamato (da un'altra goroutine) quando il
-	// dispositivo della cuffia scompare: il preascolto è già spento.
+	// OnDeviceLost is called (from another goroutine) when the
+	// phones device disappears: the preview is already off.
 	OnDeviceLost func(name string)
 }
 
-// PreviewPrefs è il sottoinsieme di fyne.Preferences usato dal preascolto.
+// PreviewPrefs is the subset of fyne.Preferences used by the preview.
 type PreviewPrefs interface {
 	Prefs
 	Bool(key string) bool
 	SetBool(key string, value bool)
 }
 
-// NewPreviewOutput crea il preascolto (spento) accanto all'uscita della sala.
+// NewPreviewOutput creates the preview (off) next to the room output.
 func NewPreviewOutput(main *AudioOutput, prefs PreviewPrefs) *PreviewOutput {
 	return &PreviewOutput{main: main, prefs: prefs, limiter: true, masterDB: -6}
 }
 
-// Start riaccende il preascolto se era acceso nella sessione precedente.
+// Start turns the preview back on if it was on in the previous session.
 func (p *PreviewOutput) Start() error {
 	if !p.prefs.Bool(PrefPreviewEnabled) {
 		return nil
@@ -85,7 +85,7 @@ func (p *PreviewOutput) Start() error {
 	return nil
 }
 
-// Mixer restituisce il motore del preascolto (nil se spento).
+// Mixer returns the preview engine (nil if off).
 func (p *PreviewOutput) Mixer() Mixer {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -95,26 +95,26 @@ func (p *PreviewOutput) Mixer() Mixer {
 	return p.eng
 }
 
-// SetMixerListener registra chi deve sapere quando il motore cambia (nil =
-// preascolto spento).
+// SetMixerListener registers who must know when the engine changes (nil =
+// preview off).
 func (p *PreviewOutput) SetMixerListener(f func(Mixer)) {
 	p.mu.Lock()
 	p.listener = f
 	p.mu.Unlock()
 }
 
-// Enabled dice se il preascolto è acceso.
+// Enabled reports whether the preview is on.
 func (p *PreviewOutput) Enabled() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.enabled
 }
 
-// DeviceID restituisce il dispositivo scelto per la cuffia ("" = predefinito).
+// DeviceID returns the device chosen for the phones ("" = default).
 func (p *PreviewOutput) DeviceID() string { return p.prefs.String(PrefPreviewDevice) }
 
-// setBool e setString scrivono le preferenze solo se cambiano: ogni
-// scrittura fa ricaricare a Fyne il file delle preferenze.
+// setBool and setString write the preferences only if they change: every
+// write makes Fyne reload the preferences file.
 func (p *PreviewOutput) setBool(key string, v bool) {
 	if p.prefs.Bool(key) != v {
 		p.prefs.SetBool(key, v)
@@ -127,14 +127,14 @@ func (p *PreviewOutput) setString(key, v string) {
 	}
 }
 
-// Room dice se la copia della sala è accesa.
+// Room reports whether the room copy is on.
 func (p *PreviewOutput) Room() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.room
 }
 
-// sameAsMain dice se id indica lo stesso dispositivo della sala.
+// sameAsMain reports whether id refers to the same device as the room.
 func (p *PreviewOutput) sameAsMain(id string) bool {
 	mainID := p.main.DeviceID()
 	if id == mainID {
@@ -153,7 +153,7 @@ func (p *PreviewOutput) sameAsMain(id string) bool {
 	return (id == "" && mainID == def) || (mainID == "" && id == def)
 }
 
-// Configure accende (sul dispositivo deviceID) o spegne il preascolto.
+// Configure turns the preview on (on device deviceID) or off.
 func (p *PreviewOutput) Configure(enabled bool, deviceID string) error {
 	p.setString(PrefPreviewDevice, deviceID)
 	if !enabled {
@@ -205,7 +205,7 @@ func (p *PreviewOutput) Configure(enabled bool, deviceID string) error {
 	return nil
 }
 
-// shutdown spegne il preascolto e avvisa il nucleo.
+// shutdown turns the preview off and notifies the core.
 func (p *PreviewOutput) shutdown() {
 	p.mu.Lock()
 	p.stopMonitorLocked()
@@ -248,8 +248,8 @@ func (p *PreviewOutput) closeOutputLocked() {
 	p.closing = false
 }
 
-// SetRoom accende o spegne la copia della sala in cuffia (si ricorda anche a
-// preascolto spento).
+// SetRoom turns the room copy in phones on or off (it is remembered even with
+// the preview off).
 func (p *PreviewOutput) SetRoom(on bool) {
 	p.setBool(PrefPreviewRoom, on)
 	p.mu.Lock()
@@ -281,7 +281,7 @@ func (p *PreviewOutput) stopMonitorLocked() {
 	}
 }
 
-// SetMasterDB imposta il volume master della cuffia.
+// SetMasterDB sets the phones master volume.
 func (p *PreviewOutput) SetMasterDB(db float64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -291,7 +291,7 @@ func (p *PreviewOutput) SetMasterDB(db float64) {
 	}
 }
 
-// SetLimiter accende o spegne il limiter della cuffia.
+// SetLimiter turns the phones limiter on or off.
 func (p *PreviewOutput) SetLimiter(on bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -301,7 +301,7 @@ func (p *PreviewOutput) SetLimiter(on bool) {
 	}
 }
 
-// TakePeak restituisce il picco della cuffia dall'ultima lettura.
+// TakePeak returns the phones peak since the last read.
 func (p *PreviewOutput) TakePeak() float64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -311,8 +311,8 @@ func (p *PreviewOutput) TakePeak() float64 {
 	return p.out.Bus().TakePeak()
 }
 
-// TakeLimiterReduction restituisce la riduzione massima del limiter della
-// cuffia dall'ultima lettura.
+// TakeLimiterReduction returns the maximum reduction of the phones
+// limiter since the last read.
 func (p *PreviewOutput) TakeLimiterReduction() float64 {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -322,7 +322,7 @@ func (p *PreviewOutput) TakeLimiterReduction() float64 {
 	return p.out.Bus().TakeLimiterReduction()
 }
 
-// Status restituisce nome e frequenza del dispositivo della cuffia.
+// Status returns name and sample rate of the phones device.
 func (p *PreviewOutput) Status() (name string, rate int, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -332,11 +332,11 @@ func (p *PreviewOutput) Status() (name string, rate int, ok bool) {
 	return p.out.Name(), p.out.SampleRate(), true
 }
 
-// Close spegne il preascolto.
+// Close turns the preview off.
 func (p *PreviewOutput) Close() { p.shutdown() }
 
-// previewRenderer somma le voci del preascolto e, se accesa, la copia della
-// sala.
+// previewRenderer sums the preview voices and, if on, the room
+// copy.
 type previewRenderer struct {
 	eng *engine.Engine
 	mon atomic.Pointer[engine.Monitor]

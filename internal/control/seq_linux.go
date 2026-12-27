@@ -5,12 +5,12 @@ import (
 	"os"
 )
 
-// alsaSeqDevice è il dispositivo del sequencer ALSA usato da RtMidi.
+// alsaSeqDevice is the ALSA sequencer device used by RtMidi.
 const alsaSeqDevice = "/dev/snd/seq"
 
-// midiAvailable controlla che il sequencer ALSA esista prima di chiamare
-// RtMidi: senza (modulo snd-seq non caricato, VM, container) ALSA stampa un
-// errore su stderr a ogni tentativo, cioè ogni 3 s.
+// midiAvailable checks that the ALSA sequencer exists before calling
+// RtMidi: without it (snd-seq module not loaded, VM, container) ALSA prints an
+// error on stderr at every attempt, that is every 3 s.
 func midiAvailable() error {
 	if _, err := os.Stat(alsaSeqDevice); errors.Is(err, os.ErrNotExist) {
 		return ErrNoSequencer
@@ -18,6 +18,6 @@ func midiAvailable() error {
 	return nil
 }
 
-// hasMIDIInputs e hasMIDIOutputs: decide RtMidi (vedi seq_windows.go).
+// hasMIDIInputs and hasMIDIOutputs: RtMidi decides (see seq_windows.go).
 func hasMIDIInputs() bool  { return true }
 func hasMIDIOutputs() bool { return true }

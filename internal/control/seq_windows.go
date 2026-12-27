@@ -2,27 +2,27 @@ package control
 
 import "syscall"
 
-// winmm.dll è la libreria MIDI di Windows usata anche da RtMidi (WinMM).
+// winmm.dll is the Windows MIDI library also used by RtMidi (WinMM).
 var (
 	winmm           = syscall.NewLazyDLL("winmm.dll")
 	procMidiInDevs  = winmm.NewProc("midiInGetNumDevs")
 	procMidiOutDevs = winmm.NewProc("midiOutGetNumDevs")
 )
 
-// midiAvailable: su Windows WinMM c'è sempre.
+// midiAvailable: on Windows WinMM is always there.
 func midiAvailable() error { return nil }
 
-// hasMIDIInputs dice se WinMM vede almeno un ingresso. Va chiesto prima di
-// creare un client RtMidi: senza ingressi MidiInWinMM::initialize stampa
-// "no MIDI input devices currently available" su stderr a ogni rilettura,
-// cioè ogni 3 s.
+// hasMIDIInputs reports whether WinMM sees at least one input. It must be asked
+// before creating an RtMidi client: without inputs MidiInWinMM::initialize prints
+// "no MIDI input devices currently available" on stderr at every rescan,
+// that is every 3 s.
 func hasMIDIInputs() bool { return winmmCount(procMidiInDevs) > 0 }
 
-// hasMIDIOutputs: come hasMIDIInputs, per le uscite.
+// hasMIDIOutputs: like hasMIDIInputs, for outputs.
 func hasMIDIOutputs() bool { return winmmCount(procMidiOutDevs) > 0 }
 
-// winmmCount chiama una funzione *GetNumDevs; se winmm.dll non si carica
-// restituisce 1, così decide RtMidi come prima.
+// winmmCount calls a *GetNumDevs function; if winmm.dll does not load
+// it returns 1, so RtMidi decides as before.
 func winmmCount(p *syscall.LazyProc) uintptr {
 	if p.Find() != nil {
 		return 1

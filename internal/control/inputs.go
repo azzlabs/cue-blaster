@@ -16,25 +16,25 @@ import (
 
 // ---------------------------------------------------------------- MIDI
 
-// midiRescan è l'intervallo con cui si rileggono gli ingressi MIDI.
+// midiRescan is the interval at which MIDI inputs are rescanned.
 const midiRescan = 3 * time.Second
 
-// PortInfo è un ingresso MIDI trovato.
+// PortInfo is a MIDI input that was found.
 type PortInfo struct {
 	Name     string
 	Open     bool
 	Excluded bool
 }
 
-// MIDIInputs apre gli ingressi MIDI (tutti tranne gli esclusi) e li rilegge
-// ogni 3 s: un controller collegato dopo l'avvio viene aperto da solo.
+// MIDIInputs opens the MIDI inputs (all except the excluded ones) and rescans
+// them every 3 s: a controller plugged in after startup is opened by itself.
 type MIDIInputs struct {
 	handle func(MIDIMessage)
 
 	mu       sync.Mutex
 	enabled  bool
 	excluded map[string]bool
-	names    []string // ingressi presenti all'ultima lettura
+	names    []string // inputs present at the last scan
 	open     map[string]rtmidi.MIDIIn
 	err      error
 	quit     chan struct{}
@@ -42,8 +42,8 @@ type MIDIInputs struct {
 	msgs     chan []byte
 }
 
-// NewMIDIInputs crea gli ingressi (spenti); i messaggi vanno a handle, da
-// una goroutine dedicata.
+// NewMIDIInputs creates the inputs (off); messages go to handle, from
+// a dedicated goroutine.
 func NewMIDIInputs(handle func(MIDIMessage)) *MIDIInputs {
 	mi := &MIDIInputs{handle: handle, excluded: map[string]bool{}, open: map[string]rtmidi.MIDIIn{},
 		quit: make(chan struct{}), kick: make(chan struct{}, 1), msgs: make(chan []byte, 512)}
@@ -51,7 +51,7 @@ func NewMIDIInputs(handle func(MIDIMessage)) *MIDIInputs {
 	return mi
 }
 
-// Configure accende o spegne il MIDI ed esclude gli ingressi indicati.
+// Configure turns MIDI on or off and excludes the given inputs.
 func (mi *MIDIInputs) Configure(enabled bool, excluded []string) {
 	mi.mu.Lock()
 	mi.enabled = enabled
@@ -66,7 +66,7 @@ func (mi *MIDIInputs) Configure(enabled bool, excluded []string) {
 	}
 }
 
-// Ports restituisce gli ingressi trovati all'ultima lettura.
+// Ports returns the inputs found at the last scan.
 func (mi *MIDIInputs) Ports() ([]PortInfo, error) {
 	mi.mu.Lock()
 	defer mi.mu.Unlock()
@@ -78,7 +78,7 @@ func (mi *MIDIInputs) Ports() ([]PortInfo, error) {
 	return out, mi.err
 }
 
-// Close chiude tutti gli ingressi.
+// Close closes all inputs.
 func (mi *MIDIInputs) Close() {
 	close(mi.quit)
 	mi.mu.Lock()
@@ -105,11 +105,11 @@ func (mi *MIDIInputs) loop() {
 	}
 }
 
-// ErrNoSequencer: su Linux manca il sequencer ALSA (/dev/snd/seq), di
-// solito perché il modulo snd-seq non è caricato.
+// ErrNoSequencer: on Linux the ALSA sequencer (/dev/snd/seq) is missing,
+// usually because the snd-seq module is not loaded.
 var ErrNoSequencer = i18n.NewError("err.no_sequencer")
 
-// listPorts elenca gli ingressi con un client usa e getta.
+// listPorts lists the inputs with a throwaway client.
 func listPorts() ([]string, error) {
 	if err := midiAvailable(); err != nil {
 		return nil, err
@@ -137,13 +137,13 @@ func listPorts() ([]string, error) {
 	return names, nil
 }
 
-// scan rilegge gli ingressi; se l'elenco è cambiato (o force) riapre quelli
-// da usare. Gli indici dei port cambiano con i dispositivi: si riapre tutto.
+// scan rescans the inputs; if the list changed (or force) it reopens the ones
+// to use. Port indexes change with the devices: everything is reopened.
 func (mi *MIDIInputs) scan(force bool) {
 	mi.mu.Lock()
 	enabled := mi.enabled
 	if !enabled {
-		// MIDI spento: nessun client ALSA/CoreMIDI/WinMM, solo pulizia.
+		// MIDI off: no ALSA/CoreMIDI/WinMM client, cleanup only.
 		mi.closeAllLocked()
 		mi.names, mi.err = nil, nil
 	}
@@ -184,7 +184,7 @@ func (mi *MIDIInputs) scan(force bool) {
 			_ = in.Close()
 			continue
 		}
-		_ = in.IgnoreTypes(true, true, true) // niente sysex, clock e active sensing
+		_ = in.IgnoreTypes(true, true, true) // no sysex, clock or active sensing
 		if err := in.SetCallback(mi.receive); err != nil {
 			_ = in.Close()
 			continue
@@ -194,11 +194,11 @@ func (mi *MIDIInputs) scan(force bool) {
 	}
 }
 
-// receive arriva dal thread del driver: copia e passa alla goroutine.
+// receive arrives from the driver thread: copy and hand over to the goroutine.
 func (mi *MIDIInputs) receive(_ rtmidi.MIDIIn, b []byte, _ float64) {
 	select {
 	case mi.msgs <- slices.Clone(b):
-	default: // coda piena: si perde il messaggio, il driver non aspetta
+	default: // queue full: the message is lost, the driver never waits
 	}
 }
 
@@ -212,10 +212,10 @@ func (mi *MIDIInputs) closeAllLocked() {
 
 // ---------------------------------------------------------------- OSC
 
-// DefaultOSCPort è la porta UDP di default.
+// DefaultOSCPort is the default UDP port.
 const DefaultOSCPort = 7720
 
-// OSCServer riceve messaggi OSC via UDP.
+// OSCServer receives OSC messages over UDP.
 type OSCServer struct {
 	conn      *net.UDPConn
 	handle    func(OSCMessage)
@@ -223,7 +223,7 @@ type OSCServer struct {
 	done      chan struct{}
 }
 
-// ListenOSC apre il server sulla porta indicata (solo su 127.0.0.1 se local).
+// ListenOSC opens the server on the given port (only on 127.0.0.1 if local).
 func ListenOSC(port int, local bool, handle func(OSCMessage), malformed func()) (*OSCServer, error) {
 	ip := net.IPv4zero
 	if local {
@@ -244,7 +244,7 @@ func (s *OSCServer) loop() {
 	for {
 		n, _, err := s.conn.ReadFromUDP(buf)
 		if err != nil {
-			return // chiuso
+			return // closed
 		}
 		msgs, err := ParseOSC(buf[:n])
 		if err != nil {
@@ -259,17 +259,17 @@ func (s *OSCServer) loop() {
 	}
 }
 
-// Port restituisce la porta in ascolto.
+// Port returns the listening port.
 func (s *OSCServer) Port() int { return s.conn.LocalAddr().(*net.UDPAddr).Port }
 
-// Close ferma il server.
+// Close stops the server.
 func (s *OSCServer) Close() {
 	_ = s.conn.Close()
 	<-s.done
 }
 
-// LocalAddresses restituisce gli indirizzi IPv4 di questo computer (per
-// dire dove mandare i messaggi OSC).
+// LocalAddresses returns this computer's IPv4 addresses (to tell
+// where to send OSC messages).
 func LocalAddresses() []string {
 	var out []string
 	addrs, _ := net.InterfaceAddrs()

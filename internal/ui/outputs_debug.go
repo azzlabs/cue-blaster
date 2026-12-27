@@ -10,9 +10,9 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/winctl"
 )
 
-// DevVideoReport scrive nel log lo stato delle finestre di uscita e salva uno
-// snapshot del fotogramma di ogni player in dir (solo sviluppo: serve a
-// verificare il video senza poter catturare lo schermo).
+// DevVideoReport writes the state of the output windows to the log and saves a
+// snapshot of each player's frame in dir (development only: it is used to
+// check the video without being able to capture the screen).
 func (m *MainWindow) DevVideoReport(dir string) {
 	o := m.outputs
 	scr, _ := winctl.Screens()
@@ -39,8 +39,8 @@ func (m *MainWindow) DevVideoReport(dir string) {
 	})
 }
 
-// DevOutputTest prova in sequenza le operazioni sulle finestre di uscita
-// (solo sviluppo, come l'autotest del prototipo di M0).
+// DevOutputTest tries the output window operations in sequence
+// (development only, like the autotest of the M0 prototype).
 func (m *MainWindow) DevOutputTest(dir string, step func(func())) {
 	var w *outputWindow
 	for _, x := range m.outputs.wins {
@@ -69,5 +69,5 @@ func (m *MainWindow) DevOutputTest(dir string, step func(func())) {
 	step(func() { w.show(); report("riaperta") })
 }
 
-// DevShowOutputsTab apre la scheda "Uscite video" (solo sviluppo).
+// DevShowOutputsTab opens the "Video outputs" tab (development only).
 func (m *MainWindow) DevShowOutputsTab() { m.showSidebarTab(1) }

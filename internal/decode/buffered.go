@@ -6,32 +6,32 @@ import (
 	"os"
 )
 
-// fileBufferSize è il buffer di lettura dei file audio.
+// fileBufferSize is the read buffer for audio files.
 const fileBufferSize = 64 << 10
 
-// bufferedFile è un file con buffer di lettura che resta un io.Seeker. Serve
-// perché i decoder leggono a pezzi piccoli: go-mp3 legge 4 byte per
-// intestazione e, quando perde la sincronia su un tratto rovinato, cerca il
-// frame successivo un byte alla volta. Senza buffer ogni lettura è una
-// chiamata al sistema: su un file danneggiato aprire o misurare può durare
-// minuti.
+// bufferedFile is a file with a read buffer that is still an io.Seeker. It is needed
+// because decoders read in small pieces: go-mp3 reads 4 bytes per
+// header and, when it loses sync on a corrupted stretch, looks for the
+// next frame one byte at a time. Without a buffer every read is a
+// system call: on a damaged file opening or measuring can take
+// minutes.
 type bufferedFile struct {
 	f   *os.File
 	r   *bufio.Reader
-	pos int64 // posizione logica (letta dal chiamante)
+	pos int64 // logical position (read by the caller)
 }
 
 func newBufferedFile(f *os.File) *bufferedFile {
 	return &bufferedFile{f: f, r: bufio.NewReaderSize(f, fileBufferSize)}
 }
 
-// Read riempie p per intero, come un file su disco, finché non arriva la fine:
-// il decoder WAV di beep fa una sola Read e scambia una lettura corta per la
-// fine del file (o spezza un frame a metà).
+// Read fills p entirely, like a file on disk, until the end arrives:
+// beep's WAV decoder does a single Read and mistakes a short read for the
+// end of the file (or splits a frame in half).
 func (b *bufferedFile) Read(p []byte) (int, error) {
 	n, err := io.ReadFull(b.r, p)
 	b.pos += int64(n)
-	if err == io.ErrUnexpectedEOF { // pezzo finale: la fine arriva alla prossima Read
+	if err == io.ErrUnexpectedEOF { // final piece: the end comes with the next Read
 		err = nil
 	}
 	return n, err
@@ -44,7 +44,7 @@ func (b *bufferedFile) Seek(offset int64, whence int) (int64, error) {
 		target = offset
 	case io.SeekCurrent:
 		target = b.pos + offset
-	default: // SeekEnd: lo risolve il file
+	default: // SeekEnd: the file resolves it
 		n, err := b.f.Seek(offset, whence)
 		if err != nil {
 			return b.pos, err
@@ -53,7 +53,7 @@ func (b *bufferedFile) Seek(offset int64, whence int) (int64, error) {
 		b.r.Reset(b.f)
 		return n, nil
 	}
-	// Dentro il buffer si salta in avanti senza toccare il file.
+	// Inside the buffer we skip forward without touching the file.
 	if d := target - b.pos; d >= 0 && d <= int64(b.r.Buffered()) {
 		_, _ = b.r.Discard(int(d))
 		b.pos = target

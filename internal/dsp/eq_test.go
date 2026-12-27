@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// sineGainDB misura il guadagno dell'EQ su un seno a f Hz.
+// sineGainDB measures the EQ gain on a sine at f Hz.
 func sineGainDB(g EQGains, f float64) float64 {
 	const rate = 48000
 	e := NewEQ(g, rate)
 	var in, out float64
-	n := rate // 1 s; si scarta il primo decimo (transitorio)
+	n := rate // 1 s; the first tenth is discarded (transient)
 	for i := range n {
 		v := float32(0.5 * math.Sin(2*math.Pi*f*float64(i)/rate))
 		l, _ := e.Process(v, v)
@@ -27,14 +27,14 @@ func TestEQBandGain(t *testing.T) {
 		var g EQGains
 		g[i] = 9
 		got := sineGainDB(g, f)
-		if math.Abs(got-9) > 0.3 { // le bande vicine sono a 0: al centro si ha il guadagno pieno
+		if math.Abs(got-9) > 0.3 { // neighboring bands are at 0: at the center the full gain applies
 			t.Fatalf("banda %g Hz: %.2f dB", f, got)
 		}
 		if r := EQResponseDB(g, f); math.Abs(r-got) > 0.3 {
 			t.Fatalf("risposta calcolata %.2f, misurata %.2f", r, got)
 		}
 	}
-	// Due ottave sopra la banda l'effetto è piccolo.
+	// Two octaves above the band the effect is small.
 	var g EQGains
 	g[5] = -12 // 1 kHz
 	if got := sineGainDB(g, 4000); math.Abs(got) > 1.5 {
@@ -58,7 +58,7 @@ func TestEQFlatIsTransparent(t *testing.T) {
 func TestEQLiveChangeStaysStable(t *testing.T) {
 	e := NewEQ(EQGains{}, 48000)
 	for i := range 48000 * 2 {
-		if i%480 == 0 { // ogni 10 ms un guadagno diverso, come trascinando i cursori
+		if i%480 == 0 { // a different gain every 10 ms, as when dragging the sliders
 			var g EQGains
 			for b := range g {
 				g[b] = 12 * math.Sin(float64(i)/7000+float64(b))

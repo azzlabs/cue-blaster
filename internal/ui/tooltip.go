@@ -11,27 +11,27 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// Tooltip: un'etichetta che compare passando sopra un pulsante. Fyne non ne
-// ha, e un PopUp non va bene: ogni overlay intercetta mouse e tastiera, così
-// il pulsante perderebbe subito il passaggio del mouse. Il tooltip sta invece
-// in uno strato sopra il contenuto della finestra che non risponde al mouse
-// (contiene solo oggetti non interattivi, che Fyne salta nella ricerca
-// dell'oggetto sotto il puntatore).
+// Tooltip: a label that appears when hovering over a button. Fyne does not
+// have one, and a PopUp is not suitable: every overlay intercepts mouse and keyboard, so
+// the button would immediately lose the hover. The tooltip instead sits
+// in a layer above the window content that does not respond to the mouse
+// (it contains only non-interactive objects, which Fyne skips when looking
+// for the object under the pointer).
 
 const tooltipDelay = 500 * time.Millisecond
 
-// tipSide è dove compare il tooltip rispetto al pulsante.
+// tipSide is where the tooltip appears relative to the button.
 type tipSide int
 
 const (
-	tipRight tipSide = iota // a destra (striscia a sinistra della finestra)
-	tipLeft                 // a sinistra (striscia a destra)
-	tipAbove                // sopra (barra in basso)
+	tipRight tipSide = iota // on the right (strip on the left of the window)
+	tipLeft                 // on the left (strip on the right)
+	tipAbove                // above (bar at the bottom)
 )
 
-// tooltips è lo strato dei tooltip di una finestra.
+// tooltips is the tooltip layer of a window.
 type tooltips struct {
-	layer *fyne.Container // senza layout, grande quanto la finestra
+	layer *fyne.Container // without a layout, as large as the window
 	box   *fyne.Container
 	bg    *canvas.Rectangle
 	text  *canvas.Text
@@ -48,12 +48,12 @@ func newTooltips() *tooltips {
 	return t
 }
 
-// wrap mette lo strato dei tooltip sopra content.
+// wrap puts the tooltip layer above content.
 func (t *tooltips) wrap(content fyne.CanvasObject) fyne.CanvasObject {
 	return container.NewStack(content, t.layer)
 }
 
-// show mostra il tooltip di owner dopo tooltipDelay (se il mouse è ancora lì).
+// show shows owner's tooltip after tooltipDelay (if the mouse is still there).
 func (t *tooltips) show(owner fyne.CanvasObject, text string, side tipSide) {
 	if text == "" {
 		return
@@ -71,7 +71,7 @@ func (t *tooltips) show(owner fyne.CanvasObject, text string, side tipSide) {
 	})
 }
 
-// hide nasconde il tooltip (di owner, o qualunque se owner è nil).
+// hide hides the tooltip (owner's, or any if owner is nil).
 func (t *tooltips) hide(owner fyne.CanvasObject) {
 	if owner != nil && owner != t.owner {
 		return
@@ -90,7 +90,7 @@ func (t *tooltips) hide(owner fyne.CanvasObject) {
 func (t *tooltips) place(owner fyne.CanvasObject, text string, side tipSide) {
 	drv := fyne.CurrentApp().Driver()
 	if drv.CanvasForObject(owner) == nil || drv.CanvasForObject(t.layer) == nil {
-		return // il pulsante non è più nella finestra
+		return // the button is no longer in the window
 	}
 	th := theme.Current()
 	v := fyne.CurrentApp().Settings().ThemeVariant()
@@ -109,7 +109,7 @@ func (t *tooltips) place(owner fyne.CanvasObject, text string, side tipSide) {
 	t.text.Resize(ts)
 	t.box.Resize(size)
 
-	// Posizione del pulsante nelle coordinate dello strato.
+	// Position of the button in the layer's coordinates.
 	pos := drv.AbsolutePositionForObject(owner).Subtract(drv.AbsolutePositionForObject(t.layer))
 	os, area := owner.Size(), t.layer.Size()
 	gap := th.Size(theme.SizeNamePadding) * 2
@@ -129,7 +129,7 @@ func (t *tooltips) place(owner fyne.CanvasObject, text string, side tipSide) {
 	t.box.Refresh()
 }
 
-// tipButton è un pulsante piatto con icona e tooltip.
+// tipButton is a flat button with an icon and a tooltip.
 type tipButton struct {
 	widget.Button
 	tips *tooltips

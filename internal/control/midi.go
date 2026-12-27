@@ -1,5 +1,5 @@
-// Package control riceve comandi da controller MIDI e da messaggi OSC e li
-// manda al nucleo (vedi specs/10-external-control.md). Solo ricezione.
+// Package control receives commands from MIDI controllers and OSC messages and
+// sends them to the core (see specs/10-external-control.md). Receive only.
 package control
 
 import (
@@ -10,17 +10,17 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// MIDIMessage è un messaggio MIDI riconosciuto.
+// MIDIMessage is a recognized MIDI message.
 type MIDIMessage struct {
 	Type    string // show.MIDINote, show.MIDICC, show.MIDIProgram
 	Channel int    // 1–16
-	Number  int    // nota, controller o programma
-	Value   int    // velocity (0 = rilascio) o valore del controller
-	Off     bool   // Note Off (o Note On con velocity 0)
+	Number  int    // note, controller or program
+	Value   int    // velocity (0 = release) or controller value
+	Off     bool   // Note Off (or Note On with velocity 0)
 }
 
-// ParseMIDI decodifica un messaggio MIDI grezzo. ok è false per i messaggi
-// che non si usano (sysex, clock, pitch bend…).
+// ParseMIDI decodes a raw MIDI message. ok is false for messages
+// that are not used (sysex, clock, pitch bend…).
 func ParseMIDI(b []byte) (m MIDIMessage, ok bool) {
 	if len(b) < 2 {
 		return m, false
@@ -47,20 +47,20 @@ func ParseMIDI(b []byte) (m MIDIMessage, ok bool) {
 	return m, true
 }
 
-// Trigger restituisce il trigger che descrive il messaggio (sul suo canale).
+// Trigger returns the trigger that describes the message (on its channel).
 func (m MIDIMessage) Trigger() show.MIDITrigger {
 	return show.MIDITrigger{Type: m.Type, Channel: m.Channel, Number: m.Number}
 }
 
-// Matches dice se il messaggio corrisponde al trigger (canale 0 = qualsiasi).
+// Matches reports whether the message matches the trigger (channel 0 = any).
 func (m MIDIMessage) Matches(t show.MIDITrigger) bool {
 	return t.Type == m.Type && t.Number == m.Number && (t.Channel == 0 || t.Channel == m.Channel)
 }
 
-// NoteName restituisce il nome della nota (60 = C3).
+// NoteName returns the note name (60 = C3).
 func NoteName(n int) string { return show.NoteName(n) }
 
-// Describe descrive un trigger per l'interfaccia: "Nota 60 (C3) · can. 1".
+// Describe describes a trigger for the interface: "Note 60 (C3) · ch. 1".
 func Describe(t show.MIDITrigger) string {
 	ch := i18n.T("msg.midi_channel", t.Channel)
 	if t.Channel == 0 {
@@ -77,7 +77,7 @@ func Describe(t show.MIDITrigger) string {
 	return "?"
 }
 
-// describeMessage descrive un messaggio ricevuto (monitor).
+// describeMessage describes a received message (monitor).
 func describeMessage(m MIDIMessage) string {
 	s := Describe(m.Trigger())
 	switch {

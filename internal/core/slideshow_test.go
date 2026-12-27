@@ -12,8 +12,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// slideFolder crea una cartella con le immagini indicate, più file da
-// ignorare (sottocartella, file nascosto, non immagine).
+// slideFolder creates a folder with the given images, plus files to
+// ignore (subfolder, hidden file, non-image).
 func slideFolder(t *testing.T, names ...string) string {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "Foto foyer")
@@ -81,18 +81,18 @@ func TestSlideshowPlayback(t *testing.T) {
 	if len(v) != 1 || v[0].Kind != show.VisualSlideshow || v[0].File != a || v[0].NextFile != b || v[0].Cross != 0 {
 		t.Fatalf("prima immagine: %+v", v)
 	}
-	render(eng, 0.3) // 0,4 s: a metà della dissolvenza
+	render(eng, 0.3) // 0.4 s: halfway through the crossfade
 	if v := c.Visuals(); v[0].File != a || v[0].Cross < 0.3 || v[0].Cross > 0.7 {
 		t.Fatalf("dissolvenza: %+v", v[0])
 	}
-	render(eng, 0.2) // 0,6 s: seconda e ultima, senza successiva
+	render(eng, 0.2) // 0.6 s: second and last, without a next one
 	if v := c.Visuals(); v[0].File != b || v[0].NextFile != "" || v[0].Cross != 0 {
 		t.Fatalf("seconda: %+v", v[0])
 	}
-	render(eng, 0.5) // 1,1 s: senza loop finisce
+	render(eng, 0.5) // 1.1 s: without loop it ends
 	eventually(t, "fine", func() bool { return !c.Snapshot().Active[id] })
 
-	// In loop dura finché non viene fermato e ricomincia dalla prima.
+	// In loop it lasts until stopped and starts again from the first.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{SlideLoop: ptr(true)}})
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 1.1)
@@ -102,7 +102,7 @@ func TestSlideshowPlayback(t *testing.T) {
 	if l := c.Live(); len(l) != 1 || l[0].Length != 0 {
 		t.Fatalf("in loop: durata infinita: %+v", l)
 	}
-	// Un salto mostra subito l'immagine giusta.
+	// A jump immediately shows the right image.
 	if err := c.Execute(SeekCue{ID: id, Position: 0.7}); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestSlideshowFolderProblems(t *testing.T) {
 		t.Fatalf("cartella vuota: %v", err)
 	}
 
-	// Anche con l'audio una cartella senza immagini non parte.
+	// Even with audio a folder without images does not start.
 	tone := filepath.Join(td, "tone-48k-stereo.wav")
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{AudioFile: &tone}})
 	if k := cue(c, id).Kind(); k != show.KindSlideshowAudio {
@@ -133,7 +133,7 @@ func TestSlideshowFolderProblems(t *testing.T) {
 		t.Fatalf("con audio: %v", err)
 	}
 
-	// Cartella mancante: "mancante", ricollegabile.
+	// Missing folder: "missing", can be relinked.
 	dir := slideFolder(t, "a.png")
 	id2 := addSlideshow(t, c, dir)
 	eventually(t, "pronta", func() bool { return c.Snapshot().Status[id2] == StatusReady })
@@ -173,7 +173,7 @@ func TestSlideshowWithAudio(t *testing.T) {
 	if v := c.Visuals(); len(v) != 1 || v[0].File != filepath.Join(dir, "b.png") {
 		t.Fatalf("seconda sopra la musica: %+v", v)
 	}
-	render(eng, 0.2) // l'ultima resta finché c'è la musica
+	render(eng, 0.2) // the last one stays as long as the music plays
 	if v := c.Visuals(); len(v) != 1 || v[0].File != filepath.Join(dir, "b.png") {
 		t.Fatalf("ultima: %+v", v)
 	}
@@ -188,7 +188,7 @@ func TestSlideFieldsValidation(t *testing.T) {
 			t.Fatalf("%+v: %v", f, err)
 		}
 	}
-	// Un'immagine diventa slideshow e viceversa.
+	// An image becomes a slideshow and vice versa.
 	img := addImages(t, c, 1)[0]
 	dir := slideFolder(t, "x.png")
 	_ = c.Execute(UpdateCues{IDs: []string{img}, Fields: CueFields{SlideshowFolder: &dir}})
@@ -201,8 +201,8 @@ func TestSlideFieldsValidation(t *testing.T) {
 	}
 }
 
-// Avanti e indietro a mano: mettono in pausa, dissolvono con l'orologio di
-// sistema, e la pausa riprende lo scorrimento automatico dall'immagine scelta.
+// Manual forward and back: they pause, crossfade with the system
+// clock, and pause resumes the automatic advance from the chosen image.
 func TestSlideshowStep(t *testing.T) {
 	c, eng := newTestCore(t)
 	dir := slideFolder(t, "a.png", "b.png", "c.png")
@@ -222,7 +222,7 @@ func TestSlideshowStep(t *testing.T) {
 		t.Fatalf("riga dello slideshow: %+v", l)
 	}
 
-	if err := c.Execute(StepSlideshow{Delta: 1}); err != nil { // "" = l'ultimo avviato
+	if err := c.Execute(StepSlideshow{Delta: 1}); err != nil { // "" = the last started
 		t.Fatal(err)
 	}
 	render(eng, 0.05)
@@ -236,12 +236,12 @@ func TestSlideshowStep(t *testing.T) {
 	if v := c.Visuals(); v[0].File != img("b.png") || v[0].Cross != 0 {
 		t.Fatalf("dopo il cambio: %+v", v[0])
 	}
-	// In pausa resta (anche oltre il tempo per immagine).
+	// While paused it stays (even beyond the time per image).
 	render(eng, 1.5)
 	if v := c.Visuals(); v[0].File != img("b.png") {
 		t.Fatalf("in pausa: %+v", v[0])
 	}
-	// Indietro due volte: in loop dalla prima si va all'ultima.
+	// Back twice: in loop from the first we go to the last.
 	_ = c.Execute(StepSlideshow{ID: id, Delta: -1})
 	render(eng, 0.05)
 	_ = c.Execute(StepSlideshow{ID: id, Delta: -1})
@@ -250,7 +250,7 @@ func TestSlideshowStep(t *testing.T) {
 	if v := c.Visuals(); v[0].File != img("c.png") {
 		t.Fatalf("indietro in loop: %+v", v[0])
 	}
-	// Pausa: riprende l'automatico da c, con il suo tempo pieno.
+	// Pause: resumes the automatic advance from c, with its full time.
 	_ = c.Execute(PauseCue{ID: id})
 	render(eng, 0.5)
 	if v := c.Visuals(); v[0].Paused || v[0].File != img("c.png") {
@@ -261,7 +261,7 @@ func TestSlideshowStep(t *testing.T) {
 		t.Fatalf("dopo c viene a: %+v", v[0])
 	}
 
-	// Senza loop ci si ferma alla prima e all'ultima.
+	// Without loop it stops at the first and the last.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{SlideLoop: ptr(false)}})
 	_ = c.Execute(StepSlideshow{ID: id, Delta: -1})
 	render(eng, 0.05)
@@ -274,7 +274,7 @@ func TestSlideshowStep(t *testing.T) {
 	_ = c.Execute(CutAll{})
 }
 
-// Con l'audio la musica non si sposta: cambia solo l'immagine.
+// With audio the music does not move: only the image changes.
 func TestSlideshowStepWithAudio(t *testing.T) {
 	c, eng := newTestCore(t)
 	dir := slideFolder(t, "a.png", "b.png", "c.png")
@@ -295,7 +295,7 @@ func TestSlideshowStepWithAudio(t *testing.T) {
 	if v := c.Visuals(); v[0].File != filepath.Join(dir, "c.png") {
 		t.Fatalf("immagine scelta: %+v", v[0])
 	}
-	// Alla ripresa le immagini proseguono da c (poi, in loop, a).
+	// On resume the images continue from c (then, in loop, a).
 	_ = c.Execute(PauseCue{ID: id})
 	render(eng, 0.2)
 	if v := c.Visuals(); v[0].File != filepath.Join(dir, "c.png") {

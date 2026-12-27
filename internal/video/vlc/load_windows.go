@@ -12,8 +12,8 @@ import (
 
 const drawableSymbol = "libvlc_media_player_set_hwnd"
 
-// openLibrary cerca libvlc.dll: accanto all'exe (pacchetto), nella cartella
-// indicata, nell'installazione di VLC.
+// openLibrary looks for libvlc.dll: next to the exe (package), in the given
+// folder, in the VLC installation.
 func openLibrary(dir string) (uintptr, string, error) {
 	var dirs []string
 	if exe, err := os.Executable(); err == nil {
@@ -29,7 +29,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 		if _, err := os.Stat(filepath.Join(d, "libvlc.dll")); err != nil {
 			continue
 		}
-		// libvlc.dll dipende da libvlccore.dll nella stessa cartella.
+		// libvlc.dll depends on libvlccore.dll in the same folder.
 		p, _ := syscall.UTF16PtrFromString(d)
 		_, _, _ = setDllDir.Call(uintptr(unsafe.Pointer(p)))
 		h, err := syscall.LoadLibrary(filepath.Join(d, "libvlc.dll"))
@@ -47,7 +47,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 	return 0, "", lastErr
 }
 
-// Drawable restituisce l'HWND della finestra Fyne.
+// Drawable returns the HWND of the Fyne window.
 func Drawable(ctx any) (uintptr, error) {
 	wc, ok := ctx.(driver.WindowsWindowContext)
 	if !ok || wc.HWND == 0 {

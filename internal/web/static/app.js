@@ -1,4 +1,4 @@
-/* Cue Blaster — interfaccia web (vedi specs/09-network.md#la-pagina). */
+/* Cue Blaster — web interface (see specs/09-network.md#the-page). */
 (function ($) {
   "use strict";
 
@@ -6,18 +6,18 @@
   var connected = false;
   var retry = 500;
   var retryTimer = null;
-  var snap = null;          // ultimo snapshot
-  var live = { cues: [] };  // ultimo stato live
-  var colId = null;         // collezione mostrata
-  var volDragUntil = 0;     // ignora il volume dal server mentre si trascina
+  var snap = null;          // last snapshot
+  var live = { cues: [] };  // last live state
+  var colId = null;         // collection shown
+  var volDragUntil = 0;     // ignore the volume from the server while dragging
   var volSendTimer = null;
   var cutArmed = null;
   var toastTimer = null;
 
-  // ------------------------------------------------------------ lingua
+  // ------------------------------------------------------------ language
 
-  // Testi della pagina nelle lingue dell'app. La lingua è quella dell'app,
-  // che il server indica in api/session (lang).
+  // Page texts in the app languages. The language is the app's,
+  // which the server reports in api/session (lang).
   var TEXTS = {
     it: {
       pin_label: "PIN dell'interfaccia web", enter: "Entra",
@@ -67,7 +67,7 @@
     return arg === undefined ? s : s.replace("%s", arg);
   }
 
-  // setLang applica la lingua indicata dal server ai testi fissi della pagina.
+  // setLang applies the language reported by the server to the page's fixed texts.
   function setLang(l) {
     if (!l || !TEXTS[l] || l === lang) { return; }
     lang = l;
@@ -84,9 +84,9 @@
   var ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12z"/></svg>';
 
   function storeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
-  function storeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* niente */ } }
+  function storeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* nothing */ } }
 
-  // ------------------------------------------------------------ accesso
+  // ------------------------------------------------------------ login
 
   function showLogin(msg) {
     disconnect();
@@ -97,8 +97,8 @@
     updatePINKeyboard();
   }
 
-  // updatePINKeyboard sceglie la tastiera del campo PIN: tastierino numerico
-  // per un PIN di sole cifre, tastiera completa per uno alfanumerico.
+  // updatePINKeyboard chooses the keyboard of the PIN field: numeric keypad
+  // for a digits-only PIN, full keyboard for an alphanumeric one.
   function updatePINKeyboard() {
     $.ajax({ url: "api/session", method: "GET", cache: false }).fail(function (x) {
       var r = x.responseJSON || {};
@@ -144,7 +144,7 @@
     $.ajax({ url: "api/logout", method: "POST" }).always(function () { showLogin(); });
   });
 
-  // ------------------------------------------------------------ connessione
+  // ------------------------------------------------------------ connection
 
   function connect() {
     if (ws) { return; }
@@ -166,7 +166,7 @@
       ws = null;
       setConnected(false);
       if (e.code === 1008) { showLogin(t("session_closed")); return; }
-      if (!opened) { // rifiutata: sessione scaduta o app irraggiungibile
+      if (!opened) { // rejected: session expired or app unreachable
         retryTimer = setTimeout(checkSession, retry);
         retry = Math.min(retry * 2, 5000);
         return;
@@ -323,7 +323,7 @@
       $.each(col.cues, function (_, q) { byId[q.id] = q; });
       $("#cues .cue").each(function () {
         var $li = $(this), id = $li.attr("data-id"), a = active[id], q = byId[id];
-        // Sempre booleani: toggleClass con undefined inverte la classe.
+        // Always booleans: toggleClass with undefined inverts the class.
         var paused = !!(a && a.paused), fading = !!(a && a.fading);
         $li.toggleClass("playing", !!a && !paused && !fading)
           .toggleClass("fading", !!a && !paused && fading)
@@ -351,12 +351,12 @@
     $("#pause-all").toggleClass("on", anyActive && allPaused);
     $("#scene").prop("hidden", !live.scene);
 
-    // Volume master (non mentre lo si trascina).
+    // Master volume (not while it is being dragged).
     if (Date.now() > volDragUntil && live.master_db != null) {
       $("#vol").val(Math.max(-60, Math.min(6, live.master_db)));
       showVolume(live.master_db);
     }
-    // Meter: da −60 a +6 dB.
+    // Meter: from −60 to +6 dB.
     var db = live.peak_db == null ? -120 : live.peak_db;
     var w = Math.max(0, Math.min(1, (db + 60) / 66));
     $("#meter-bar").css("width", ((1 - w) * 100) + "%");
@@ -366,12 +366,12 @@
     $("#volume-db").text(db <= -60 ? "−∞ dB" : (db > 0 ? "+" : "") + db.toFixed(1).replace(".", t("decimal")).replace("-", "−") + " dB");
   }
 
-  // ------------------------------------------------------------ comandi
+  // ------------------------------------------------------------ commands
 
-  // Pressione lunga su una cue: ci mette il playhead (il tocco breve resta
-  // avvio/stop). Annullata se il dito si sposta (scorrimento della lista).
+  // Long press on a cue: puts the playhead on it (the short tap stays
+  // start/stop). Cancelled if the finger moves (list scrolling).
   var press = null;        // {id, x, y, timer}
-  var pressFired = false;  // ignora il click che segue la pressione lunga
+  var pressFired = false;  // ignore the click that follows the long press
   function cancelPress() {
     if (!press) { return; }
     clearTimeout(press.timer);
@@ -422,7 +422,7 @@
   $("#stop-audio").on("click", function () { send({ type: "action", name: "stop_audio" }); });
   $("#stop-visual").on("click", function () { send({ type: "action", name: "stop_visual" }); });
 
-  // Stop secco: il primo tocco arma, il secondo entro 2 s conferma.
+  // Hard stop: the first tap arms, the second within 2 s confirms.
   $("#cut-all").on("click", function () {
     var $b = $(this);
     if (cutArmed) {
@@ -458,7 +458,7 @@
     setVolume(v <= -60 ? -59 : v + 1, true);
   });
 
-  // ------------------------------------------------------------ avvio
+  // ------------------------------------------------------------ startup
 
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && !ws && !$("#app").prop("hidden")) { retry = 500; connect(); }

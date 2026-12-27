@@ -17,10 +17,10 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Finestra Guida (menu Aiuto): le guide di docs/, incorporate nel binario,
-// con indice, ricerca e link interni (vedi specs/05-interface.md#guide).
+// Guide window (Help menu): the guides from docs/, embedded in the binary,
+// with index, search and internal links (see specs/05-interface.md#guide).
 
-// helpDoc è una guida divisa in paragrafi (uno per titolo "##").
+// helpDoc is a guide split into sections (one per "##" heading).
 type helpDoc struct {
 	file     string
 	title    string
@@ -28,17 +28,17 @@ type helpDoc struct {
 }
 
 type helpSection struct {
-	title string // "" = l'introduzione, prima del primo "##"
+	title string // "" = the introduction, before the first "##"
 	slug  string
 	text  string   // Markdown
-	inner []string // ancore dei titoli "###" del paragrafo (portano qui)
+	inner []string // anchors of the section's "###" headings (they lead here)
 }
 
 var helpLinkRe = regexp.MustCompile(`\[([^\]]*)\]\(([^)]*)\)`)
 
-// loadHelp legge le guide nell'ordine dell'indice (README per primo).
+// loadHelp reads the guides in index order (README first).
 func loadHelp() []*helpDoc {
-	files := docs.ForLanguage(i18n.Current()) // le guide nella lingua dell'interfaccia
+	files := docs.ForLanguage(i18n.Current()) // the guides in the interface language
 	var docsList []*helpDoc
 	byFile := map[string]*helpDoc{}
 	entries, _ := fs.ReadDir(files, ".")
@@ -55,8 +55,8 @@ func loadHelp() []*helpDoc {
 		byFile[name] = d
 		docsList = append(docsList, d)
 	}
-	// Ordine: README, poi le guide nell'ordine in cui il README le elenca,
-	// poi le altre in ordine alfabetico.
+	// Order: README, then the guides in the order the README lists them,
+	// then the others in alphabetical order.
 	var order []string
 	if r := byFile["README.md"]; r != nil {
 		order = append(order, "README.md")
@@ -84,8 +84,8 @@ func loadHelp() []*helpDoc {
 	return docsList
 }
 
-// parseHelpDoc divide una guida in paragrafi. Le righe che rimandano a
-// guide escluse (es. la compilazione) si tolgono.
+// parseHelpDoc splits a guide into sections. Lines that point to
+// excluded guides (e.g. building) are removed.
 func parseHelpDoc(file, text string) *helpDoc {
 	d := &helpDoc{file: file, title: strings.TrimSuffix(file, ".md")}
 	cur := helpSection{}
@@ -116,8 +116,8 @@ func parseHelpDoc(file, text string) *helpDoc {
 		if slices.ContainsFunc(docs.Excluded, func(x string) bool { return strings.Contains(line, "("+x) }) {
 			continue
 		}
-		// I rimandi alla guida nell'altra lingua (../it/, ../en/): nell'app la
-		// guida è quella della lingua dell'interfaccia.
+		// Links to the guide in the other language (../it/, ../en/): in the app the
+		// guide is the one in the interface language.
 		if slices.ContainsFunc(i18n.Languages, func(l i18n.Language) bool { return strings.Contains(line, "](../"+l.Code+"/") }) {
 			continue
 		}
@@ -128,8 +128,8 @@ func parseHelpDoc(file, text string) *helpDoc {
 	return d
 }
 
-// helpSlug è l'ancora di un titolo come la calcola GitHub: minuscolo, spazi
-// in trattini, punteggiatura tolta.
+// helpSlug is the anchor of a heading as GitHub computes it: lowercase, spaces
+// to dashes, punctuation removed.
 func helpSlug(title string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(title) {
@@ -143,7 +143,7 @@ func helpSlug(title string) string {
 	return b.String()
 }
 
-// ---------------------------------------------------------------- finestra
+// ---------------------------------------------------------------- window
 
 type helpWindow struct {
 	m      *MainWindow
@@ -154,12 +154,12 @@ type helpWindow struct {
 	count  *widget.Label
 	body   *fyne.Container
 	scroll *container.Scroll
-	shown  string                       // guida mostrata
-	blocks map[string]fyne.CanvasObject // slug → paragrafo mostrato
+	shown  string                       // guide shown
+	blocks map[string]fyne.CanvasObject // slug → section shown
 	filter string
 }
 
-// openHelp apre (o porta davanti) la finestra Guida.
+// openHelp opens (or brings to the front) the Guide window.
 func (m *MainWindow) openHelp() {
 	if m.helpWin != nil {
 		m.helpWin.win.Show()
@@ -223,7 +223,7 @@ func (m *MainWindow) openHelp() {
 	h.win.Show()
 }
 
-// Gli id dell'albero: "file" per una guida, "file#slug" per un paragrafo.
+// Tree ids: "file" for a guide, "file#slug" for a section.
 func (h *helpWindow) node(id string) (*helpDoc, *helpSection) {
 	file, slug, isSec := strings.Cut(id, "#")
 	for _, d := range h.docs {
@@ -238,7 +238,7 @@ func (h *helpWindow) node(id string) (*helpDoc, *helpSection) {
 				return d, &d.sections[i]
 			}
 		}
-		for i := range d.sections { // ancora di un titolo "###": il suo paragrafo
+		for i := range d.sections { // anchor of a "###" heading: its section
 			if slices.Contains(d.sections[i].inner, slug) {
 				return d, &d.sections[i]
 			}
@@ -305,7 +305,7 @@ func (h *helpWindow) updateCount() {
 	h.count.Show()
 }
 
-// show mostra la guida file e, se slug non è vuoto, scorre al paragrafo.
+// show shows guide file and, if slug is not empty, scrolls to the section.
 func (h *helpWindow) show(file, slug string) {
 	if file != h.shown {
 		d, _ := h.node(file)
@@ -342,8 +342,8 @@ func (h *helpWindow) show(file, slug string) {
 	}
 }
 
-// goTo segue un link interno (dalla guida from): seleziona guida e paragrafo
-// nell'indice, che li mostra.
+// goTo follows an internal link (from guide from): it selects guide and section
+// in the index, which shows them.
 func (h *helpWindow) goTo(from, target string) {
 	file, slug, _ := strings.Cut(target, "#")
 	if file == "" {
@@ -353,7 +353,7 @@ func (h *helpWindow) goTo(from, target string) {
 	if d, _ := h.node(file); d == nil {
 		return
 	}
-	h.search.SetText("") // il paragrafo potrebbe essere nascosto dalla ricerca
+	h.search.SetText("") // the section might be hidden by the search
 	h.tree.OpenBranch(file)
 	id := file
 	if slug != "" {
@@ -366,18 +366,18 @@ func (h *helpWindow) goTo(from, target string) {
 	}
 	h.tree.Select(id)
 	h.tree.ScrollTo(id)
-	h.show(file, slug) // anche se il nodo era già selezionato
+	h.show(file, slug) // even if the node was already selected
 }
 
-// fixLinks fa restare dentro la Guida i link alle altre guide; i link a file
-// che l'app non contiene (specifiche, guide escluse) diventano testo.
+// fixLinks keeps links to other guides inside the Guide; links to files
+// the app does not contain (specifications, excluded guides) become plain text.
 func (h *helpWindow) fixLinks(from string, segs []widget.RichTextSegment) []widget.RichTextSegment {
 	out := make([]widget.RichTextSegment, 0, len(segs))
 	for _, seg := range segs {
 		switch s := seg.(type) {
 		case *widget.HyperlinkSegment:
 			if s.URL == nil || s.URL.Scheme != "" {
-				break // link esterno: si apre nel browser
+				break // external link: it opens in the browser
 			}
 			target := s.URL.Path
 			if s.URL.Fragment != "" {

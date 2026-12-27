@@ -37,8 +37,8 @@ func TestHelpDocs(t *testing.T) {
 	}
 }
 
-// TestHelpLinks controlla che i link interni delle guide portino a una guida
-// e a un paragrafo che esistono.
+// TestHelpLinks checks that the internal links of the guides lead to a guide
+// and a section that exist.
 func TestHelpLinks(t *testing.T) {
 	h := &helpWindow{docs: loadHelp()}
 	for _, d := range h.docs {
@@ -100,9 +100,9 @@ func TestHelpFixLinks(t *testing.T) {
 	}
 }
 
-// Le guide esistono in ogni lingua dell'app, con l'indice per primo, senza la
-// guida alla compilazione e con i link interni che portano a guide e
-// paragrafi esistenti (le ancore dipendono dai titoli, diversi per lingua).
+// The guides exist in every app language, with the index first, without the
+// build guide and with internal links leading to existing guides and
+// sections (anchors depend on the headings, which differ per language).
 func TestHelpAllLanguages(t *testing.T) {
 	defer i18n.SetLanguage("it")
 	for _, l := range i18n.Languages {

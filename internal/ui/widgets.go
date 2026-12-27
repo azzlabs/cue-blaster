@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	masterMinDB = -60.0 // in fondo al fader = −∞
+	masterMinDB = -60.0 // at the bottom of the fader = −∞
 	masterMaxDB = 6.0
 )
 
@@ -48,23 +48,23 @@ func formatDB(db float64) string {
 	return i18n.T("level.db", db)
 }
 
-// transportButton è un pulsante grande del trasporto (GO, stop): fondo
-// traslucido, bordo e contenuto nel colore dell'azione, così sta bene sia sul
-// tema scuro sia su quello chiaro. Ha un testo (GO) o un'icona (stop).
+// transportButton is a large transport button (GO, stop): translucent
+// background, border and content in the action's color, so it looks good on both
+// the dark and the light theme. It has a text (GO) or an icon (stop).
 type transportButton struct {
 	widget.BaseWidget
 	tone    color.NRGBA
 	text    string
-	icon    string // SVG con "{{c}}" al posto del colore
+	icon    string // SVG with "{{c}}" in place of the color
 	size    fyne.Size
 	hovered bool
 	pressed bool
 	onTap   func()
-	tips    *tooltips     // tooltip (sopra il pulsante)
-	tip     func() string // testo del tooltip, letto al passaggio (le scorciatoie cambiano)
+	tips    *tooltips     // tooltip (above the button)
+	tip     func() string // tooltip text, read on hover (shortcuts change)
 }
 
-// withTip aggiunge il tooltip al pulsante.
+// withTip adds the tooltip to the button.
 func (b *transportButton) withTip(tips *tooltips, tip func() string) *transportButton {
 	b.tips, b.tip = tips, tip
 	return b
@@ -173,32 +173,32 @@ func (r *transportRenderer) Refresh() {
 	r.label.Refresh()
 }
 
-// tintedResource restituisce l'icona SVG con "{{c}}" sostituito dal colore.
-// Fyne mette in cache le immagini per nome: il nome dipende dal contenuto,
-// altrimenti due icone dello stesso colore si mostrerebbero uguali.
+// tintedResource returns the SVG icon with "{{c}}" replaced by the color.
+// Fyne caches images by name: the name depends on the content,
+// otherwise two icons of the same color would look the same.
 func tintedResource(svg string, c color.NRGBA) fyne.Resource {
 	hex := fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 	data := []byte(strings.ReplaceAll(svg, "{{c}}", hex))
 	return fyne.NewStaticResource(fmt.Sprintf("icon-%08x.svg", crc32.ChecksumIEEE(data)), data)
 }
 
-// Icone dei pulsanti del trasporto.
+// Transport button icons.
 const (
 	svgStop = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="{{c}}"/></svg>`
 	svgCut  = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19" stroke="{{c}}" stroke-width="3" stroke-linecap="round"/></svg>`
-	// Riquadro con nota e badge di stop: stop delle cue audio.
+	// Box with a note and a stop badge: stop audio cues.
 	svgStopAudio = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m6.585 5.491c-1.628 0 -2.965 1.337 -2.965 2.965v7.116c0 1.628 1.337 2.967 2.965 2.967h8.138c-0.005 -0.088 -0.007 -0.177 -0.007 -0.266 0 -0.517 0.08 -1.017 0.228 -1.487H6.585c-0.688 0 -1.212 -0.526 -1.212 -1.214v-7.116c0 -0.688 0.524 -1.214 1.212 -1.214h10.775c0.688 0 1.214 0.526 1.214 1.214v4.981c0.354 -0.081 0.723 -0.123 1.101 -0.123 0.22 0 0.438 0.014 0.65 0.042v-4.899c0 -1.628 -1.337 -2.965 -2.965 -2.965zm5.389 3.309v3.795c-0.212 -0.122 -0.458 -0.197 -0.721 -0.197 -0.795 0 -1.438 0.643 -1.438 1.438 0 0.795 0.643 1.44 1.438 1.44 0.795 0 1.44 -0.645 1.44 -1.44v-3.597h1.438v-1.438zm7.702 5.528a3.945 3.945 0 0 0 -3.945 3.945 3.945 3.945 0 0 0 3.945 3.945 3.945 3.945 0 0 0 3.945 -3.945 3.945 3.945 0 0 0 -3.945 -3.945zm-1.262 2.682h2.525v2.525H18.412Z" fill="{{c}}"/></svg>`
-	// Schermo con videocamera e badge di stop: stop delle cue con immagini e video.
+	// Screen with a video camera and a stop badge: stop cues with images and videos.
 	svgStopVisual = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m6.592 5.491c-1.628 0 -2.965 1.338 -2.965 2.966v7.116c0 1.628 1.337 2.966 2.965 2.966H10.779v1.998h-1.234c-0.464 0 -0.841 0.377 -0.841 0.841 0 0.464 0.377 0.841 0.841 0.841h4.15c0.464 0 0.841 -0.377 0.841 -0.841 0 -0.464 -0.377 -0.841 -0.841 -0.841h-1.234v-1.998h2.269c-0.005 -0.088 -0.007 -0.177 -0.007 -0.266 0 -0.517 0.08 -1.017 0.228 -1.486h-8.358c-0.688 0 -1.213 -0.526 -1.213 -1.213v-7.116c0 -0.688 0.526 -1.214 1.213 -1.214h10.774c0.688 0 1.215 0.527 1.215 1.214v4.98c0.354 -0.081 0.723 -0.123 1.101 -0.123 0.22 0 0.437 0.016 0.65 0.043v-4.899c0 -1.628 -1.338 -2.966 -2.966 -2.966zm2.64 4.295c-0.212 0 -0.385 0.174 -0.385 0.386v3.854c0 0.212 0.173 0.386 0.385 0.386h4.626c0.212 0 0.385 -0.174 0.385 -0.386v-1.349l1.542 1.542v-4.24l-1.542 1.542v-1.349c0 -0.212 -0.173 -0.386 -0.385 -0.386zm10.45 4.542a3.945 3.945 0 0 0 -3.945 3.945 3.945 3.945 0 0 0 3.945 3.945 3.945 3.945 0 0 0 3.945 -3.945 3.945 3.945 0 0 0 -3.945 -3.945zm-1.262 2.683h2.525v2.525h-2.525z" fill="{{c}}"/></svg>`
 )
 
-// fixedWidth avvolge un oggetto dandogli una larghezza fissa.
+// fixedWidth wraps an object giving it a fixed width.
 func fixedWidth(w float32, o fyne.CanvasObject) fyne.CanvasObject {
 	return container.New(layout.NewGridWrapLayout(fyne.NewSize(w, o.MinSize().Height)), o)
 }
 
-// sectionHeader è il titolo di una sezione dell'inspector: testo più grande,
-// con spazio sopra e una riga sotto. La dimensione la dà appTheme.
+// sectionHeader is the title of an inspector section: larger text,
+// with space above and a line below. appTheme provides the size.
 type sectionHeader struct {
 	*widget.Label
 	obj fyne.CanvasObject
@@ -214,8 +214,8 @@ func newSectionHeader(text string) *sectionHeader {
 	return &sectionHeader{Label: l, obj: container.NewVBox(top, l, widget.NewSeparator())}
 }
 
-// insetLayout dà al contenuto dei margini fissi (l'inspector lascia spazio a
-// destra per la barra di scorrimento, che altrimenti copre i controlli).
+// insetLayout gives the content fixed margins (the inspector leaves room on
+// the right for the scroll bar, which would otherwise cover the controls).
 type insetLayout struct{ left, top, right, bottom float32 }
 
 func (l insetLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
@@ -233,8 +233,8 @@ func (l insetLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 	return s.Add(fyne.NewSize(l.left+l.right, l.top+l.bottom))
 }
 
-// roomyTheme è il tema dell'app con più spazio tra gli elementi (inspector).
-// Delega al tema corrente, così segue il cambio chiaro/scuro.
+// roomyTheme is the app theme with more space between elements (inspector).
+// It delegates to the current theme, so it follows the light/dark switch.
 type roomyTheme struct{}
 
 func (roomyTheme) base() fyne.Theme { return fyne.CurrentApp().Settings().Theme() }
@@ -248,13 +248,13 @@ func (t roomyTheme) Size(n fyne.ThemeSizeName) float32 {
 	if n == theme.SizeNamePadding {
 		return t.base().Size(n) * 1.5
 	}
-	return t.base().Size(n) // sizeNameSection compreso: la dà appTheme
+	return t.base().Size(n) // sizeNameSection included: appTheme provides it
 }
 
-// wheelSlider è uno slider che si regola anche con la rotella (o il
-// trackpad) passandoci sopra: wheel per scatto, sulla griglia di wheel.
-// Come per wheelEntry, solo questi slider intercettano la rotella: altrove il
-// contenitore continua a scorrere.
+// wheelSlider is a slider that can also be adjusted with the wheel (or the
+// trackpad) while hovering over it: wheel per notch, on the wheel grid.
+// As for wheelEntry, only these sliders intercept the wheel: elsewhere the
+// container keeps scrolling.
 type wheelSlider struct {
 	widget.Slider
 	wheel float64
@@ -268,7 +268,7 @@ func newWheelSlider(lo, hi, step, wheel float64) *wheelSlider {
 	return s
 }
 
-// Scrolled implementa fyne.Scrollable.
+// Scrolled implements fyne.Scrollable.
 func (s *wheelSlider) Scrolled(ev *fyne.ScrollEvent) {
 	if s.Disabled() {
 		s.acc = 0
@@ -276,7 +276,7 @@ func (s *wheelSlider) Scrolled(ev *fyne.ScrollEvent) {
 	}
 	d := ev.Scrolled.DY
 	if d == 0 {
-		d = ev.Scrolled.DX // Maiuscole + rotella scorre in orizzontale
+		d = ev.Scrolled.DX // Shift + wheel scrolls horizontally
 	}
 	s.acc += d
 	n := int(s.acc / wheelNotch)
@@ -287,9 +287,9 @@ func (s *wheelSlider) Scrolled(ev *fyne.ScrollEvent) {
 	s.SetValue(wheelStep(s.Value, n, s.wheel, s.Min, s.Max))
 }
 
-// wheelStep sposta v di n scatti da step, agganciandolo alla griglia di step
-// senza tornare indietro (da −12,5 un passo da 1 su va a −12, non a −11,5
-// arrotondato a −12 e poi fermo).
+// wheelStep moves v by n notches of step, snapping it to the step grid
+// without going back (from −12.5 one step of 1 up goes to −12, not to −11.5
+// rounded to −12 and then stuck).
 func wheelStep(v float64, n int, step, lo, hi float64) float64 {
 	const eps = 1e-9
 	if n > 0 {
@@ -300,10 +300,10 @@ func wheelStep(v float64, n int, step, lo, hi float64) float64 {
 	return min(max(v, lo), hi)
 }
 
-// trimVLayout toglie al contenuto parte del margine sopra e sotto: lo
-// allunga di trimV() per lato oltre la propria area, così il testo
-// delle etichette (che hanno un margine interno ampio) resta centrato in una
-// riga più bassa. Solo per contenuti non interattivi, come la barra di stato.
+// trimVLayout removes part of the top and bottom margin from the content: it
+// stretches it by trimV() per side beyond its own area, so the text
+// of the labels (which have a large inner padding) stays centered in a
+// shorter row. Only for non-interactive content, like the status bar.
 type trimVLayout struct{}
 
 func (trimVLayout) Layout(objs []fyne.CanvasObject, size fyne.Size) {
@@ -322,6 +322,6 @@ func (trimVLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 	return fyne.NewSize(s.Width, max(s.Height-2*trimV(), 0))
 }
 
-// trimV è quanto trimVLayout toglie per lato: due terzi del margine interno
-// delle etichette.
+// trimV is how much trimVLayout removes per side: two thirds of the labels'
+// inner padding.
 func trimV() float32 { return theme.InnerPadding() * 2 / 3 }

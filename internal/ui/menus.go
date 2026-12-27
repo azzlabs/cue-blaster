@@ -35,15 +35,15 @@ type menuRefs struct {
 	pauseCue                                               *fyne.MenuItem
 	prevToggle, prevRoom, prevSettings                     *fyne.MenuItem
 	sidebar, inspector                                     *fyne.MenuItem
-	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
+	cueOnly                                                []*fyne.MenuItem // enabled only with a cue selected
 	scene, light, newOutput                                *fyne.MenuItem
 	autoAnalyze, level, settings, relink                   *fyne.MenuItem
-	tools                                                  *fyne.Menu       // Strumenti: le voci web cambiano (vedi refreshWebMenu)
-	toolsBase                                              []*fyne.MenuItem // voci fisse di Strumenti
+	tools                                                  *fyne.Menu       // Tools: the web items change (see refreshWebMenu)
+	toolsBase                                              []*fyne.MenuItem // fixed Tools items
 	webSep, webToggle, webStatus                           *fyne.MenuItem
 	newShow, open, recentItem, addFiles, addFolder, newCol *fyne.MenuItem
 	addSlides, addMIDI                                     *fyne.MenuItem
-	edits                                                  []*fyne.MenuItem // disattivate in modalità scena
+	edits                                                  []*fyne.MenuItem // disabled in show mode
 }
 
 var refs menuRefs
@@ -204,7 +204,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	return m.menu
 }
 
-// refreshMenu aggiorna voci abilitate e segni di spunta.
+// refreshMenu updates enabled items and check marks.
 func (m *MainWindow) refreshMenu() {
 	if m.menu == nil {
 		return
@@ -235,10 +235,10 @@ func (m *MainWindow) refreshMenu() {
 	refs.prevToggle.Disabled = noCue || !m.snap.PreviewOn
 	refs.prevRoom.Checked = m.prev.Room()
 	ids := m.rebuildDynamicMenus()
-	// Senza menu nativi (Windows, Linux) Refresh ricostruisce tutta la barra
-	// dei menu dentro la finestra, chiudendo quello aperto; con quelli nativi
-	// (macOS) rifà il menu di sistema. Lo si fa solo se qualcosa è cambiato:
-	// refreshMenu gira a ogni evento del nucleo, anche a menu aperto.
+	// Without native menus (Windows, Linux) Refresh rebuilds the whole menu
+	// bar inside the window, closing the open one; with native ones
+	// (macOS) it redoes the system menu. It is done only if something changed:
+	// refreshMenu runs at every core event, even with a menu open.
 	if sig := ids + menuSignature(m.menu); sig != m.menuSig {
 		m.menuSig = sig
 		m.menu.Refresh()
@@ -246,9 +246,9 @@ func (m *MainWindow) refreshMenu() {
 	m.refreshSettings()
 }
 
-// refreshWebMenu aggiorna le voci dell'interfaccia web in Strumenti: avvia o
-// ferma il server e, se è acceso, una voce con stato e PIN che apre la scheda
-// Rete delle impostazioni.
+// refreshWebMenu updates the web interface items in Tools: start or
+// stop the server and, if it is on, an item with state and PIN that opens the
+// Network tab of the settings.
 func (m *MainWindow) refreshWebMenu() {
 	if refs.tools == nil || m.web == nil {
 		return
@@ -266,8 +266,8 @@ func (m *MainWindow) refreshWebMenu() {
 	refs.tools.Items = items
 }
 
-// menuSignature riassume voci e stato (abilitata, spuntata) di tutto il menu,
-// sottomenu compresi.
+// menuSignature summarizes items and state (enabled, checked) of the whole menu,
+// submenus included.
 func menuSignature(mm *fyne.MainMenu) string {
 	var b strings.Builder
 	var walk func(*fyne.Menu)
@@ -289,14 +289,14 @@ func menuSignature(mm *fyne.MainMenu) string {
 	return b.String()
 }
 
-// rebuildDynamicMenus rifà le voci di dispositivi, buffer e recenti. Restituisce
-// quello che le loro azioni usano oltre all'etichetta (id dei dispositivi,
-// percorsi dei recenti): con menuSignature dice se il menu va ricostruito.
+// rebuildDynamicMenus redoes the device, buffer and recent items. It returns
+// what their actions use besides the label (device ids,
+// recent paths): together with menuSignature it tells whether the menu must be rebuilt.
 func (m *MainWindow) rebuildDynamicMenus() string {
 	refs.tone.Checked = m.audio.TestTone()
 	var ids strings.Builder
 
-	// Dispositivi (elenco in cache, vedi watchDevices).
+	// Devices (cached list, see watchDevices).
 	current := m.audio.DeviceID()
 	def := item(i18n.T("menu.audio.device_default"), func() { m.exec(core.SetOutputDevice{ID: ""}) })
 	def.Checked = current == ""
@@ -318,7 +318,7 @@ func (m *MainWindow) rebuildDynamicMenus() string {
 		refs.buffer.Items = append(refs.buffer.Items, it)
 	}
 
-	// Recenti.
+	// Recent.
 	refs.recent.Items = refs.recent.Items[:0]
 	for _, p := range m.recentFiles() {
 		fmt.Fprintf(&ids, "%q;", p)

@@ -8,13 +8,13 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/waveform"
 )
 
-// waveforms calcola in background la forma d'onda delle cue che non l'hanno
-// in cache (un file alla volta: è un'analisi, non deve rubare CPU alla
-// preparazione delle clip).
+// waveforms computes in the background the waveform of cues that do not have it
+// cached (one file at a time: it is an analysis, it must not steal CPU from
+// clip preparation).
 type waveforms struct {
 	c       *Core
 	jobs    chan waveJob
-	pending map[string]string // cueID → chiave del job in coda (con c.mu)
+	pending map[string]string // cueID → key of the queued job (with c.mu)
 }
 
 type waveJob struct {
@@ -29,8 +29,8 @@ func newWaveforms(c *Core, quit <-chan struct{}) *waveforms {
 	return w
 }
 
-// requestLocked mette in coda il calcolo se la cue non ha la forma d'onda del
-// file attuale.
+// requestLocked queues the computation if the cue does not have the waveform of the
+// current file.
 func (w *waveforms) requestLocked(q *show.Cue) {
 	a := q.Analysis
 	path, _ := w.c.play.audioFileLocked(q)
@@ -45,7 +45,7 @@ func (w *waveforms) requestLocked(q *show.Cue) {
 	select {
 	case w.jobs <- j:
 		w.pending[q.ID] = j.key
-	default: // coda piena: si riprova alla prossima preparazione
+	default: // queue full: try again at the next preparation
 	}
 }
 
@@ -69,7 +69,7 @@ func (w *waveforms) run(quit <-chan struct{}) {
 				slog.Warn("forma d'onda", "file", j.path, "err", err)
 			} else if q, _, _ := w.c.show.FindCue(j.cueID); q != nil && w.c.play.trackFileIs(q, j.path) &&
 				q.Analysis != nil && q.Analysis.FileSize == j.size && q.Analysis.FileMtime == j.mtime {
-				// È una cache: non rende lo show "modificato".
+				// It is a cache: it does not mark the show as "modified".
 				q.Analysis.Waveform = peaks.Encode()
 				w.c.version++
 				stored = true

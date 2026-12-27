@@ -11,10 +11,10 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// navTabs sono le schede della finestra delle impostazioni: un elenco di voci
-// a sinistra ([icona] voce, su una riga) e la pagina scelta a destra. Prende
-// il posto di container.AppTabs, che con le schede a lato mette l'icona sopra
-// il testo e a ogni cambio rinfresca il contenuto di tutte le schede.
+// navTabs are the tabs of the settings window: a list of items
+// on the left ([icon] item, on one row) and the chosen page on the right. It takes
+// the place of container.AppTabs, which with side tabs puts the icon above
+// the text and at every change refreshes the content of all tabs.
 type navTabs struct {
 	items    []*navItem
 	pages    []fyne.CanvasObject
@@ -22,7 +22,7 @@ type navTabs struct {
 	obj      fyne.CanvasObject
 }
 
-// navTab è una scheda: voce dell'elenco e pagina.
+// navTab is a tab: list item and page.
 type navTab struct {
 	label string
 	icon  fyne.Resource
@@ -47,7 +47,7 @@ func newNavTabs(tabs ...navTab) *navTabs {
 	return t
 }
 
-// SelectIndex mostra la scheda i.
+// SelectIndex shows tab i.
 func (t *navTabs) SelectIndex(i int) {
 	if i < 0 || i >= len(t.pages) || i == t.selected {
 		return
@@ -61,9 +61,9 @@ func (t *navTabs) SelectIndex(i int) {
 	t.items[i].setSelected(true)
 }
 
-// navItem è una voce dell'elenco delle schede: icona e testo un po' più
-// piccoli del normale, sfondo al passaggio del mouse, colore principale se
-// scelta.
+// navItem is an item of the tab list: icon and text a bit smaller
+// than normal, background on hover, primary color when
+// chosen.
 type navItem struct {
 	widget.BaseWidget
 	label    string
@@ -111,12 +111,12 @@ type navItemRenderer struct {
 	icon *canvas.Image
 }
 
-// Misure della voce, in proporzione al tema (seguono la scala dell'interfaccia).
+// Item measures, proportional to the theme (they follow the interface scale).
 func (r *navItemRenderer) metrics() (textSize, iconSize, padX, padY, gap float32) {
 	th := r.n.Theme()
 	textSize = th.Size(theme.SizeNameText) * 0.93
 	iconSize = th.Size(theme.SizeNameInlineIcon) * 0.8
-	inner := th.Size(theme.SizeNameInnerPadding) // 6 a scala 1
+	inner := th.Size(theme.SizeNameInnerPadding) // 6 at scale 1
 	return textSize, iconSize, inner * 5 / 3, inner * 7 / 6, inner * 4 / 3
 }
 
@@ -175,8 +175,8 @@ func toNRGBA(c color.Color) color.NRGBA {
 	return color.NRGBAModel.Convert(c).(color.NRGBA)
 }
 
-// networkIcon è l'icona della scheda Rete: un globo. Solo riempimenti: Fyne
-// ricolora col tema il fill, non lo stroke (un contorno resterebbe nero).
+// networkIcon is the icon of the Network tab: a globe. Fills only: Fyne
+// recolors the fill with the theme, not the stroke (an outline would stay black).
 var networkIcon = theme.NewThemedResource(fyne.NewStaticResource("network.svg", []byte(
 	`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">`+
 		`<path fill="#000" fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm0 1.8a7.2 7.2 0 1 0 0 14.4 7.2 7.2 0 0 0 0-14.4z"/>`+

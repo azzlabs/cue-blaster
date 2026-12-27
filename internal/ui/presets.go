@@ -11,13 +11,13 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Copia/incolla e preset dello show di compressore ed EQ (vedi
+// Copy/paste and show presets of compressor and EQ (see
 // specs/06-dynamics-and-leveling.md#copy-and-presets).
 
-// showPresetPrefix distingue nel menu i preset dello show da quelli fissi.
+// showPresetPrefix tells show presets apart from fixed ones in the menu.
 const showPresetPrefix = "★ "
 
-// moreButton è il pulsante "⋯" che apre un menu costruito al momento.
+// moreButton is the "⋯" button that opens a menu built on the spot.
 func moreButton(m *MainWindow, items func() []*fyne.MenuItem) *widget.Button {
 	var b *widget.Button
 	b = widget.NewButtonWithIcon("", theme.MoreHorizontalIcon(), func() {
@@ -29,7 +29,7 @@ func moreButton(m *MainWindow, items func() []*fyne.MenuItem) *widget.Button {
 	return b
 }
 
-// askPresetName chiede il nome di un nuovo preset dello show.
+// askPresetName asks for the name of a new show preset.
 func (m *MainWindow) askPresetName(title string, then func(name string)) {
 	e := widget.NewEntry()
 	e.SetPlaceHolder(i18n.T("preset.name_hint"))
@@ -44,7 +44,7 @@ func (m *MainWindow) askPresetName(title string, then func(name string)) {
 	m.win.Canvas().Focus(e)
 }
 
-// menuItem crea una voce di menu, disattivata se disabled.
+// menuItem creates a menu item, disabled if disabled.
 func menuItem(label string, disabled bool, run func()) *fyne.MenuItem {
 	it := fyne.NewMenuItem(label, run)
 	it.Disabled = disabled

@@ -10,7 +10,7 @@ import (
 
 const td = "../../testdata"
 
-// readAll legge tutta la sorgente a blocchi di 1000 frame.
+// readAll reads the whole source in blocks of 1000 frames.
 func readAll(t *testing.T, s Source) []float32 {
 	t.Helper()
 	var out []float32
@@ -38,10 +38,10 @@ func peakAndRMS(x []float32) (peak, rms float64) {
 }
 
 func TestDecodeFormats(t *testing.T) {
-	// I file di prova sono 1 s di sinusoide a 440 Hz con ampiezza 1/8 (−18 dBFS).
-	// ffmpeg, convertendo il generatore mono in stereo, applica già −3 dB per
-	// canale; il file mono lo riceve dal nostro decoder: in uscita tutti valgono
-	// 0,125·monoGain.
+	// The test files are 1 s of a 440 Hz sine with amplitude 1/8 (−18 dBFS).
+	// ffmpeg, when converting the mono generator to stereo, already applies −3 dB per
+	// channel; the mono file gets it from our decoder: at the output they are all
+	// 0.125·monoGain.
 	cases := []struct {
 		file     string
 		format   Format
@@ -66,7 +66,7 @@ func TestDecodeFormats(t *testing.T) {
 			if info.Format != c.format || info.SampleRate != c.rate || info.Channels != c.channels {
 				t.Fatalf("info = %+v", info)
 			}
-			// Durata ~1 s (gli MP3 hanno qualche frame di padding).
+			// Duration ~1 s (MP3s have a few frames of padding).
 			if d := info.Duration(); d < 0.99 || d > 1.1 {
 				t.Fatalf("durata %.3f s", d)
 			}
@@ -80,7 +80,7 @@ func TestDecodeFormats(t *testing.T) {
 				t.Fatalf("frame letti %d, Len %d", frames, s.Len())
 			}
 			want := 0.125 * monoGain
-			// Ignora gli estremi (ricampionamento e padding dei codec).
+			// Ignore the edges (resampling and codec padding).
 			q := frames / 4 * Channels
 			mid := pcm[q : len(pcm)-q]
 			peak, rms := peakAndRMS(mid)
@@ -94,7 +94,7 @@ func TestDecodeFormats(t *testing.T) {
 			if math.Abs(rms-want/math.Sqrt2) > tol {
 				t.Errorf("rms %.4f, voglio %.4f", rms, want/math.Sqrt2)
 			}
-			// L e R uguali (sorgenti mono o stereo identiche).
+			// L and R equal (mono or identical stereo sources).
 			for i := 0; i < len(mid); i += 2 {
 				if math.Abs(float64(mid[i]-mid[i+1])) > 1e-3 {
 					t.Fatalf("L≠R al frame %d", i/2)

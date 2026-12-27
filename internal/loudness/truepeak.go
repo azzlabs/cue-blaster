@@ -2,19 +2,19 @@ package loudness
 
 import "math"
 
-// tapsPerPhase è la lunghezza di ogni fase del filtro di interpolazione
-// (BS.1770-4 Allegato 2 ne usa 12; qualcuno in più rende piatta la banda
-// passante fino a ~18 kHz a 48 kHz).
+// tapsPerPhase is the length of each phase of the interpolation filter
+// (BS.1770-4 Annex 2 uses 12; a few more make the passband flat
+// up to ~18 kHz at 48 kHz).
 const tapsPerPhase = 16
 
-// truePeak stima il picco del segnale ricostruito sovracampionando (4× sotto
-// i 96 kHz, 2× sotto i 192 kHz) con un filtro polifase.
+// truePeak estimates the peak of the reconstructed signal by oversampling (4× below
+// 96 kHz, 2× below 192 kHz) with a polyphase filter.
 type truePeak struct {
 	factor int
 	phases [][tapsPerPhase]float64
-	hist   [channels][tapsPerPhase]float64 // ultimi campioni, il più recente in hist[ch][pos]
+	hist   [channels][tapsPerPhase]float64 // last samples, the most recent in hist[ch][pos]
 	pos    int
-	max    float64 // valore assoluto massimo (lineare)
+	max    float64 // maximum absolute value (linear)
 }
 
 func newTruePeak(rate int) *truePeak {
@@ -29,7 +29,7 @@ func newTruePeak(rate int) *truePeak {
 	if factor == 1 {
 		return t
 	}
-	// Prototipo: sinc con taglio alla Nyquist originale, finestra di Kaiser.
+	// Prototype: sinc cut at the original Nyquist, Kaiser window.
 	n := factor * tapsPerPhase
 	center := float64(n-1) / 2
 	const beta = 6.0
@@ -43,7 +43,7 @@ func newTruePeak(rate int) *truePeak {
 		w := bessel0(beta*math.Sqrt(max(1-r*r, 0))) / bessel0(beta)
 		t.phases[i%factor][i/factor] = s * w
 	}
-	for p := range t.phases { // ogni fase con guadagno 1 in continua
+	for p := range t.phases { // each phase with unity gain at DC
 		sum := 0.0
 		for _, v := range t.phases[p] {
 			sum += v
@@ -55,7 +55,7 @@ func newTruePeak(rate int) *truePeak {
 	return t
 }
 
-// bessel0 è la funzione di Bessel modificata di ordine zero (per la finestra).
+// bessel0 is the zeroth-order modified Bessel function (for the window).
 func bessel0(x float64) float64 {
 	sum, term := 1.0, 1.0
 	for k := 1; k < 50; k++ {

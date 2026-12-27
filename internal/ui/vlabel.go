@@ -15,10 +15,10 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-// verticalLabel è un testo girato di 90° (si legge dal basso verso l'alto),
-// per le strisce dei pannelli chiusi. Fyne non ruota il testo: lo si disegna
-// in un'immagine con il font del tema e la si ruota. Si ridisegna quando
-// cambiano tema, colore o scala.
+// verticalLabel is a text rotated by 90° (it reads from bottom to top),
+// for the strips of collapsed panels. Fyne does not rotate text: it is drawn
+// into an image with the theme font and the image is rotated. It is redrawn when
+// theme, color or scale change.
 type verticalLabel struct {
 	widget.BaseWidget
 	text string
@@ -30,8 +30,8 @@ func newVerticalLabel(text string) *verticalLabel {
 	return l
 }
 
-// vlabelOversample: l'immagine si disegna a questa densità rispetto alla
-// scala della finestra, così resta nitida anche sugli schermi ad alta densità.
+// vlabelOversample: the image is drawn at this density relative to the
+// window scale, so it stays sharp on high-density screens too.
 const vlabelOversample = 2
 
 func (l *verticalLabel) CreateRenderer() fyne.WidgetRenderer {
@@ -46,12 +46,12 @@ func (l *verticalLabel) CreateRenderer() fyne.WidgetRenderer {
 type vlabelRenderer struct {
 	l       *verticalLabel
 	img     *canvas.Image
-	key     string    // testo, colore e dimensione dell'immagine attuale
-	minSize fyne.Size // in unità di Fyne
+	key     string    // text, color and size of the current image
+	minSize fyne.Size // in Fyne units
 }
 
 func (r *vlabelRenderer) Layout(size fyne.Size) {
-	// Centrata in orizzontale, in fondo allo spazio.
+	// Centered horizontally, at the bottom of the space.
 	r.img.Resize(r.minSize)
 	r.img.Move(fyne.NewPos((size.Width-r.minSize.Width)/2, size.Height-r.minSize.Height))
 }
@@ -90,8 +90,8 @@ var (
 	vlabelFont     *opentype.Font
 )
 
-// renderVertical disegna text alla dimensione px (pixel) e lo ruota di 90°
-// in senso antiorario.
+// renderVertical draws text at size px (pixels) and rotates it by 90°
+// counterclockwise.
 func renderVertical(text string, px float64, col color.Color) image.Image {
 	vlabelFontOnce.Do(func() {
 		if f, err := opentype.Parse(theme.TextBoldFont().Content()); err == nil {
@@ -117,7 +117,7 @@ func renderVertical(text string, px float64, col color.Color) image.Image {
 	flat := image.NewNRGBA(image.Rect(0, 0, w, h))
 	d := font.Drawer{Dst: flat, Src: image.NewUniform(col), Face: face, Dot: fixed.P(0, m.Ascent.Ceil())}
 	d.DrawString(text)
-	// Rotazione antioraria: (x, y) → (y, w-1-x).
+	// Counterclockwise rotation: (x, y) → (y, w-1-x).
 	out := image.NewNRGBA(image.Rect(0, 0, h, w))
 	for y := range h {
 		for x := range w {

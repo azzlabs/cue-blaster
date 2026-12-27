@@ -1,4 +1,4 @@
-// Comando cueblaster: avvia l'applicazione.
+// Command cueblaster starts the application.
 package main
 
 import (
@@ -19,13 +19,13 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/ui"
 )
 
-// version viene impostata in compilazione: -ldflags "-X main.version=…".
+// version is set at build time: -ldflags "-X main.version=…".
 var version = "dev"
 
 const appID = "com.azzlabs.cueblaster"
 
-// Icon.png è generata da assets/icon.svg con `go run ./tools/mkicon`; la usa
-// anche `fyne package`.
+// Icon.png is generated from assets/icon.svg with `go run ./tools/mkicon`; it is
+// also used by `fyne package`.
 //
 //go:embed Icon.png
 var iconPNG []byte
@@ -34,15 +34,15 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
 
 	a := app.NewWithID(appID)
-	// Lingua: quella delle impostazioni, o in automatico quella del sistema
-	// (inglese se non è tra le disponibili). Prima di costruire l'interfaccia.
+	// Language: the one from the settings, or automatically the system one
+	// (English if it is not among the available ones). Before building the interface.
 	lang := i18n.Resolve(a.Preferences().String(i18n.PrefLanguage), i18n.SystemLanguage())
 	if err := i18n.SetLanguage(lang); err != nil {
 		slog.Error("traduzioni", "err", err)
 	}
 	a.SetIcon(fyne.NewStaticResource("Icon.png", iconPNG))
 	if md := a.Metadata(); version == "dev" && md.Release && md.Version != "" {
-		version = md.Version // pacchetto di `fyne package --release --app-version …`
+		version = md.Version // package from `fyne package --release --app-version …`
 	}
 	logPath := setupLog(a)
 	slog.Info("avvio", "versione", version, "os", runtime.GOOS, "arch", runtime.GOARCH, "log", logPath)
@@ -53,7 +53,7 @@ func main() {
 	})
 	go watchStartup(started)
 	a.Settings().SetTheme(ui.NewTheme(a.Preferences()))
-	if t := os.Getenv("CUEBLASTER_THEME"); t != "" { // sviluppo: tema senza toccare le preferenze
+	if t := os.Getenv("CUEBLASTER_THEME"); t != "" { // development: theme without touching the preferences
 		a.Settings().SetTheme(ui.ThemeFor(t == "light"))
 	}
 
@@ -82,7 +82,7 @@ func main() {
 	}
 	slog.Info("avvio: preascolto")
 	preview := core.NewPreviewOutput(audio, a.Preferences())
-	defer preview.Close() // prima di audio.Close, che chiude il sistema audio
+	defer preview.Close() // before audio.Close, which shuts down the audio system
 	if err := preview.Start(); err != nil {
 		slog.Warn("preascolto non riattivato", "err", err)
 	}
@@ -121,7 +121,7 @@ func main() {
 	if os.Getenv("CUEBLASTER_TAB") == "outputs" {
 		go func() { time.Sleep(2500 * time.Millisecond); fyne.Do(w.DevShowOutputsTab) }()
 	}
-	if dir := os.Getenv("CUEBLASTER_VIDEOREPORT"); dir != "" { // sviluppo: stato del video
+	if dir := os.Getenv("CUEBLASTER_VIDEOREPORT"); dir != "" { // development: video state
 		go func() {
 			for _, d := range []time.Duration{4 * time.Second, 2 * time.Second, 3 * time.Second} {
 				time.Sleep(d)
@@ -129,7 +129,7 @@ func main() {
 			}
 		}()
 	}
-	if dir := os.Getenv("CUEBLASTER_OUTPUTTEST"); dir != "" { // sviluppo: finestre di uscita
+	if dir := os.Getenv("CUEBLASTER_OUTPUTTEST"); dir != "" { // development: output windows
 		go func() {
 			time.Sleep(3 * time.Second)
 			w.DevOutputTest(dir, func(f func()) { fyne.DoAndWait(f); time.Sleep(1500 * time.Millisecond) })
@@ -153,7 +153,7 @@ func main() {
 	if path := os.Getenv("CUEBLASTER_SCREENSHOT"); path != "" {
 		win := w.Window()
 		var tab int
-		if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_SETTINGS"), "%d", &tab); err == nil { // sviluppo: impostazioni
+		if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_SETTINGS"), "%d", &tab); err == nil { // development: settings
 			win = w.DevOpenSettings(tab)
 		}
 		go devScreenshot(win, path)
@@ -162,8 +162,8 @@ func main() {
 	w.Window().ShowAndRun()
 }
 
-// devScreenshot salva un'immagine della finestra dopo 3 s ed esce. Serve in
-// sviluppo per controllare il layout senza permessi di registrazione schermo.
+// devScreenshot saves an image of the window after 3 s and exits. It is used in
+// development to check the layout without screen recording permissions.
 func devScreenshot(w fyne.Window, path string) {
 	time.Sleep(3 * time.Second)
 	fyne.Do(func() {
@@ -180,8 +180,8 @@ func devScreenshot(w fyne.Window, path string) {
 	})
 }
 
-// devAutoplay avvia le prime due cue della prima collezione dopo 1 s (solo
-// sviluppo, per gli screenshot del pannello "In riproduzione").
+// devAutoplay starts the first two cues of the first collection after 1 s (development
+// only, for screenshots of the "Now playing" panel).
 func devAutoplay(c *core.Core) {
 	time.Sleep(time.Second)
 	cols := c.Snapshot().Show.Collections
@@ -198,9 +198,9 @@ func devAutoplay(c *core.Core) {
 	}
 }
 
-// devVideoTestAll (sviluppo) aspetta la preparazione di tutte le cue della
-// prima collezione e le manda una alla volta per 2 s (report a metà), poi
-// esce.
+// devVideoTestAll (development) waits for all cues of the first collection
+// to be prepared and sends them on air one at a time for 2 s (report halfway), then
+// exits.
 func devVideoTestAll(c *core.Core, report func()) {
 	time.Sleep(time.Second)
 	cues := c.Snapshot().Show.Collections[0].Cues
@@ -239,8 +239,8 @@ func devVideoTestAll(c *core.Core, report func()) {
 	fyne.Do(func() { fyne.CurrentApp().Quit() })
 }
 
-// devVideoTest (sviluppo) aspetta che le cue siano pronte, poi manda in
-// sequenza la prima cue, la quarta (cambio via nero) e il panico.
+// devVideoTest (development) waits for the cues to be ready, then sends in
+// sequence the first cue, the fourth (change through black) and panic.
 func devVideoTest(c *core.Core) {
 	cols := c.Snapshot().Show.Collections
 	if len(cols) == 0 || len(cols[0].Cues) < 4 {
@@ -254,7 +254,7 @@ func devVideoTest(c *core.Core) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	time.Sleep(2 * time.Second) // pre-caricamento
+	time.Sleep(2 * time.Second) // preloading
 	slog.Info("videotest: prossime", "next", fmt.Sprint(c.NextVisuals()))
 	run := func(cmd core.Command, wait time.Duration) {
 		slog.Info("videotest", "cmd", fmt.Sprintf("%T", cmd))
@@ -269,7 +269,7 @@ func devVideoTest(c *core.Core) {
 	slog.Info("videotest: fine")
 }
 
-// devLevel livella tutte le cue dello show dopo 1 s (sviluppo).
+// devLevel levels all cues of the show after 1 s (development).
 func devLevel(c *core.Core) {
 	time.Sleep(time.Second)
 	var ids []string

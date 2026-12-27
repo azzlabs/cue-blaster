@@ -66,7 +66,7 @@ func TestUpdateCuesAndUndoRedo(t *testing.T) {
 	if q := cue(c, ids[0]); q.VolumeDB != -6 {
 		t.Fatalf("ripeti: %+v", q)
 	}
-	// Annulla anche l'aggiunta dei file.
+	// Undo also removes the added files.
 	_ = c.Execute(Undo{})
 	_ = c.Execute(Undo{})
 	if n := len(firstCollection(c).Cues); n != 0 {
@@ -94,12 +94,12 @@ func TestUpdateValidation(t *testing.T) {
 			t.Fatalf("%+v: atteso ErrInvalid, ho %v", f, err)
 		}
 	}
-	// Fine prima dell'inizio attuale.
+	// End before the current start.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Start: ptr(0.5)}})
 	if err := c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{End: ptr(0.4)}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("fine prima dell'inizio: %v", err)
 	}
-	// Fine = 0 torna alla fine del file.
+	// End = 0 goes back to the end of the file.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{End: ptr(0.8)}})
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{End: ptr(0.0)}})
 	if cue(c, id).End != nil {
@@ -117,7 +117,7 @@ func TestCoalescing(t *testing.T) {
 	if v := cue(c, id).VolumeDB; v != 0 {
 		t.Fatalf("una serie di regolazioni si annulla in un passo: volume %v", v)
 	}
-	// Campi diversi = passi diversi.
+	// Different fields = different steps.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{FadeIn: ptr(1.0)}})
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{FadeOut: ptr(1.0)}})
 	_ = c.Execute(Undo{})
@@ -128,7 +128,7 @@ func TestCoalescing(t *testing.T) {
 
 func TestRemoveMoveUndo(t *testing.T) {
 	c, _ := newTestCore(t)
-	ids := addTones(t, c, 4) // numeri 1 2 3 4
+	ids := addTones(t, c, 4) // numbers 1 2 3 4
 	_ = c.Execute(RemoveCues{IDs: []string{ids[0], ids[2]}})
 	if got := names(c); len(got) != 2 || got[0] != "2" || got[1] != "4" {
 		t.Fatalf("dopo l'eliminazione: %v", got)
@@ -141,7 +141,7 @@ func TestRemoveMoveUndo(t *testing.T) {
 		t.Fatalf("la cue ripristinata viene preparata: %v", st)
 	}
 
-	_ = c.Execute(MoveCues{IDs: []string{ids[1], ids[2]}, Delta: -5}) // si ferma al bordo
+	_ = c.Execute(MoveCues{IDs: []string{ids[1], ids[2]}, Delta: -5}) // stops at the edge
 	if got := names(c); got[0] != "2" || got[1] != "3" || got[2] != "1" || got[3] != "4" {
 		t.Fatalf("spostamento di gruppo: %v", got)
 	}
@@ -185,7 +185,7 @@ func TestPasteRenumbersAndReassignsIDs(t *testing.T) {
 	_ = c.Execute(AddCollection{Name: "B"})
 	colB := c.Snapshot().Show.Collections[1].ID
 
-	// Nella stessa collezione: ID e numero già usati.
+	// In the same collection: ID and number already used.
 	if err := c.Execute(PasteCues{CollectionID: firstCollection(c).ID, AfterCueID: ids[0], Cues: []show.Cue{*src, *src}}); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestPasteRenumbersAndReassignsIDs(t *testing.T) {
 	if cues[1].Number != "3" || cues[2].Number != "4" || cues[1].VolumeDB != -9 {
 		t.Fatalf("numeri e proprietà: %s %s %v", cues[1].Number, cues[2].Number, cues[1].VolumeDB)
 	}
-	// In un'altra collezione il numero resta.
+	// In another collection the number stays.
 	_ = c.Execute(PasteCues{CollectionID: colB, Cues: []show.Cue{*src}})
 	if q := c.Snapshot().Show.Collections[1].Cues[0]; q.Number != "1" {
 		t.Fatalf("numero conservato: %s", q.Number)
@@ -222,13 +222,13 @@ func TestHotEditsAndPause(t *testing.T) {
 	if c.Live()[0].Position != pos {
 		t.Fatal("in pausa la posizione non avanza")
 	}
-	_ = c.Execute(PauseAll{}) // tutte in pausa: riprende
+	_ = c.Execute(PauseAll{}) // all paused: resume
 	render(eng, 0.1)
 	if c.Live()[0].State == engine.StatePaused || c.Live()[0].Position <= pos {
 		t.Fatal("ripresa")
 	}
 
-	// La fine spostata prima della posizione fa uscire la voce.
+	// The end moved before the position makes the voice leave.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{End: ptr(0.1)}})
 	render(eng, 0.05)
 	eventually(t, "uscita per fine anticipata", func() bool { return !c.Snapshot().Active[id] })
@@ -251,7 +251,7 @@ func TestSetPointHereAndAudition(t *testing.T) {
 		t.Fatalf("I: inizio a %v", s)
 	}
 	render(eng, 0.2)
-	if err := c.Execute(SetCuePointHere{ID: id, End: true}); err != nil { // fine qui = la voce esce
+	if err := c.Execute(SetCuePointHere{ID: id, End: true}); err != nil { // end here = the voice leaves
 		t.Fatal(err)
 	}
 	if e := cue(c, id).End; e == nil || *e <= cue(c, id).Start {
@@ -260,7 +260,7 @@ func TestSetPointHereAndAudition(t *testing.T) {
 	render(eng, 2.5)
 	eventually(t, "uscita dopo O", func() bool { return !c.Snapshot().Active[id] })
 
-	// Ascolta la fine: parte a fine−5 s (qui dall'inizio, la cue è corta).
+	// Listen to the end: starts at end−5 s (here from the start, the cue is short).
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Start: ptr(0.0), End: ptr(0.0)}})
 	if err := c.Execute(AuditionCue{ID: id, End: true}); err != nil {
 		t.Fatal(err)

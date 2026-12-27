@@ -15,15 +15,15 @@ type memFile struct{ *bytes.Reader }
 
 func (memFile) Close() error { return nil }
 
-// Un'intestazione WAV rovinata faceva andare in panic il decoder di beep
-// (makeslice: len out of range), e un panic in una goroutine fa cadere
-// l'app: ora è un errore ErrCorrupt.
+// A corrupted WAV header made beep's decoder panic
+// (makeslice: len out of range), and a panic in a goroutine brings down
+// the app: now it is an ErrCorrupt error.
 func TestCorruptHeaderIsAnError(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(td, "tone-48k-stereo.wav"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := rand.New(rand.NewSource(55)) // stessa rovina trovata provando file danneggiati
+	r := rand.New(rand.NewSource(55)) // same corruption found while trying damaged files
 	for range 6 {
 		data[r.Intn(200)] = byte(r.Intn(256))
 	}
@@ -37,7 +37,7 @@ func TestCorruptHeaderIsAnError(t *testing.T) {
 	}
 }
 
-// stuckStreamer non dà mai frame, né errore, né fine.
+// stuckStreamer never gives frames, nor an error, nor an end.
 type stuckStreamer struct{}
 
 func (stuckStreamer) Stream([][2]float64) (int, bool) { return 0, true }
@@ -47,7 +47,7 @@ func (stuckStreamer) Position() int                   { return 0 }
 func (stuckStreamer) Seek(int) error                  { return nil }
 func (stuckStreamer) Close() error                    { return nil }
 
-// panicStreamer va in panic a metà lettura, come go-mp3 su dati rovinati.
+// panicStreamer panics halfway through a read, like go-mp3 on corrupted data.
 type panicStreamer struct{ stuckStreamer }
 
 func (panicStreamer) Stream([][2]float64) (int, bool) { panic("index out of range") }
