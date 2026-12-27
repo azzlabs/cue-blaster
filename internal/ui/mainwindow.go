@@ -410,7 +410,7 @@ const devicePollTime = 2 * time.Second
 func (m *MainWindow) scanDevices() []engine.DeviceInfo {
 	devs, err := m.audio.Devices()
 	if err != nil {
-		slog.Error("elenco dispositivi", "err", err)
+		slog.Error("device list", "err", err)
 	}
 	return devs
 }
@@ -461,7 +461,7 @@ func (m *MainWindow) exec(cmd core.Command) bool {
 			m.showWarning(i18n.T("warn.ignored_files", len(ign.Files)))
 			return true
 		}
-		slog.Warn("comando fallito", "cmd", fmt.Sprintf("%T", cmd), "err", err)
+		slog.Warn("command failed", "cmd", fmt.Sprintf("%T", cmd), "err", err)
 		m.showWarning(err.Error())
 		return false
 	}
@@ -750,7 +750,7 @@ func (m *MainWindow) fileName() string {
 // preview is already off).
 func (m *MainWindow) PreviewDeviceLost(name string) {
 	fyne.Do(func() {
-		slog.Warn("dispositivo della cuffia perso", "device", name)
+		slog.Warn("phones device lost", "device", name)
 		m.showWarning(i18n.T("status.preview_lost", name))
 	})
 }
@@ -759,7 +759,7 @@ func (m *MainWindow) PreviewDeviceLost(name string) {
 // another goroutine): it switches to the default.
 func (m *MainWindow) DeviceLost(name string) {
 	fyne.Do(func() {
-		slog.Warn("dispositivo audio perso", "device", name)
+		slog.Warn("audio device lost", "device", name)
 		if m.exec(core.SetOutputDevice{ID: ""}) {
 			m.showWarning(i18n.T("status.device_lost", name))
 		}

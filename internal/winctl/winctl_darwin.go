@@ -23,7 +23,7 @@ var sel = objc.RegisterName
 func nsWindow(ctx any) (objc.ID, error) {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	return objc.ID(mc.NSWindow), nil
 }

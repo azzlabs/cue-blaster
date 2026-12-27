@@ -66,7 +66,7 @@ func (w *waveforms) run(quit <-chan struct{}) {
 				return
 			}
 			if err != nil {
-				slog.Warn("forma d'onda", "file", j.path, "err", err)
+				slog.Warn("waveform", "file", j.path, "err", err)
 			} else if q, _, _ := w.c.show.FindCue(j.cueID); q != nil && w.c.play.trackFileIs(q, j.path) &&
 				q.Analysis != nil && q.Analysis.FileSize == j.size && q.Analysis.FileMtime == j.mtime {
 				// It is a cache: it does not mark the show as "modified".

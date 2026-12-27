@@ -192,7 +192,7 @@ func (p *PreviewOutput) Configure(enabled bool, deviceID string) error {
 	p.mu.Unlock()
 	p.setBool(PrefPreviewEnabled, true)
 
-	slog.Info("preascolto acceso", "device", out.Name(), "rate", out.SampleRate())
+	slog.Info("preview on", "device", out.Name(), "rate", out.SampleRate())
 	if replaced {
 		if old != nil {
 			old.CutAll()

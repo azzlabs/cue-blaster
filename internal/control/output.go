@@ -148,11 +148,11 @@ func (mo *MIDIOutput) scan(force bool) {
 	}
 	p, err := mo.drv.Open(i)
 	if err != nil {
-		slog.Warn("MIDI: uscita non aperta", "port", mo.want, "err", err)
+		slog.Warn("MIDI: output not opened", "port", mo.want, "err", err)
 		return
 	}
 	mo.port, mo.open = p, mo.want
-	slog.Info("MIDI: uscita aperta", "port", mo.want)
+	slog.Info("MIDI: output opened", "port", mo.want)
 }
 
 func (mo *MIDIOutput) closeLocked() {

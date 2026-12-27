@@ -21,7 +21,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 	}
 	dirs = append(dirs, dir, `C:\Program Files\VideoLAN\VLC`, `C:\Program Files (x86)\VideoLAN\VLC`)
 	setDllDir := syscall.NewLazyDLL("kernel32.dll").NewProc("SetDllDirectoryW")
-	lastErr := fmt.Errorf("nessuna cartella")
+	lastErr := fmt.Errorf("no folder")
 	for _, d := range dirs {
 		if d == "" {
 			continue
@@ -51,7 +51,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 func Drawable(ctx any) (uintptr, error) {
 	wc, ok := ctx.(driver.WindowsWindowContext)
 	if !ok || wc.HWND == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	return wc.HWND, nil
 }

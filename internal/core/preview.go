@@ -269,7 +269,7 @@ func (p *previewPlayer) watch(m Mixer, stop chan struct{}) {
 					delete(p.stopping, cueID)
 				}
 				if ev.Reason == engine.EndError || ev.Reason == engine.EndRejected {
-					warn = fmt.Sprintf("cuffia: %v", ev.Err)
+					warn = i18n.Errorf("err.phones", ev.Err).Error()
 				}
 			}
 			p.c.mu.Unlock()

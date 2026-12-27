@@ -110,11 +110,11 @@ func tapBegin() {
 		return
 	}
 	if r := C.tapStart(); r < 0 {
-		fmt.Printf("  tap: errore %d (permesso di registrazione audio negato?)\n", int(r))
+		fmt.Printf("  tap: error %d (audio recording permission denied?)\n", int(r))
 		tapEnabled = false
 		return
 	}
-	watchMark("cattura a valle avviata")
+	watchMark("downstream capture started")
 }
 
 func tapEnd() {
@@ -124,7 +124,7 @@ func tapEnd() {
 	C.tapStop()
 	x := unsafe.Slice((*float32)(unsafe.Pointer(C.tapData())), int(C.tapLen()))
 	rate := float64(C.tapGetRate())
-	fmt.Printf("  A VALLE: %d chiamate, %d canali, %.0f Hz, salti del tempo %d (campioni persi %d)\n",
+	fmt.Printf("  DOWNSTREAM: %d calls, %d channels, %.0f Hz, time jumps %d (samples lost %d)\n",
 		int(C.tapGetCalls()), int(C.tapGetChannels()), rate, int(C.tapGetGaps()), int(C.tapGetLost()))
 	analyzeDownstream(x, rate)
 }
@@ -133,7 +133,7 @@ func tapEnd() {
 // discontinuities (jumps in the second derivative of the 440 Hz sine).
 func analyzeDownstream(x []float32, rate float64) {
 	if len(x) < int(rate/10) || rate == 0 {
-		fmt.Printf("  A VALLE: troppo poco segnale (%d campioni)\n", len(x))
+		fmt.Printf("  DOWNSTREAM: too little signal (%d samples)\n", len(x))
 		return
 	}
 	var amp float64
@@ -141,7 +141,7 @@ func analyzeDownstream(x []float32, rate float64) {
 		amp = max(amp, math.Abs(float64(v)))
 	}
 	if amp < 1e-4 {
-		fmt.Printf("  A VALLE: solo silenzio (picco %.6f): il permesso di registrazione audio potrebbe mancare\n", amp)
+		fmt.Printf("  DOWNSTREAM: silence only (peak %.6f): the audio recording permission may be missing\n", amp)
 		return
 	}
 	// The start is skipped (the sound starts before or after the capture).
@@ -175,9 +175,9 @@ func analyzeDownstream(x []float32, rate float64) {
 	}
 	for k := range secs {
 		if discSec[k] > 0 || holeSec[k] > 0 {
-			fmt.Printf("  A VALLE secondo %2d: buchi %3d (%.0f ms di silenzio), campioni discontinui %d\n", k, holeSec[k], holeMs[k], discSec[k])
+			fmt.Printf("  DOWNSTREAM second %2d: gaps %3d (%.0f ms of silence), discontinuous samples %d\n", k, holeSec[k], holeMs[k], discSec[k])
 		}
 	}
-	fmt.Printf("  A VALLE: %.1f s analizzati, picco %.4f, discontinuità %d, buchi %d\n",
+	fmt.Printf("  DOWNSTREAM: %.1f s analyzed, peak %.4f, discontinuities %d, gaps %d\n",
 		float64(len(x)-start)/rate, amp, disc, silentRuns)
 }

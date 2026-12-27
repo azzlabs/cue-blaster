@@ -71,9 +71,9 @@ func newOutputs(m *MainWindow) *outputs {
 		fyne.Do(func() {
 			o.vlcErr, o.vlcLib = err, lib
 			if err != nil {
-				slog.Warn("video non disponibile", "err", err)
+				slog.Warn("video not available", "err", err)
 			} else {
-				slog.Info("libVLC caricata", "versione", lib.Version, "da", lib.Path)
+				slog.Info("libVLC loaded", "version", lib.Version, "from", lib.Path)
 				o.mgr.SetRenderer(newR)
 				m.core.SetVideoTools(video.Tools(lib))
 			}
@@ -237,7 +237,7 @@ func (w *outputWindow) show() {
 	w.native(func(ctx any) {
 		v, err := winctl.NewVideoView(ctx)
 		if err != nil {
-			slog.Warn("finestra di uscita", "err", err)
+			slog.Warn("output window", "err", err)
 			return
 		}
 		w.view, view = v, uiView{v}

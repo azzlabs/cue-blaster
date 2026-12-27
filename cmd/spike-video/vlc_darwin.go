@@ -34,7 +34,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		}
 		return h, d, nil
 	}
-	return 0, "", fmt.Errorf("libVLC non trovata: %w", lastErr)
+	return 0, "", fmt.Errorf("libVLC not found: %w", lastErr)
 }
 
 func platformSymbols(v *vlc) []struct {
@@ -51,11 +51,11 @@ func platformSymbols(v *vlc) []struct {
 func (p *player) attach(ctx any) error {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {
-		return fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return fmt.Errorf("native window not available (%T)", ctx)
 	}
 	view := objc.ID(mc.NSWindow).Send(objc.RegisterName("contentView"))
 	if view == 0 {
-		return fmt.Errorf("contentView nulla")
+		return fmt.Errorf("nil contentView")
 	}
 	p.lib.SetNSObject(p.mp, uintptr(view))
 	return nil

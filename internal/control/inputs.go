@@ -176,11 +176,11 @@ func (mi *MIDIInputs) scan(force bool) {
 		}
 		in, err := rtmidi.NewMIDIInDefault()
 		if err != nil {
-			slog.Warn("MIDI: client non creato", "err", err)
+			slog.Warn("MIDI: client not created", "err", err)
 			continue
 		}
 		if err := in.OpenPort(i, "Cue Blaster"); err != nil {
-			slog.Warn("MIDI: ingresso non aperto", "port", name, "err", err)
+			slog.Warn("MIDI: input not opened", "port", name, "err", err)
 			_ = in.Close()
 			continue
 		}
@@ -190,7 +190,7 @@ func (mi *MIDIInputs) scan(force bool) {
 			continue
 		}
 		mi.open[name] = in
-		slog.Info("MIDI: ingresso aperto", "port", name)
+		slog.Info("MIDI: input opened", "port", name)
 	}
 }
 

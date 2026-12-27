@@ -13,7 +13,7 @@ import (
 )
 
 // ErrUnsupported reports an unsupported system (or environment, e.g. Wayland).
-var ErrUnsupported = errors.New("non disponibile su questo sistema")
+var ErrUnsupported = errors.New("not available on this system")
 
 // Rect is a rectangle in global coordinates.
 type Rect struct{ X, Y, W, H int }

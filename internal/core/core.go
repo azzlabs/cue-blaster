@@ -416,7 +416,7 @@ func (c *Core) Execute(cmd Command) error {
 		c.applyMasterLocked()
 		return nil
 	}
-	return fmt.Errorf("comando non gestito: %T", cmd)
+	return fmt.Errorf("unhandled command: %T", cmd)
 }
 
 // isEdit reports whether a command edits the show (locked in show mode).

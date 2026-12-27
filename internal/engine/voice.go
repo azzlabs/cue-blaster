@@ -29,11 +29,11 @@ func (s VoiceState) String() string {
 	case StateFadingOut:
 		return "fade-out"
 	case StatePaused:
-		return "pausa"
+		return "paused"
 	case StateEnded:
-		return "finita"
+		return "ended"
 	default:
-		return "in riproduzione"
+		return "playing"
 	}
 }
 
@@ -50,7 +50,7 @@ const (
 )
 
 func (r EndReason) String() string {
-	return [...]string{"fine", "stop", "stop secco", "errore", "rifiutata"}[r]
+	return [...]string{"end", "stop", "hard stop", "error", "rejected"}[r]
 }
 
 // Micro-ramp durations (see specs/03-audio-engine.md#commands).

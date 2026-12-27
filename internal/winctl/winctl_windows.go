@@ -58,7 +58,7 @@ type displayDevice struct {
 func hwnd(ctx any) (uintptr, error) {
 	wc, ok := ctx.(driver.WindowsWindowContext)
 	if !ok || wc.HWND == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	return wc.HWND, nil
 }

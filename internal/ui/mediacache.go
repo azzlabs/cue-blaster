@@ -27,13 +27,13 @@ var cacheLimits = []int{1, 2, 5, 10, 20, 50}
 func (m *MainWindow) openMediaCache() {
 	dir, err := mediacache.DefaultDir()
 	if err != nil {
-		slog.Warn("cache dei media", "err", err)
+		slog.Warn("media cache", "err", err)
 		return
 	}
 	gb := m.app.Preferences().IntWithFallback(prefCacheLimitGB, int(mediacache.DefaultLimit>>30))
 	mc, err := mediacache.Open(dir, int64(gb)<<30)
 	if err != nil {
-		slog.Warn("cache dei media", "dir", dir, "err", err)
+		slog.Warn("media cache", "dir", dir, "err", err)
 		return
 	}
 	m.core.SetMediaCache(mc)

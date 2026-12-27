@@ -290,7 +290,7 @@ func TestWebSocket(t *testing.T) {
 	read(t, conn, "error")
 	// Nonexistent cue: core error.
 	write(t, conn, wireCmd{Type: "toggle", ID: "nope"})
-	if m := read(t, conn, "error"); !strings.Contains(m["message"].(string), "Avvio") {
+	if m := read(t, conn, "error"); !strings.Contains(m["message"].(string), i18n.T("web.cmd_toggle")) {
 		t.Fatalf("errore: %v", m)
 	}
 	if e.s.Clients() != 1 {

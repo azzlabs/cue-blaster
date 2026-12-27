@@ -23,7 +23,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 	if home, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, "Applications/VLC.app/Contents/MacOS/lib"))
 	}
-	var lastErr error = fmt.Errorf("nessuna cartella")
+	var lastErr error = fmt.Errorf("no folder")
 	for _, d := range dirs {
 		if d == "" {
 			continue
@@ -67,11 +67,11 @@ func setPluginPath(libDir string) {
 func Drawable(ctx any) (uintptr, error) {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	view := objc.ID(mc.NSWindow).Send(objc.RegisterName("contentView"))
 	if view == 0 {
-		return 0, fmt.Errorf("contentView nulla")
+		return 0, fmt.Errorf("nil contentView")
 	}
 	return uintptr(view), nil
 }

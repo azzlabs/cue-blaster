@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 // logFileName is the log in the app data folder (on Windows
@@ -33,14 +35,14 @@ func setupLog(a fyne.App) string {
 	}
 	dir := root.Path()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		slog.Warn("log: cartella non creata", "dir", dir, "err", err)
+		slog.Warn("log: folder not created", "dir", dir, "err", err)
 		return ""
 	}
 	path := filepath.Join(dir, logFileName)
 	_ = os.Rename(path, filepath.Join(dir, "cueblaster.old.log"))
 	f, err := os.Create(path)
 	if err != nil {
-		slog.Warn("log: file non creato", "path", path, "err", err)
+		slog.Warn("log: file not created", "path", path, "err", err)
 		return ""
 	}
 	// The file first: MultiWriter stops at the first error, and the stderr of
@@ -97,19 +99,17 @@ func (s *fatalState) windowFailed() {
 	cause := strings.Join(s.cause, "\n")
 	logPath := s.logPath
 	s.mu.Unlock()
-	msg := "Cue Blaster non riesce ad aprire la finestra."
+	msg := i18n.T("fatal.window")
 	if strings.Contains(cause, "OpenGL") {
-		msg += "\n\nSu questo computer non c'è un driver OpenGL (serve almeno la versione 2.1). " +
-			"Installa o aggiorna il driver della scheda video. Su una macchina virtuale " +
-			"attiva l'accelerazione 3D; in Desktop remoto prova ad avviarlo dalla console locale."
+		msg += "\n\n" + i18n.T("fatal.opengl")
 	}
 	if cause != "" {
-		msg += "\n\nDettagli: " + cause
+		msg += "\n\n" + i18n.T("fatal.details", cause)
 	}
 	if logPath != "" {
-		msg += "\n\nLog: " + logPath
+		msg += "\n\n" + i18n.T("fatal.log", logPath)
 	}
-	slog.Error("finestra non creata, uscita", "causa", cause)
+	slog.Error("window not created, exiting", "cause", cause)
 	fatalDialog("Cue Blaster", msg)
 	os.Exit(1)
 }
@@ -127,6 +127,6 @@ func watchStartup(started <-chan struct{}) {
 	}
 	buf := make([]byte, 1<<20)
 	n := runtime.Stack(buf, true)
-	slog.Error("avvio bloccato: la finestra non è partita, seguono gli stack delle goroutine", "dopo", startTimeout)
+	slog.Error("startup stuck: the window did not start, goroutine stacks follow", "after", startTimeout)
 	_, _ = logOut.Write(append(buf[:n:n], '\n'))
 }

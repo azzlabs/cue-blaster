@@ -217,7 +217,7 @@ func (e *Engine) Start(c *Clip, p VoiceParams) (VoiceID, error) {
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
-		return 0, errors.New("motore chiuso")
+		return 0, errors.New("engine closed")
 	}
 	v.stream = startStream(c, c.start+int64(len(c.preroll)/Channels), p.Loop, e.rate)
 	e.streams[v.stream] = struct{}{}

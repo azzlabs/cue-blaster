@@ -107,7 +107,7 @@ func (a *AudioOutput) Start() error {
 	id := a.prefs.String(prefDeviceID)
 	err := a.SelectDevice(id)
 	if errors.Is(err, engine.ErrNoDevice) {
-		slog.Warn("dispositivo salvato non trovato, uso il predefinito", "id", id)
+		slog.Warn("saved device not found, using the default", "id", id)
 		return a.SelectDevice("")
 	}
 	return err
@@ -172,8 +172,8 @@ func (a *AudioOutput) SelectDevice(id string) error {
 	go a.watch(out)
 	a.mu.Unlock()
 
-	slog.Info("uscita audio aperta", "device", out.Name(), "rate", out.SampleRate(), "buffer", out.BufferFrames(),
-		"interno", out.Internal())
+	slog.Info("audio output opened", "device", out.Name(), "rate", out.SampleRate(), "buffer", out.BufferFrames(),
+		"internal", out.Internal())
 	if replaced {
 		if old != nil {
 			old.CutAll()

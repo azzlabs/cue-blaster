@@ -12,12 +12,6 @@ import (
 
 // Video output windows (see specs/08-video.md#video-output-windows).
 
-// DefaultOutputName is the name of the window created with the first visual cue.
-const DefaultOutputName = "Uscita %d"
-
-// MirrorOutputName is the name of a newly created mirror.
-const MirrorOutputName = "%s (specchio)"
-
 // ErrNoOutput reports a nonexistent output window.
 var ErrNoOutput = i18n.Wrap("err.no_output", ErrNotFound)
 
@@ -211,7 +205,7 @@ func (c *Core) duplicateOutputLocked(id string) error {
 		return ErrNoOutput
 	}
 	root := c.show.RootOutput(out)
-	m := show.NewVideoOutput(fmt.Sprintf(MirrorOutputName, root.Name), root.Fit)
+	m := show.NewVideoOutput(i18n.T("outputs.mirror_name", root.Name), root.Fit)
 	rootID := root.ID
 	m.MirrorOf = &rootID
 	// Right after the original and its mirrors.
@@ -246,5 +240,5 @@ func (c *Core) ensureOutputOp() op {
 	if len(c.show.Settings.VideoOutputs) > 0 {
 		return nil
 	}
-	return opInsertOutput{index: 0, out: show.NewVideoOutput(fmt.Sprintf(DefaultOutputName, 1), c.defaults.OutputFit)}
+	return opInsertOutput{index: 0, out: show.NewVideoOutput(i18n.T("outputs.default_name", 1), c.defaults.OutputFit)}
 }

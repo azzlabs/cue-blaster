@@ -180,7 +180,7 @@ func (a *analyzer) worker(quit <-chan struct{}) {
 					return
 				}
 				if err != nil {
-					slog.Warn("livellamento col compressore", "file", j.path, "err", err)
+					slog.Warn("leveling through the compressor", "file", j.path, "err", err)
 					a.markDamaged(j, err)
 				}
 				a.finishComp(j, compResult{gain: gain, lufs: lufs, limited: lim, ok: err == nil, key: j.key})
@@ -203,7 +203,7 @@ func (a *analyzer) worker(quit <-chan struct{}) {
 					return
 				}
 				if err != nil {
-					slog.Warn("analisi loudness", "file", j.path, "err", err)
+					slog.Warn("loudness analysis", "file", j.path, "err", err)
 					a.markDamaged(j, err)
 				}
 			}

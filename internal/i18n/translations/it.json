@@ -704,5 +704,18 @@
   "err.no_output": "%v: finestra di uscita",
   "err.no_progress": "%v (la lettura non avanza)",
   "msg.level_cancelled": "livellamento annullato: %v",
-  "err.no_match": "nessuna corrispondenza"
+  "err.no_match": "nessuna corrispondenza",
+  "web.err_unknown_command": "comando sconosciuto",
+  "web.err_volume_off": "il volume dal web è disattivato",
+  "web.cmd_toggle": "Avvio",
+  "web.cmd_pause": "Pausa",
+  "ext.osc_port_error": "OSC: porta %d: %w",
+  "fatal.window": "Cue Blaster non riesce ad aprire la finestra.",
+  "fatal.opengl": "Su questo computer non c'è un driver OpenGL (serve almeno la versione 2.1). Installa o aggiorna il driver della scheda video. Su una macchina virtuale attiva l'accelerazione 3D; in Desktop remoto prova ad avviarlo dalla console locale.",
+  "fatal.details": "Dettagli: %s",
+  "fatal.log": "Log: %s",
+  "web.err_bad_message": "messaggio non valido",
+  "msg.ctl_packet": "(pacchetto)",
+  "msg.ctl_malformed": "malformato, scartato",
+  "outputs.mirror_name": "%s (specchio)"
 }

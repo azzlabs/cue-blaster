@@ -64,7 +64,7 @@ func removeAutosave(path string) {
 		return
 	}
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		slog.Warn("salvataggio di recupero", "file", path, "err", err)
+		slog.Warn("recovery save", "file", path, "err", err)
 	}
 }
 
@@ -102,7 +102,7 @@ func (c *Core) autosaveLoop(every time.Duration, stop <-chan struct{}) {
 			return
 		case <-t.C:
 			if err := c.Autosave(); err != nil {
-				slog.Warn("salvataggio di recupero", "err", err)
+				slog.Warn("recovery save", "err", err)
 			}
 		}
 	}

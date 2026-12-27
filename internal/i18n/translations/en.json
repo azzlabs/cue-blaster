@@ -704,5 +704,18 @@
   "err.no_output": "%v: output window",
   "err.no_progress": "%v (reading is not advancing)",
   "msg.level_cancelled": "leveling canceled: %v",
-  "err.no_match": "no match"
+  "err.no_match": "no match",
+  "web.err_unknown_command": "unknown command",
+  "web.err_volume_off": "volume from the web is turned off",
+  "web.cmd_toggle": "Start",
+  "web.cmd_pause": "Pause",
+  "ext.osc_port_error": "OSC: port %d: %w",
+  "fatal.window": "Cue Blaster cannot open its window.",
+  "fatal.opengl": "This computer has no OpenGL driver (at least version 2.1 is needed). Install or update the graphics card driver. On a virtual machine turn on 3D acceleration; over Remote Desktop try starting it from the local console.",
+  "fatal.details": "Details: %s",
+  "fatal.log": "Log: %s",
+  "web.err_bad_message": "invalid message",
+  "msg.ctl_packet": "(packet)",
+  "msg.ctl_malformed": "malformed, discarded",
+  "outputs.mirror_name": "%s (mirror)"
 }

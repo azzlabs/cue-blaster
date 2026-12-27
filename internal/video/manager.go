@@ -260,7 +260,7 @@ func (m *Manager) createLocked(id string, o *output) {
 	}
 	r, err := m.newR(o.view.Handle())
 	if err != nil {
-		slog.Error("finestra di uscita", "id", id, "err", err)
+		slog.Error("output window", "id", id, "err", err)
 		return
 	}
 	o.r = r
@@ -268,7 +268,7 @@ func (m *Manager) createLocked(id string, o *output) {
 	// true opacity: elsewhere the slideshow changes image through black.
 	if h2 := o.view.Handle2(); h2 != 0 && o.view.Fades() {
 		if r2, err := m.newR(h2); err != nil {
-			slog.Warn("finestra di uscita: secondo player", "id", id, "err", err)
+			slog.Warn("output window: second player", "id", id, "err", err)
 		} else {
 			o.r2 = r2
 		}
@@ -598,7 +598,7 @@ func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 	diff := pos - audio // > 0: the video is ahead
 	rate := o.rate
 	if m.syncLog {
-		slog.Info("sync", "cue", o.cue, "audio_ms", int(audio), "video_ms", int(pos), "scarto_ms", int(diff), "velocità", rate)
+		slog.Info("sync", "cue", o.cue, "audio_ms", int(audio), "video_ms", int(pos), "offset_ms", int(diff), "rate", rate)
 	}
 	switch {
 	case math.Abs(diff) > syncSeek && now.Before(o.seekAfter):
@@ -615,7 +615,7 @@ func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 		o.seekAfter = now.Add(o.backoff)
 		if o.backoff == seekBackoffMax && !o.lagWarned {
 			o.lagWarned = true
-			slog.Warn("video fuori sincronia: il decoder non tiene il passo", "cue", o.cue, "scarto_ms", int(diff))
+			slog.Warn("video out of sync: the decoder cannot keep up", "cue", o.cue, "offset_ms", int(diff))
 		}
 	case math.Abs(diff) > syncOK:
 		rate = 1 - math.Copysign(syncRate, diff)
@@ -640,7 +640,7 @@ func (m *Manager) preload(o *output, v *core.VisualState) {
 	}
 	if o.pre != v.CueID || o.preFile != v.File {
 		if err := o.r.Load(v.File, false, v.FilePos, false); err != nil {
-			slog.Error("pre-caricamento", "file", v.File, "err", err)
+			slog.Error("preload", "file", v.File, "err", err)
 			m.dropPreload(o)
 			return
 		}
@@ -827,7 +827,7 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 		o.rate = 1
 	}
 	if m.syncLog {
-		slog.Info("sync: in onda", "cue", v.CueID, "pre-caricato", preloaded, "pos", v.FilePos)
+		slog.Info("sync: on air", "cue", v.CueID, "preloaded", preloaded, "pos", v.FilePos)
 	}
 	bright := math.Max(v.Envelope*v.Brightness, 0)
 	if preloaded { // just unpause it
@@ -847,14 +847,14 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 		}
 	}
 	if err := o.r.Load(v.File, !isVideo, start, v.Backdrop && isVideo); err != nil {
-		slog.Error("visivo", "file", v.File, "err", err)
+		slog.Error("visual", "file", v.File, "err", err)
 		return
 	}
 	o.r.SetFit(v.Fit, o.w, o.h)
 	m.applyBright(o, bright)
 	o.bright = bright
 	if err := o.r.Play(); err != nil {
-		slog.Error("visivo", "file", v.File, "err", err)
+		slog.Error("visual", "file", v.File, "err", err)
 	}
 }
 

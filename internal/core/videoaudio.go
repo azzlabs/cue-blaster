@@ -136,7 +136,7 @@ func (p *player) extractLocked(path string, v *videoAudio) {
 		p.c.mu.Lock()
 		v.running = false
 		if err != nil {
-			slog.Error("estrazione audio", "file", path, "err", err)
+			slog.Error("audio extraction", "file", path, "err", err)
 			v.err = err
 		} else {
 			v.entry = &e

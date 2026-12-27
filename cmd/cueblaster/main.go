@@ -38,18 +38,18 @@ func main() {
 	// (English if it is not among the available ones). Before building the interface.
 	lang := i18n.Resolve(a.Preferences().String(i18n.PrefLanguage), i18n.SystemLanguage())
 	if err := i18n.SetLanguage(lang); err != nil {
-		slog.Error("traduzioni", "err", err)
+		slog.Error("translations", "err", err)
 	}
 	a.SetIcon(fyne.NewStaticResource("Icon.png", iconPNG))
 	if md := a.Metadata(); version == "dev" && md.Release && md.Version != "" {
 		version = md.Version // package from `fyne package --release --app-version …`
 	}
 	logPath := setupLog(a)
-	slog.Info("avvio", "versione", version, "os", runtime.GOOS, "arch", runtime.GOARCH, "log", logPath)
+	slog.Info("startup", "version", version, "os", runtime.GOOS, "arch", runtime.GOARCH, "log", logPath)
 	started := make(chan struct{})
 	a.Lifecycle().SetOnStarted(func() {
 		close(started)
-		slog.Info("avvio: finestra partita")
+		slog.Info("startup: window started")
 	})
 	go watchStartup(started)
 	a.Settings().SetTheme(ui.NewTheme(a.Preferences()))
@@ -57,10 +57,10 @@ func main() {
 		a.Settings().SetTheme(ui.ThemeFor(t == "light"))
 	}
 
-	slog.Info("avvio: sistema audio")
+	slog.Info("startup: audio system")
 	audio, err := core.NewAudioOutput(a.Preferences())
 	if err != nil {
-		slog.Error("sistema audio non disponibile", "err", err)
+		slog.Error("audio system not available", "err", err)
 		os.Exit(1)
 	}
 	defer audio.Close()
@@ -76,18 +76,18 @@ func main() {
 		}
 	}
 
-	slog.Info("avvio: uscita audio")
+	slog.Info("startup: audio output")
 	if err := audio.Start(); err != nil {
-		slog.Error("uscita audio", "err", err)
+		slog.Error("audio output", "err", err)
 	}
-	slog.Info("avvio: preascolto")
+	slog.Info("startup: preview")
 	preview := core.NewPreviewOutput(audio, a.Preferences())
 	defer preview.Close() // before audio.Close, which shuts down the audio system
 	if err := preview.Start(); err != nil {
-		slog.Warn("preascolto non riattivato", "err", err)
+		slog.Warn("preview not turned back on", "err", err)
 	}
 	c.SetPreview(preview)
-	slog.Info("avvio: finestra principale")
+	slog.Info("startup: main window")
 	w := ui.NewMainWindow(a, c, audio, preview, version)
 	audio.OnDeviceLost = func(name string) { w.DeviceLost(name) }
 	preview.OnDeviceLost = func(name string) { w.PreviewDeviceLost(name) }
@@ -96,7 +96,7 @@ func main() {
 	if len(os.Args) > 1 {
 		startPath = os.Args[1]
 	}
-	slog.Info("avvio: show iniziale", "path", startPath)
+	slog.Info("startup: initial show", "path", startPath)
 	w.StartUp(startPath)
 	var ww, wh float32
 	if _, err := fmt.Sscanf(os.Getenv("CUEBLASTER_WINSIZE"), "%fx%f", &ww, &wh); err == nil {
@@ -158,7 +158,7 @@ func main() {
 		}
 		go devScreenshot(win, path)
 	}
-	slog.Info("avvio: ciclo della finestra (GLFW/OpenGL)")
+	slog.Info("startup: window loop (GLFW/OpenGL)")
 	w.Window().ShowAndRun()
 }
 
@@ -221,12 +221,12 @@ func devVideoTestAll(c *core.Core, report func()) {
 	s := c.Snapshot()
 	for _, q := range cues {
 		d, _ := q.Duration()
-		slog.Info("videotest: cue", "nome", q.Name, "stato", s.Status[q.ID], "durata", d)
+		slog.Info("videotest: cue", "name", q.Name, "status", s.Status[q.ID], "duration", d)
 	}
 	for _, q := range cues {
-		slog.Info("videotest: via", "nome", q.Name)
+		slog.Info("videotest: go", "name", q.Name)
 		if err := c.Execute(core.ToggleCue{ID: q.ID}); err != nil {
-			slog.Warn("videotest", "nome", q.Name, "err", err)
+			slog.Warn("videotest", "name", q.Name, "err", err)
 			continue
 		}
 		time.Sleep(1200 * time.Millisecond)
@@ -235,7 +235,7 @@ func devVideoTestAll(c *core.Core, report func()) {
 	}
 	_ = c.Execute(core.CutAll{})
 	time.Sleep(500 * time.Millisecond)
-	slog.Info("videotest: fine")
+	slog.Info("videotest: done")
 	fyne.Do(func() { fyne.CurrentApp().Quit() })
 }
 
@@ -255,7 +255,7 @@ func devVideoTest(c *core.Core) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	time.Sleep(2 * time.Second) // preloading
-	slog.Info("videotest: prossime", "next", fmt.Sprint(c.NextVisuals()))
+	slog.Info("videotest: next", "next", fmt.Sprint(c.NextVisuals()))
 	run := func(cmd core.Command, wait time.Duration) {
 		slog.Info("videotest", "cmd", fmt.Sprintf("%T", cmd))
 		if err := c.Execute(cmd); err != nil {
@@ -266,7 +266,7 @@ func devVideoTest(c *core.Core) {
 	run(core.ToggleCue{ID: cues[0].ID}, 8*time.Second)
 	run(core.ToggleCue{ID: cues[3].ID}, 8*time.Second)
 	run(core.StopAll{}, 2*time.Second)
-	slog.Info("videotest: fine")
+	slog.Info("videotest: done")
 }
 
 // devLevel levels all cues of the show after 1 s (development).
@@ -279,6 +279,6 @@ func devLevel(c *core.Core) {
 		}
 	}
 	if err := c.Execute(core.LevelCues{IDs: ids}); err != nil {
-		slog.Warn("livellamento", "err", err)
+		slog.Warn("leveling", "err", err)
 	}
 }

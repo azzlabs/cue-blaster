@@ -55,7 +55,7 @@ func (p *activePanel) refresh() {}
 func rowKey(a core.ActiveCue) string {
 	switch {
 	case a.Preview:
-		return a.CueID + "|cuffia"
+		return a.CueID + "|phones"
 	case a.Slideshow:
 		return a.CueID + "|slide"
 	}

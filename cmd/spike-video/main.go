@@ -60,7 +60,7 @@ func nativeCtx(w fyne.Window) any {
 func main() {
 	a := app.NewWithID("com.azzlabs.cueblaster.spike")
 	a.Settings().SetTheme(theme.DarkTheme())
-	ctrl := a.NewWindow("Spike video — controlli")
+	ctrl := a.NewWindow("Spike video — controls")
 	logBox := widget.NewMultiLineEntry()
 	logBox.SetMinRowsVisible(10)
 	logf := func(format string, args ...any) {
@@ -72,13 +72,13 @@ func main() {
 
 	lib, where, err := loadVLC()
 	if err != nil {
-		ctrl.SetContent(widget.NewLabel("Errore: " + err.Error()))
+		ctrl.SetContent(widget.NewLabel("Error: " + err.Error()))
 		ctrl.ShowAndRun()
 		return
 	}
 	pl, err := newPlayer(lib)
 	if err != nil {
-		ctrl.SetContent(widget.NewLabel("Errore: " + err.Error()))
+		ctrl.SetContent(widget.NewLabel("Error: " + err.Error()))
 		ctrl.ShowAndRun()
 		return
 	}
@@ -90,20 +90,20 @@ func main() {
 	}
 
 	// Output window.
-	out := a.NewWindow("Uscita 1")
+	out := a.NewWindow("Output 1")
 	out.SetContent(newSurface(func() {
 		out.SetFullScreen(!out.FullScreen())
-		logf("doppio click → tutto schermo = %v", out.FullScreen())
+		logf("double click → fullscreen = %v", out.FullScreen())
 	}))
 	out.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) {
 		switch e.Name {
 		case fyne.KeySpace:
-			logf("Spazio sulla finestra di uscita → GO inoltrato")
+			logf("Space on the output window → GO forwarded")
 		case fyne.KeyEscape:
-			logf("Esc sulla finestra di uscita → panico inoltrato")
+			logf("Esc on the output window → panic forwarded")
 		}
 	})
-	out.SetCloseIntercept(func() { out.Hide(); logf("finestra di uscita nascosta") })
+	out.SetCloseIntercept(func() { out.Hide(); logf("output window hidden") })
 	out.Resize(fyne.NewSize(960, 540))
 	out.Show()
 	attached := false
@@ -111,7 +111,7 @@ func main() {
 	playBtn := widget.NewButtonWithIcon("Play", theme.MediaPlayIcon(), func() {
 		p := strings.TrimSpace(path.Text)
 		if p == "" {
-			logf("indica un file")
+			logf("give a file")
 			return
 		}
 		if !attached {
@@ -132,13 +132,13 @@ func main() {
 			return
 		}
 		pl.setBrightness(1)
-		logf("play %s (immagine=%v)", filepath.Base(p), isImage)
+		logf("play %s (image=%v)", filepath.Base(p), isImage)
 	})
 	paused := false
-	pauseBtn := widget.NewButtonWithIcon("Pausa", theme.MediaPauseIcon(), func() {
+	pauseBtn := widget.NewButtonWithIcon("Pause", theme.MediaPauseIcon(), func() {
 		paused = !paused
 		pl.pause(paused)
-		logf("pausa = %v, tempo = %d ms", paused, lib.PlayerGetTime(pl.mp))
+		logf("pause = %v, time = %d ms", paused, lib.PlayerGetTime(pl.mp))
 	})
 	stopBtn := widget.NewButtonWithIcon("Stop", theme.MediaStopIcon(), func() { pl.stop(); logf("stop") })
 
@@ -153,22 +153,22 @@ func main() {
 				}
 				pl.setBrightness(from + (to-from)*x)
 			}
-			fyne.Do(func() { logf("fade %.0f→%.0f completato", from, to) })
+			fyne.Do(func() { logf("fade %.0f→%.0f done", from, to) })
 		}()
 	}
-	fadeOut := widget.NewButton("Fade al nero (2 s)", func() { fade(1, 0, 2*time.Second) })
-	fadeIn := widget.NewButton("Fade dal nero (2 s)", func() { fade(0, 1, 2*time.Second) })
+	fadeOut := widget.NewButton("Fade to black (2 s)", func() { fade(1, 0, 2*time.Second) })
+	fadeIn := widget.NewButton("Fade from black (2 s)", func() { fade(0, 1, 2*time.Second) })
 
-	borderless := widget.NewCheck("Senza bordi", func(on bool) {
+	borderless := widget.NewCheck("Borderless", func(on bool) {
 		if err := setBorderless(nativeCtx(out), on); err != nil {
-			logf("senza bordi: %v", err)
+			logf("borderless: %v", err)
 			return
 		}
-		logf("senza bordi = %v", on)
+		logf("borderless = %v", on)
 	})
-	full := widget.NewButton("Tutto schermo on/off", func() {
+	full := widget.NewButton("Fullscreen on/off", func() {
 		out.SetFullScreen(!out.FullScreen())
-		logf("tutto schermo = %v", out.FullScreen())
+		logf("fullscreen = %v", out.FullScreen())
 	})
 
 	screensBox := container.NewVBox()
@@ -176,35 +176,35 @@ func main() {
 		screensBox.RemoveAll()
 		scr, err := listScreens()
 		if err != nil {
-			logf("schermi: %v", err)
+			logf("screens: %v", err)
 			return
 		}
 		for i, s := range scr {
-			screensBox.Add(widget.NewButton(fmt.Sprintf("Sposta su %d: %s", i+1, s), func() {
+			screensBox.Add(widget.NewButton(fmt.Sprintf("Move to %d: %s", i+1, s), func() {
 				out.SetFullScreen(false)
 				if err := moveToScreen(nativeCtx(out), s, 960, 540); err != nil {
-					logf("sposta: %v", err)
+					logf("move: %v", err)
 					return
 				}
-				logf("spostata su %s", s)
+				logf("moved to %s", s)
 			}))
 		}
-		screensBox.Add(widget.NewButton("Porta qui (schermo dei controlli)", func() {
+		screensBox.Add(widget.NewButton("Bring here (controls screen)", func() {
 			scr, _ := listScreens()
 			i, err := screenOf(nativeCtx(ctrl), scr)
 			if err != nil || i < 0 {
-				logf("porta qui: %v", err)
+				logf("bring here: %v", err)
 				return
 			}
 			out.SetFullScreen(false)
 			out.Show()
 			if err := moveToScreen(nativeCtx(out), scr[i], 640, 360); err != nil {
-				logf("porta qui: %v", err)
+				logf("bring here: %v", err)
 				return
 			}
-			logf("portata su %s", scr[i])
+			logf("brought to %s", scr[i])
 		}))
-		screensBox.Add(widget.NewButton("Mostra finestra", func() { out.Show() }))
+		screensBox.Add(widget.NewButton("Show window", func() { out.Show() }))
 	}
 	refreshScreens()
 
@@ -213,13 +213,13 @@ func main() {
 		path,
 		container.NewHBox(playBtn, pauseBtn, stopBtn, fadeOut, fadeIn),
 		container.NewHBox(borderless, full),
-		widget.NewLabel("Schermi:"),
+		widget.NewLabel("Screens:"),
 		screensBox,
 		logBox,
 	))
 	ctrl.SetMaster()
 	ctrl.Resize(fyne.NewSize(720, 640))
-	logf("libVLC caricata da %s", where)
+	logf("libVLC loaded from %s", where)
 	if os.Getenv("SPIKE_AUTOTEST") != "" {
 		go autotest(logf, playBtn, borderless, pl, out)
 	}
@@ -233,24 +233,24 @@ func autotest(logf func(string, ...any), play *widget.Button, borderless *widget
 		fyne.DoAndWait(f)
 	}
 	step(time.Second, func() { play.OnTapped() })
-	step(2*time.Second, func() { logf("autotest: posizione video = %d ms", pl.lib.PlayerGetTime(pl.mp)) })
+	step(2*time.Second, func() { logf("autotest: video position = %d ms", pl.lib.PlayerGetTime(pl.mp)) })
 	step(0, func() {
 		scr, err := listScreens()
-		logf("autotest: schermi = %v (err %v)", scr, err)
+		logf("autotest: screens = %v (err %v)", scr, err)
 	})
 	step(0, func() { borderless.SetChecked(true) })
 	step(time.Second, func() {
 		scr, _ := listScreens()
 		if len(scr) > 1 {
 			if err := moveToScreen(nativeCtx(out), scr[1], 960, 540); err != nil {
-				logf("autotest: sposta: %v", err)
+				logf("autotest: move: %v", err)
 			} else {
-				logf("autotest: spostata su %s", scr[1])
+				logf("autotest: moved to %s", scr[1])
 			}
 		}
 	})
-	step(time.Second, func() { out.SetFullScreen(true); logf("autotest: tutto schermo") })
-	step(2*time.Second, func() { logf("autotest: posizione video = %d ms", pl.lib.PlayerGetTime(pl.mp)) })
+	step(time.Second, func() { out.SetFullScreen(true); logf("autotest: fullscreen") })
+	step(2*time.Second, func() { logf("autotest: video position = %d ms", pl.lib.PlayerGetTime(pl.mp)) })
 	step(0, func() { out.SetFullScreen(false); borderless.SetChecked(false) })
-	step(time.Second, func() { logf("autotest: fine"); fyne.CurrentApp().Quit() })
+	step(time.Second, func() { logf("autotest: done"); fyne.CurrentApp().Quit() })
 }

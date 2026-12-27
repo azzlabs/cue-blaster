@@ -52,7 +52,7 @@ func loadVLC() (*vlc, string, error) {
 	reg := func(fptr any, name string) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
-				err = fmt.Errorf("simbolo %s: %v", name, r)
+				err = fmt.Errorf("symbol %s: %v", name, r)
 			}
 		}()
 		purego.RegisterLibFunc(fptr, handle, name)

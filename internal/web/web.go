@@ -129,15 +129,15 @@ func (s *Server) start(cfg Config) {
 		s.mu.Unlock()
 		go func() {
 			if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				slog.Warn("web: server fermo", "err", err)
+				slog.Warn("web: server stopped", "err", err)
 			}
 		}()
-		slog.Info("web: in ascolto", "port", cfg.Port, "http", cfg.HTTP)
+		slog.Info("web: listening", "port", cfg.Port, "http", cfg.HTTP)
 		return nil
 	}()
 	if err != nil {
 		err = fmt.Errorf("porta %d: %w", cfg.Port, err)
-		slog.Warn("web non avviato", "err", err)
+		slog.Warn("web not started", "err", err)
 	}
 	s.mu.Lock()
 	s.err = err

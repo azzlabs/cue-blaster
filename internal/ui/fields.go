@@ -16,7 +16,7 @@ import (
 )
 
 // errBadNumber is the error of numeric fields that cannot be parsed.
-var errBadNumber = errors.New("numero non valido")
+var errBadNumber = errors.New("invalid number")
 
 // parseSeconds reads a number of seconds; it accepts comma or dot.
 func parseSeconds(s string) (float64, error) {

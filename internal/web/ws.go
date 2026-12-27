@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/engine"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
@@ -152,7 +152,7 @@ func (h *hub) closeAll() {
 	}
 	h.mu.Unlock()
 	for _, c := range cs {
-		c.conn.Close(websocket.StatusPolicyViolation, "sessione chiusa")
+		c.conn.Close(websocket.StatusPolicyViolation, "session closed")
 		c.cancel()
 	}
 }
@@ -340,7 +340,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 		var cmd wireCmd
 		if err := json.Unmarshal(data, &cmd); err != nil {
-			s.reply(c, "messaggio non valido")
+			s.reply(c, i18n.T("web.err_bad_message"))
 			continue
 		}
 		if err := s.run(cmd); err != nil {
@@ -357,7 +357,10 @@ func (s *Server) reply(c *client, msg string) {
 	}
 }
 
-var errUnknown = errors.New("comando sconosciuto")
+var (
+	errUnknown   = i18n.NewError("web.err_unknown_command")
+	errVolumeOff = i18n.NewError("web.err_volume_off")
+)
 
 // run executes a command from the page.
 func (s *Server) run(cmd wireCmd) error {
@@ -388,7 +391,7 @@ func (s *Server) run(cmd wireCmd) error {
 		s.host.Action(cmd.Name, 0)
 	case "master_volume":
 		if !s.config().AllowVolume {
-			return errors.New("il volume dal web è disattivato")
+			return errVolumeOff
 		}
 		db := cmd.DB
 		if math.IsNaN(db) {
@@ -402,7 +405,7 @@ func (s *Server) run(cmd wireCmd) error {
 		return errUnknown
 	}
 	if err != nil {
-		slog.Debug("web: comando rifiutato", "cmd", cmd.Type, "err", err)
+		slog.Debug("web: command rejected", "cmd", cmd.Type, "err", err)
 		return fmt.Errorf("%s: %w", cmdLabel(cmd.Type), err)
 	}
 	return nil
@@ -413,9 +416,9 @@ func cmdLabel(t string) string {
 	case "go":
 		return "GO"
 	case "toggle":
-		return "Avvio"
+		return i18n.T("web.cmd_toggle")
 	case "pause":
-		return "Pausa"
+		return i18n.T("web.cmd_pause")
 	case "slide":
 		return "Slideshow"
 	case "playhead", "move_playhead":

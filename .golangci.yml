@@ -3,7 +3,7 @@ version: "2"
 linters:
   default: standard
   enable:
-    # no misspell: it checks English spelling, and log, test and error messages
+    # no misspell: it checks English spelling, and test messages
     # are in Italian ("comando" → "commando", "momento" → "memento").
     - unconvert
     - errorlint

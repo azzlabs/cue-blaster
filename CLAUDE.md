@@ -3,7 +3,7 @@
 ## Language
 
 - Commit messages in **English** (title and body).
-- Code comments, specifications and READMEs in English. User guides are in `docs/it/` and `docs/en/`; UI texts live in `internal/i18n/translations`.
+- Code comments, specifications, READMEs and log messages in English. Texts the user sees go through `internal/i18n` (Italian and English); a text without a translation is in English. User guides are in `docs/it/` and `docs/en/`; UI texts live in `internal/i18n/translations`.
 
 ## Versions
 

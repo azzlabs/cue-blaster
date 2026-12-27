@@ -53,11 +53,11 @@ var (
 func load(code string) (map[string]string, error) {
 	data, err := files.ReadFile("translations/" + code + ".json")
 	if err != nil {
-		return nil, fmt.Errorf("lingua %q non disponibile: %w", code, err)
+		return nil, fmt.Errorf("language %q not available: %w", code, err)
 	}
 	m := map[string]string{}
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, fmt.Errorf("traduzioni %q non valide: %w", code, err)
+		return nil, fmt.Errorf("invalid translations %q: %w", code, err)
 	}
 	return m, nil
 }
@@ -128,7 +128,7 @@ func ensureLoaded() {
 		mu.RUnlock()
 		if !loaded {
 			if err := SetLanguage(Resolve("", SystemLanguage())); err != nil {
-				slog.Error("caricamento traduzioni", "err", err)
+				slog.Error("loading translations", "err", err)
 			}
 		}
 	})
@@ -150,7 +150,7 @@ func T(key string, args ...any) string {
 		mu.Lock()
 		if !missing[key] {
 			missing[key] = true
-			slog.Warn("traduzione mancante", "key", key)
+			slog.Warn("missing translation", "key", key)
 		}
 		mu.Unlock()
 		s = key

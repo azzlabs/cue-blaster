@@ -170,7 +170,7 @@ type Result struct {
 }
 
 // ErrStopped reports an interrupted measurement.
-var ErrStopped = errors.New("analisi interrotta")
+var ErrStopped = errors.New("analysis stopped")
 
 // MeasureFile measures the start–end stretch (seconds; end ≤ 0 = end of file)
 // of an audio file, decoded at its sample rate. stop, if closed,
@@ -193,7 +193,7 @@ func MeasureFileProcessed(path string, start, end float64, stop <-chan struct{},
 	defer src.Close()
 	rate := src.Info().SampleRate
 	if rate <= 0 {
-		return Result{}, errors.New("frequenza del file sconosciuta")
+		return Result{}, errors.New("unknown file sample rate")
 	}
 	if start > 0 {
 		if err := src.SeekFrame(int64(start * float64(rate))); err != nil {

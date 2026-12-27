@@ -30,22 +30,22 @@ import (
 )
 
 func main() {
-	device := flag.String("device", "", "id del dispositivo (vuoto = predefinito)")
-	buffers := flag.String("buffers", "128,256,512,1024", "dimensioni del buffer da provare")
-	seconds := flag.Float64("seconds", 5, "durata di ogni prova")
-	mute := flag.Bool("mute", false, "tono a volume zero (solo misura)")
-	list := flag.Bool("list", false, "elenca i dispositivi ed esci")
-	stress := flag.Bool("stress", false, "carico artificiale di allocazioni e GC durante la prova")
-	play := flag.Bool("play", false, "suona i file indicati con il motore multi-voce")
-	fadeIn := flag.Float64("fadein", 0, "-play: fade-in in secondi")
-	fadeOut := flag.Float64("fadeout", 2, "-play: fade-out in secondi (allo stop)")
-	startAt := flag.Float64("start", 0, "-play: punto di inizio in secondi")
-	endAt := flag.Float64("end", 0, "-play: punto di fine in secondi (0 = fine file)")
-	buffer := flag.Int("buffer", 1024, "-play: dimensione del buffer")
-	master := flag.Float64("master", 0, "-play: volume master in dB")
-	offline := flag.Bool("offline", false, "-play: rende il mix senza dispositivo e misura picchi e clipping")
-	watch := flag.Bool("watch", false, "stampa le notifiche di CoreAudio (solo macOS)")
-	flag.BoolVar(&tapEnabled, "tap", false, "cattura l'audio a valle con un process tap e lo analizza (solo macOS 14.2+)")
+	device := flag.String("device", "", "device id (empty = default)")
+	buffers := flag.String("buffers", "128,256,512,1024", "buffer sizes to try")
+	seconds := flag.Float64("seconds", 5, "duration of each test")
+	mute := flag.Bool("mute", false, "tone at zero volume (measure only)")
+	list := flag.Bool("list", false, "list the devices and exit")
+	stress := flag.Bool("stress", false, "artificial allocation and GC load during the test")
+	play := flag.Bool("play", false, "play the given files with the multi-voice engine")
+	fadeIn := flag.Float64("fadein", 0, "-play: fade-in in seconds")
+	fadeOut := flag.Float64("fadeout", 2, "-play: fade-out in seconds (on stop)")
+	startAt := flag.Float64("start", 0, "-play: start point in seconds")
+	endAt := flag.Float64("end", 0, "-play: end point in seconds (0 = end of file)")
+	buffer := flag.Int("buffer", 1024, "-play: buffer size")
+	master := flag.Float64("master", 0, "-play: master volume in dB")
+	offline := flag.Bool("offline", false, "-play: render the mix without a device and measure peaks and clipping")
+	watch := flag.Bool("watch", false, "print CoreAudio notifications (macOS only)")
+	flag.BoolVar(&tapEnabled, "tap", false, "capture the audio downstream with a process tap and analyze it (macOS 14.2+ only)")
 	flag.Parse()
 
 	sys, err := engine.NewSystem()
@@ -62,7 +62,7 @@ func main() {
 		for _, d := range devs {
 			def := ""
 			if d.Default {
-				def = " (predefinito)"
+				def = " (default)"
 			}
 			fmt.Printf("%s  %s%s\n", d.ID, d.Name, def)
 		}
@@ -94,12 +94,12 @@ func main() {
 }
 
 func probe(sys *engine.System, device string, buffer int, d time.Duration, mute bool) {
-	watchMark(fmt.Sprintf("apro il dispositivo (buffer %d)", buffer))
+	watchMark(fmt.Sprintf("opening the device (buffer %d)", buffer))
 	out, err := sys.OpenOutput(engine.OutputConfig{DeviceID: device, BufferFrames: buffer})
 	if err != nil {
 		fail(err)
 	}
-	defer func() { out.Close(); watchMark("dispositivo chiuso") }()
+	defer func() { out.Close(); watchMark("device closed") }()
 	tone := engine.NewTone(440, -18, out.SampleRate())
 	tone.SetEnabled(true)
 	out.Bus().SetRenderer(tone)
@@ -112,15 +112,15 @@ func probe(sys *engine.System, device string, buffer int, d time.Duration, mute 
 	tapEnd()
 	s := out.Stats()
 	expected := time.Duration(int64(s.FramesLast) * int64(time.Second) / int64(out.SampleRate()))
-	fmt.Printf("interno: %s\n", out.Internal())
-	fmt.Printf("%-22s buffer %5d | %5d chiamate, %4d frame/chiamata (%.1f ms) | intervallo max %6.1f ms | ritardi %3d | mixer max %.3f ms, sforamenti %d\n",
+	fmt.Printf("internal: %s\n", out.Internal())
+	fmt.Printf("%-22s buffer %5d | %5d calls, %4d frames/call (%.1f ms) | max interval %6.1f ms | late %3d | mixer max %.3f ms, overruns %d\n",
 		out.Name(), buffer, s.Callbacks, s.FramesLast, ms(expected), ms(s.MaxInterval), s.Late, ms(s.MaxProcess), s.Overruns)
 }
 
 func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
 
 func fail(err error) {
-	fmt.Fprintln(os.Stderr, "errore:", err)
+	fmt.Fprintln(os.Stderr, "error:", err)
 	os.Exit(1)
 }
 
@@ -149,7 +149,7 @@ func startStress() {
 // their fade-out and waits for them to finish.
 func playFiles(sys *engine.System, device string, buffer int, files []string, fadeIn, fadeOut, start, end float64, d time.Duration, mute bool, masterDB float64) {
 	if len(files) == 0 {
-		fail(fmt.Errorf("indica almeno un file"))
+		fail(fmt.Errorf("give at least one file"))
 	}
 	out, err := sys.OpenOutput(engine.OutputConfig{DeviceID: device, BufferFrames: buffer})
 	if err != nil {
@@ -169,7 +169,7 @@ func playFiles(sys *engine.System, device string, buffer int, files []string, fa
 		t0 := time.Now()
 		clip, err := eng.PrepareFile(f, start, end)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "errore:", err)
+			fmt.Fprintln(os.Stderr, "error:", err)
 			continue
 		}
 		prep := time.Since(t0)
@@ -180,7 +180,7 @@ func playFiles(sys *engine.System, device string, buffer int, files []string, fa
 		}
 		names[id] = filepath.Base(f)
 		info := clip.Info()
-		fmt.Printf("▶ %s (%s, %d Hz, %d canali, %.1f s) preparato in %v, avviato in %v\n",
+		fmt.Printf("▶ %s (%s, %d Hz, %d channels, %.1f s) prepared in %v, started in %v\n",
 			names[id], info.Format, info.SampleRate, info.Channels, info.Duration(), prep.Round(time.Millisecond), time.Since(t0).Round(time.Microsecond))
 	}
 
@@ -196,23 +196,23 @@ func playFiles(sys *engine.System, device string, buffer int, files []string, fa
 				if ev.Err != nil {
 					msg = ": " + ev.Err.Error()
 				}
-				fmt.Printf("■ %s finita (%s%s)\n", names[ev.Voice], ev.Reason, msg)
+				fmt.Printf("■ %s ended (%s%s)\n", names[ev.Voice], ev.Reason, msg)
 				delete(names, ev.Voice)
 			}
 		case <-tick.C:
 			for _, v := range eng.Voices() {
-				fmt.Printf("  %-28s %-16s %6.1f / %6.1f s  picco %5.1f dB  underrun %d\n",
+				fmt.Printf("  %-28s %-16s %6.1f / %6.1f s  peak %5.1f dB  underrun %d\n",
 					names[v.ID], v.State, v.Position, v.Length, dsp.LinearToDB(v.Peak), v.Underruns)
 			}
 			if !stopping && time.Now().After(stopAt) {
-				fmt.Println("… stop di tutte le voci con il loro fade-out")
+				fmt.Println("… stopping all voices with their fade-out")
 				eng.StopAll(-1)
 				stopping = true
 			}
 		}
 	}
 	s := out.Stats()
-	fmt.Printf("driver: %d chiamate, ritardi %d, mixer max %.3f ms\n", s.Callbacks, s.Late, ms(s.MaxProcess))
+	fmt.Printf("driver: %d calls, late %d, mixer max %.3f ms\n", s.Callbacks, s.Late, ms(s.MaxProcess))
 }
 
 // analyzeMix renders the mix at 48 kHz without a device and counts the samples above
@@ -249,9 +249,9 @@ func analyzeMix(files []string, fadeIn, start, end float64, d time.Duration) {
 			total++
 		}
 	}
-	fmt.Printf("mix di %d file, %.0f s: picco %+.1f dBFS, campioni oltre 0 dBFS %d su %d (%.2f%%)\n",
+	fmt.Printf("mix of %d files, %.0f s: peak %+.1f dBFS, samples above 0 dBFS %d of %d (%.2f%%)\n",
 		len(files), d.Seconds(), dsp.LinearToDB(peak), over, total, 100*float64(over)/float64(total))
 	for _, v := range eng.Voices() {
-		fmt.Printf("  voce %d: underrun %d\n", v.ID, v.Underruns)
+		fmt.Printf("  voice %d: underrun %d\n", v.ID, v.Underruns)
 	}
 }

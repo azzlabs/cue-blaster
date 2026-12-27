@@ -2,7 +2,6 @@ package ui
 
 import (
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -158,12 +157,12 @@ func (x *external) applyOSC() {
 	port := p.IntWithFallback(prefOSCPort, control.DefaultOSCPort)
 	s, err := control.ListenOSC(port, p.BoolWithFallback(prefOSCLocal, false), x.router.HandleOSC, x.router.Malformed)
 	if err != nil {
-		x.oscErr = fmt.Errorf("OSC: porta %d: %w", port, err)
-		slog.Warn("OSC non avviato", "err", err)
+		x.oscErr = i18n.Errorf("ext.osc_port_error", port, err)
+		slog.Warn("OSC not started", "err", err)
 		return
 	}
 	x.osc = s
-	slog.Info("OSC in ascolto", "port", port)
+	slog.Info("OSC listening", "port", port)
 }
 
 // updateActivity briefly lights up the MIDI/OSC indicators of the status

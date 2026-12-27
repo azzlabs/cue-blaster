@@ -184,7 +184,7 @@ func (r *Router) HandleMIDI(m MIDIMessage) {
 		r.learn = nil
 		r.mu.Unlock()
 		learn(m.Trigger())
-		r.addLog("MIDI", text, "Impara")
+		r.addLog("MIDI", text, i18n.T("ext.learn"))
 		return
 	}
 	var actions []string
@@ -423,4 +423,4 @@ func clampDB(db float64) float64 {
 }
 
 // Malformed records a discarded OSC packet in the monitor.
-func (r *Router) Malformed() { r.addLog("OSC", "(pacchetto)", "malformato, scartato") }
+func (r *Router) Malformed() { r.addLog("OSC", i18n.T("msg.ctl_packet"), i18n.T("msg.ctl_malformed")) }

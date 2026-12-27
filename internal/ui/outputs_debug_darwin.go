@@ -26,7 +26,7 @@ func devNativeWindows() {
 			sv := subs.Send(sel("objectAtIndex:"), j)
 			classes = append(classes, nsString(sv.Send(sel("className"))))
 		}
-		slog.Info("dev video: NSWindow", "titolo", title, "visibile", visible, "sottoviste", classes)
+		slog.Info("dev video: NSWindow", "title", title, "visible", visible, "subviews", classes)
 	}
 }
 

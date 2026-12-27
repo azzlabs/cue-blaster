@@ -76,7 +76,7 @@ func loadX() (*xlib, error) {
 		purego.RegisterLibFunc(&l.freeMonitors, hr, "XRRFreeMonitors")
 		l.dpy = l.openDisplay(0)
 		if l.dpy == 0 {
-			xErr = fmt.Errorf("%w: display X11 non disponibile (Wayland senza XWayland?)", ErrUnsupported)
+			xErr = fmt.Errorf("%w: X11 display not available (Wayland without XWayland?)", ErrUnsupported)
 			return
 		}
 		l.root = l.defaultRootWindow(l.dpy)
@@ -92,7 +92,7 @@ func xwin(ctx any) (*xlib, uintptr, error) {
 	}
 	xc, ok := ctx.(driver.X11WindowContext)
 	if !ok || xc.WindowHandle == 0 {
-		return nil, 0, fmt.Errorf("%w: finestra non X11 (%T)", ErrUnsupported, ctx)
+		return nil, 0, fmt.Errorf("%w: not an X11 window (%T)", ErrUnsupported, ctx)
 	}
 	return l, xc.WindowHandle, nil
 }
