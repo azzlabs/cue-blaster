@@ -49,6 +49,24 @@ const (
 // ErrUnsupported indica un formato non riconosciuto.
 var ErrUnsupported = errors.New("formato audio non supportato")
 
+// ErrCorrupt indica un file danneggiato: il decoder ha dato un errore a metà
+// file, è andato in panic o non avanza più. I decoder di beep (go-mp3,
+// mewkiz/flac, wav) possono andare in panic su dati rovinati: qui il panic
+// diventa un errore, così non fa cadere l'app (le letture girano in
+// goroutine).
+var ErrCorrupt = errors.New("file audio danneggiato")
+
+// maxEmptyReads è quante letture di fila senza frame (e senza errore) si
+// accettano prima di considerare il decoder bloccato.
+const maxEmptyReads = 8
+
+// recovered trasforma un panic del decoder in ErrCorrupt (da usare con defer).
+func recovered(err *error) {
+	if r := recover(); r != nil {
+		*err = fmt.Errorf("%w (%v)", ErrCorrupt, r)
+	}
+}
+
 // Info descrive il file originale.
 type Info struct {
 	Format     Format
@@ -136,7 +154,7 @@ func Open(path string, outRate int) (Source, error) {
 		_ = f.Close()
 		return nil, err
 	}
-	src, err := OpenReader(f, format, outRate)
+	src, err := OpenReader(newBufferedFile(f), format, outRate)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
@@ -152,23 +170,7 @@ type ReadSeekCloser interface {
 // OpenReader decodifica da un ReadSeekCloser già aperto. In caso di errore
 // rc viene chiuso.
 func OpenReader(rc ReadSeekCloser, format Format, outRate int) (Source, error) {
-	var (
-		dec beep.StreamSeekCloser
-		bf  beep.Format
-		err error
-	)
-	switch format {
-	case WAV:
-		dec, bf, err = wav.Decode(rc)
-	case MP3:
-		dec, bf, err = mp3.Decode(rc)
-	case FLAC:
-		dec, bf, err = flac.Decode(rc)
-	case Vorbis:
-		dec, bf, err = vorbis.Decode(rc)
-	default:
-		err = ErrUnsupported
-	}
+	dec, bf, err := openDecoder(rc, format)
 	if err != nil {
 		_ = rc.Close()
 		return nil, err
@@ -200,6 +202,23 @@ func OpenReader(rc ReadSeekCloser, format Format, outRate int) (Source, error) {
 	return s, nil
 }
 
+// openDecoder crea il decoder di beep; un panic (intestazione rovinata)
+// diventa ErrCorrupt.
+func openDecoder(rc ReadSeekCloser, format Format) (dec beep.StreamSeekCloser, bf beep.Format, err error) {
+	defer recovered(&err)
+	switch format {
+	case WAV:
+		return wav.Decode(rc)
+	case MP3:
+		return mp3.Decode(rc)
+	case FLAC:
+		return flac.Decode(rc)
+	case Vorbis:
+		return vorbis.Decode(rc)
+	}
+	return nil, beep.Format{}, ErrUnsupported
+}
+
 type beepSource struct {
 	dec     beep.StreamSeekCloser
 	closer  io.Closer
@@ -225,33 +244,44 @@ func (s *beepSource) Len() int64 {
 	return s.info.Frames * int64(s.outRate) / int64(s.srcRate)
 }
 
-func (s *beepSource) Read(dst []float32) (int, error) {
+func (s *beepSource) Read(dst []float32) (n int, err error) {
 	frames := len(dst) / Channels
 	if frames == 0 {
 		return 0, nil
 	}
+	defer recovered(&err)
 	if cap(s.buf) < frames {
 		s.buf = make([][2]float64, frames)
 	}
 	buf := s.buf[:frames]
-	n, ok := s.stream.Stream(buf)
+	ok := true
+	for empty := 0; ; empty++ {
+		n, ok = s.stream.Stream(buf)
+		if n > 0 || !ok {
+			break
+		}
+		if empty >= maxEmptyReads { // nessun frame, nessun errore, nessuna fine: bloccato
+			return 0, fmt.Errorf("%w (il decoder non avanza)", ErrCorrupt)
+		}
+	}
 	for i := range n {
 		dst[2*i] = float32(buf[i][0] * s.gain)
 		dst[2*i+1] = float32(buf[i][1] * s.gain)
 	}
 	if !ok || n < frames {
 		if err := s.stream.Err(); err != nil {
-			return n, err
+			return n, fmt.Errorf("%w: %v", ErrCorrupt, err)
 		}
 		if err := s.dec.Err(); err != nil {
-			return n, err
+			return n, fmt.Errorf("%w: %v", ErrCorrupt, err)
 		}
 		return n, io.EOF
 	}
 	return n, nil
 }
 
-func (s *beepSource) SeekFrame(frame int64) error {
+func (s *beepSource) SeekFrame(frame int64) (err error) {
+	defer recovered(&err)
 	if frame < 0 {
 		frame = 0
 	}

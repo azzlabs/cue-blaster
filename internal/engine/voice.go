@@ -121,9 +121,10 @@ type voice struct {
 	comp *dsp.Compressor // sempre presente; da spento è neutro e viene saltato
 	eq   *dsp.EQ         // sempre presente; piatto viene saltato
 
-	done   bool
-	reason EndReason
-	err    error
+	done    bool
+	reason  EndReason
+	err     error
+	starved int64 // frame di fila senza dati dal ring (vedi noData)
 
 	loopPub     atomic.Bool
 	posPub      atomic.Int64
@@ -246,9 +247,15 @@ func (v *voice) process(out, scratch []float32) {
 			continue
 		}
 		if got < want {
+			if got == 0 {
+				v.starved += int64(want)
+			} else {
+				v.starved = 0
+			}
 			v.noData()
 			break
 		}
+		v.starved = 0
 	}
 	v.publishPeak(peak)
 	if gr := v.comp.TakeMaxReduction(); gr > 0 {
@@ -361,6 +368,12 @@ func (v *voice) noData() {
 		return
 	}
 	v.underrunPub.Add(1)
+	// Senza dati da troppo tempo: la lettura è bloccata o molto più lenta del
+	// tempo reale (di solito un file danneggiato). Meglio chiudere la voce con
+	// un errore che lasciarla muta e appesa.
+	if v.starved >= int64(StallSeconds*float64(v.rateHz)) {
+		v.finish(EndError, ErrStalled)
+	}
 }
 
 // swapStream sostituisce lo stream dopo un seek (micro-rampa già a zero).

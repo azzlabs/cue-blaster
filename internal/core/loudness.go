@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
+	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 	"github.com/azzlabs/cue-blaster/internal/loudness"
@@ -101,7 +103,7 @@ func (a *analyzer) requestLocked(q *show.Cue, force bool) bool {
 		return false
 	}
 	size, mtime, ok := fileStamp(stamp)
-	if !ok {
+	if !ok || a.c.play.damagedLocked(path) != nil { // un file danneggiato non si rimisura
 		return false
 	}
 	j := loudJob{cueID: q.ID, path: path, start: q.Start, end: q.EndSeconds(), size: size, mtime: mtime}
@@ -165,12 +167,19 @@ func (a *analyzer) worker(quit <-chan struct{}) {
 			return
 		case j := <-a.jobs:
 			if j.proc {
-				gain, lufs, lim, err := levelThroughProcessing(j, quit)
+				var gain, lufs float64
+				var lim bool
+				err := withBudget(quit, compSearchPasses*measureBudget(j.size), func(stop <-chan struct{}) error {
+					var err error
+					gain, lufs, lim, err = levelThroughProcessing(j, stop)
+					return err
+				})
 				if errors.Is(err, loudness.ErrStopped) {
 					return
 				}
 				if err != nil {
 					slog.Warn("livellamento col compressore", "file", j.path, "err", err)
+					a.markDamaged(j, err)
 				}
 				a.finishComp(j, compResult{gain: gain, lufs: lufs, limited: lim, ok: err == nil, key: j.key})
 				continue
@@ -181,16 +190,70 @@ func (a *analyzer) worker(quit <-chan struct{}) {
 			var r loudness.Result
 			var err error
 			if current {
-				r, err = loudness.MeasureFile(j.path, j.start, j.end, quit)
+				// Con un tempo massimo: un file danneggiato che il decoder legge
+				// a fatica non deve fermare l'analisi delle altre cue.
+				err = withBudget(quit, measureBudget(j.size), func(stop <-chan struct{}) error {
+					var err error
+					r, err = loudness.MeasureFile(j.path, j.start, j.end, stop)
+					return err
+				})
 				if errors.Is(err, loudness.ErrStopped) {
 					return
 				}
 				if err != nil {
 					slog.Warn("analisi loudness", "file", j.path, "err", err)
+					a.markDamaged(j, err)
 				}
 			}
 			a.finish(j, r, current && err == nil)
 		}
+	}
+}
+
+// measureBudget è il tempo massimo di una misura: 20 s più 1 s per MB. Un file
+// sano si decodifica molto più in fretta (decine di volte il tempo reale).
+func measureBudget(size int64) time.Duration {
+	return 20*time.Second + time.Duration(size>>20)*time.Second
+}
+
+// withBudget esegue f con un canale di stop che si chiude all'uscita
+// dell'app (quit) o allo scadere di budget. Se il tempo scade restituisce
+// errSlowFile; se f non torna nemmeno dopo lo stop (decoder bloccato dentro
+// una lettura) la si abbandona.
+func withBudget(quit <-chan struct{}, budget time.Duration, f func(stop <-chan struct{}) error) error {
+	stop := make(chan struct{})
+	var expired atomic.Bool
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		timer := time.NewTimer(budget)
+		defer timer.Stop()
+		select {
+		case <-quit:
+		case <-timer.C:
+			expired.Store(true)
+		case <-done:
+			return
+		}
+		close(stop)
+	}()
+	_, err, ok := withTimeout(budget+5*time.Second, func() (struct{}, error) { return struct{}{}, f(stop) }, nil)
+	if !ok || (expired.Load() && errors.Is(err, loudness.ErrStopped)) {
+		return errSlowFile
+	}
+	return err
+}
+
+// markDamaged segna il file della misura se l'errore indica un danno, e lo
+// segnala.
+func (a *analyzer) markDamaged(j loudJob, err error) {
+	c := a.c
+	c.mu.Lock()
+	warn := c.play.markCueDamagedLocked(j.cueID, err)
+	c.mu.Unlock()
+	if warn != "" {
+		c.emit(Event{Kind: EvCueStatus})
+		c.emit(Event{Kind: EvWarning, Message: warn})
 	}
 }
 

@@ -81,6 +81,7 @@ type player struct {
 	holds     map[string]engine.VoiceID // trigger "tieni premuto": voce partita alla pressione
 
 	clips    map[string]*clipEntry
+	damaged  map[string]damage // file danneggiati (vedi damaged.go)
 	cueVoice map[string]engine.VoiceID
 	voiceCue map[engine.VoiceID]string
 	offset   map[engine.VoiceID]float64 // secondi del file all'inizio della clip della voce
@@ -114,6 +115,7 @@ func newPlayer(c *Core) *player {
 	p := &player{
 		c:          c,
 		clips:      map[string]*clipEntry{},
+		damaged:    map[string]damage{},
 		cueVoice:   map[string]engine.VoiceID{},
 		voiceCue:   map[engine.VoiceID]string{},
 		offset:     map[engine.VoiceID]float64{},
@@ -187,6 +189,7 @@ func (c *Core) SetMixer(m Mixer) {
 // resetLocked prepara le cue di uno show appena caricato.
 func (p *player) resetLocked() {
 	clear(p.clips)
+	clear(p.damaged) // show nuovo o riaperto: si riprova
 	clear(p.slideCount)
 	p.loud.resetLocked()
 	p.prepareAllLocked()
@@ -327,6 +330,10 @@ func (p *player) prepareLocked(q *show.Cue) {
 			p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: vmiss}
 			return
 		}
+		if err := p.damagedLocked(t.path); err != nil { // non si rilegge un file danneggiato
+			p.clips[q.ID] = &clipEntry{key: key, status: StatusError, err: err, visualMissing: vmiss}
+			return
+		}
 	} else if vmiss { // immagine senza audio: senza file non c'è niente da mostrare
 		p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: true}
 		return
@@ -350,30 +357,41 @@ func (p *player) worker() {
 		case <-p.quit:
 			return
 		case j := <-p.jobs:
-			clip, err := p.prepareClip(j.mixer, track{path: j.path, silence: j.silence}, j.start, j.end)
+			// Con un tempo massimo: un decoder bloccato su un file danneggiato
+			// non deve tenere occupato il worker per sempre.
+			clip, err, _ := withTimeout(prepareTimeout, func() (*engine.Clip, error) {
+				return p.prepareClip(j.mixer, track{path: j.path, silence: j.silence}, j.start, j.end)
+			}, nil)
 			p.c.mu.Lock()
 			e := p.clips[j.cueID]
 			if e == nil || e.key != j.key || j.gen != p.gen {
 				p.c.mu.Unlock()
 				continue
 			}
-			p.storeClipLocked(j.cueID, e, clip, err)
+			warn := p.storeClipLocked(j.cueID, e, clip, err)
 			p.c.mu.Unlock()
 			p.c.emit(Event{Kind: EvCueStatus})
+			if warn != "" {
+				p.c.emit(Event{Kind: EvWarning, Message: warn})
+			}
 		}
 	}
 }
 
-func (p *player) storeClipLocked(cueID string, e *clipEntry, clip *engine.Clip, err error) {
+// storeClipLocked salva il risultato della preparazione. Se il file risulta
+// danneggiato lo segna e restituisce l'avviso da mostrare (dopo aver
+// sbloccato c.mu).
+func (p *player) storeClipLocked(cueID string, e *clipEntry, clip *engine.Clip, err error) (warn string) {
 	if err != nil {
 		e.status, e.err, e.clip = StatusError, err, nil
-		return
+		return p.markCueDamagedLocked(cueID, err)
 	}
 	e.status, e.err, e.clip = StatusReady, nil, clip
 	p.updateAnalysisLocked(cueID, clip)
 	if q, _, _ := p.c.show.FindCue(cueID); q != nil {
 		p.waves.requestLocked(q)
 	}
+	return ""
 }
 
 // updateAnalysisLocked aggiorna la cache dei dati del file nella cue.
@@ -479,6 +497,11 @@ func (p *player) startLocked(cueID string) error {
 		p.c.emit(Event{Kind: EvCueStatus})
 		return fmt.Errorf("%w: %s", ErrMissingFile, missing)
 	}
+	if err := p.damagedLocked(t.path); err != nil {
+		p.clips[cueID] = &clipEntry{key: key, status: StatusError, err: err, visualMissing: vmiss}
+		p.c.emit(Event{Kind: EvCueStatus})
+		return fmt.Errorf("%s: %w", q.Name, err)
+	}
 
 	e := p.clips[cueID]
 	if muted {
@@ -489,11 +512,17 @@ func (p *player) startLocked(cueID string) error {
 		}
 		e = &clipEntry{key: key, clip: clip, status: StatusReady}
 	} else if e == nil || e.key != key || e.status != StatusReady {
-		// Non ancora pronta: si prepara adesso (qualche decina di ms).
-		e = &clipEntry{key: key, visualMissing: vmiss}
+		// Non ancora pronta: si prepara adesso (di solito qualche decina di ms).
+		e = &clipEntry{key: key, status: StatusPreparing, visualMissing: vmiss}
 		p.clips[cueID] = e
-		clip, err := p.prepareClip(p.mixer, t, q.Start, q.EndSeconds())
-		p.storeClipLocked(cueID, e, clip, err)
+		clip, err, ok := p.prepareNowLocked(cueID, e, t, q.Start, q.EndSeconds())
+		if !ok {
+			p.c.emit(Event{Kind: EvCueStatus})
+			return fmt.Errorf("%s: il file è lento da leggere, la cue è ancora in preparazione", q.Name)
+		}
+		if warn := p.storeClipLocked(cueID, e, clip, err); warn != "" {
+			p.c.emit(Event{Kind: EvWarning, Message: warn})
+		}
 		p.c.emit(Event{Kind: EvCueStatus})
 		if err != nil {
 			return err
@@ -736,6 +765,11 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 							name = q.Name
 						}
 						warn = fmt.Sprintf("%s: %v", name, ev.Err)
+						// Interrotta per un file danneggiato o una lettura
+						// bloccata: il file si segna, la cue non riparte.
+						if w := p.markCueDamagedLocked(cueID, ev.Err); w != "" {
+							warn = w
+						}
 					}
 				}
 			}

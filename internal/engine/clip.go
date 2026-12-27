@@ -14,6 +14,21 @@ import (
 // (vedi specs/01-architettura.md#avvio-rapido-delle-cue).
 const PrerollSeconds = 3.0
 
+// StallSeconds: una voce che resta senza dati per questo tempo (lettura
+// bloccata o molto più lenta del tempo reale) finisce con ErrStalled.
+const StallSeconds = 2.0
+
+// ErrStalled indica una voce rimasta senza dati: di solito un file
+// danneggiato che il decoder legge a fatica, o un disco che non risponde.
+var ErrStalled = errors.New("lettura del file bloccata (file danneggiato o disco troppo lento)")
+
+// maxEmptyReads è quante letture di fila senza frame e senza errore si
+// accettano prima di dichiarare la sorgente bloccata.
+const maxEmptyReads = 8
+
+// errNoProgress è l'errore di una sorgente che non avanza.
+var errNoProgress = fmt.Errorf("%w (la lettura non avanza)", decode.ErrCorrupt)
+
 // SourceOpener apre una nuova sorgente PCM alla frequenza del motore. Viene
 // chiamata una volta per la preparazione e una per ogni lettura (avvio, seek).
 type SourceOpener func() (decode.Source, error)
@@ -71,7 +86,7 @@ func (e *Engine) PrepareSource(open SourceOpener, startFrame, endFrame int64) (*
 	}
 	frames := min(int64(e.preroll*float64(e.rate)), c.Length())
 	c.preroll = make([]float32, frames*Channels)
-	got := 0
+	got, empty := 0, 0
 	for got < int(frames) {
 		n, err := src.Read(c.preroll[got*Channels:])
 		got += n
@@ -80,6 +95,13 @@ func (e *Engine) PrepareSource(open SourceOpener, startFrame, endFrame int64) (*
 		}
 		if err != nil {
 			return nil, err
+		}
+		if n == 0 { // senza questo controllo una sorgente bloccata gira all'infinito
+			if empty++; empty > maxEmptyReads {
+				return nil, errNoProgress
+			}
+		} else {
+			empty = 0
 		}
 	}
 	c.preroll = c.preroll[:got*Channels]
@@ -154,6 +176,12 @@ func (s *stream) failure() error {
 }
 
 func (s *stream) run(c *Clip, from int64) {
+	// Un panic qui farebbe cadere l'app: diventa un errore della voce.
+	defer func() {
+		if r := recover(); r != nil {
+			s.fail(fmt.Errorf("%w (%v)", decode.ErrCorrupt, r))
+		}
+	}()
 	src, err := c.open()
 	if err != nil {
 		s.fail(err)
@@ -180,7 +208,7 @@ func (s *stream) run(c *Clip, from int64) {
 	buf := make([]float32, chunk*Channels)
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
-	emptyPasses := 0
+	emptyPasses, emptyReads := 0, 0
 	for {
 		// Aspetta spazio nel ring.
 		for s.ring.space() < len(buf) {
@@ -213,6 +241,16 @@ func (s *stream) run(c *Clip, from int64) {
 		atEnd := want <= 0 || errors.Is(rerr, io.EOF) || pos >= c.end
 		if !atEnd {
 			emptyPasses = 0
+			// Letture vuote senza errore né fine: senza questo controllo il
+			// ciclo girerebbe a vuoto al 100% di una CPU, rallentando l'app.
+			if n == 0 {
+				if emptyReads++; emptyReads > maxEmptyReads {
+					s.fail(errNoProgress)
+					return
+				}
+			} else {
+				emptyReads = 0
+			}
 			continue
 		}
 		if !s.loop.Load() {

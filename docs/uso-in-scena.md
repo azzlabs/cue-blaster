@@ -2,7 +2,7 @@
 
 ## Prima di andare in scena
 
-- [ ] Show salvato, aperto dalla sua cartella, nessuna cue rossa (file mancante).
+- [ ] Show salvato, aperto dalla sua cartella, nessuna cue rossa (file mancante o danneggiato).
 - [ ] **Audio → Dispositivo di uscita** sulla scheda giusta; **Tono di prova** arriva all'impianto.
 - [ ] Volume della sala (**Sala**, in basso) regolato con l'impianto acceso.
 - [ ] Le cue sono livellate (sezione **Loudness** dell'inspector) e i tagli ascoltati.
@@ -22,7 +22,19 @@ Il **playhead** (riga con bordo blu) indica la prossima cue di ogni collezione. 
 - `Shift+↑/↓` sposta il playhead; `Shift+Invio` lo porta sulla cue selezionata; anche un click sul margine sinistro della riga.
 - GO su una cue già in riproduzione la fa ripartire (la vecchia sfuma).
 - Le cue concatenate partono da sole (a fine cue, oppure insieme alla precedente): con GO lanci solo la prima della catena e il playhead salta le cue già partite.
-- Se una cue non può partire (file mancante) il playhead avanza comunque, con un avviso: lo spettacolo non si blocca.
+- Se una cue non può partire (file mancante o danneggiato) il playhead avanza comunque, con un avviso: lo spettacolo non si blocca.
+
+## File danneggiati
+
+Se un file audio è rovinato (scaricato a metà, copiato male, disco difettoso), l'app non si blocca:
+
+- se il file non si legge, la cue diventa rossa con ✕ e non parte;
+- se parte ma a metà si interrompe o resta senza suono per 2 secondi, la cue si ferma da sola con un avviso;
+- anche l'analisi del loudness, se trova un file rovinato o ci mette troppo, passa alle altre cue.
+
+In tutti questi casi la cue resta segnata come **danneggiata** (rossa, ✕): un GO non la rilancia per sbaglio. Sostituisci il file (o ricodificalo con un altro programma): appena il file cambia, la cue riparte normalmente. Il segno si toglie anche riaprendo lo show.
+
+Per scoprirli prima dello spettacolo: **Strumenti → Analizza loudness › Tutto lo show** legge tutti i file per intero e segna quelli rovinati.
 
 ## Avvio diretto
 

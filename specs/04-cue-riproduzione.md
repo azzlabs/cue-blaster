@@ -151,4 +151,11 @@ Mentre una cue suona, il cursore del volume nell'inspector agisce subito (rampa 
 
 - File mancante o non decodificabile: la cue non parte, la riga lampeggia in rosso, messaggio nella barra di stato. Se la cue era raggiunta da GO o concatenazione, il playhead **avanza comunque** (in scena non ci si deve bloccare).
 - Errore durante la lettura (file rimosso a metà): la voce esce con fade breve e `VoiceEnded(error)`.
+- **File danneggiati**:
+  - i panic dei decoder (go-mp3, mewkiz/flac, wav di beep su dati rovinati) diventano `decode.ErrCorrupt`: una lettura in background non fa mai cadere l'app; lo stesso per un decoder che non avanza (letture vuote senza errore né fine);
+  - i file si leggono con un buffer: su un tratto rovinato go-mp3 cerca il frame successivo un byte alla volta, e senza buffer ogni byte è una chiamata al sistema (aprire un file con 1 MB rovinato: 2,3 s senza, 42 ms con);
+  - una voce senza dati per 2 s (`engine.StallSeconds`, lettura bloccata o più lenta del tempo reale) finisce con `engine.ErrStalled`;
+  - un avvio aspetta la preparazione di una cue non pronta al massimo 1 s, con il nucleo bloccato; oltre fallisce ("ancora in preparazione") e la preparazione continua in background. Le preparazioni in background hanno un tempo massimo di 20 s;
+  - l'analisi loudness di un file ha un tempo massimo di 20 s più 1 s per MB;
+  - un file che dà uno di questi errori (in preparazione, in riproduzione o nell'analisi) viene **segnato come danneggiato** per la sessione: le cue che lo usano sono in errore (riga rossa, ✕) e non partono, con un avviso. Il segno sparisce se il file cambia (dimensione o data) o si riapre lo show.
 - Errore del video (libVLC non disponibile, formato non supportato): la traccia audio della cue suona comunque, la finestra resta sullo sfondo, avviso nella barra di stato.
