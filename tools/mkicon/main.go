@@ -1,4 +1,4 @@
-// Comando mkicon: genera l'icona PNG dell'app da assets/icon.svg.
+// Command mkicon generates the app's PNG icon from assets/icon.svg.
 //
 //	go run ./tools/mkicon            # assets/icon.svg → cmd/cueblaster/Icon.png
 package main
@@ -15,8 +15,8 @@ import (
 )
 
 func main() {
-	in := flag.String("in", "assets/icon.svg", "SVG di partenza")
-	out := flag.String("out", "cmd/cueblaster/Icon.png", "PNG da scrivere")
+	in := flag.String("in", "assets/icon.svg", "source SVG")
+	out := flag.String("out", "cmd/cueblaster/Icon.png", "PNG to write")
 	size := flag.Int("size", 1024, "lato in pixel")
 	flag.Parse()
 

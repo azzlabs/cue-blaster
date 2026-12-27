@@ -1,10 +1,10 @@
-// Package winctl gestisce schermi e finestre native dove Fyne non arriva:
-// elenco degli schermi, posizione e dimensioni delle finestre, bordi (vedi
-// specs/08-video.md#note-tecniche-e-rischi).
+// Package winctl handles native screens and windows where Fyne does not reach:
+// screen list, window position and size, borders (see
+// specs/08-video.md#technical-notes-and-risks).
 //
-// Le coordinate sono globali, con l'origine in alto a sinistra dello schermo
-// principale, nelle unità del sistema (punti su macOS, pixel su Windows e
-// X11). ctx è il contesto nativo di driver.NativeWindow.RunNative.
+// Coordinates are global, with the origin at the top left of the primary
+// screen, in system units (points on macOS, pixels on Windows and
+// X11). ctx is the native context of driver.NativeWindow.RunNative.
 package winctl
 
 import (
@@ -12,19 +12,19 @@ import (
 	"fmt"
 )
 
-// ErrUnsupported indica un sistema (o un ambiente, es. Wayland) non gestito.
-var ErrUnsupported = errors.New("non disponibile su questo sistema")
+// ErrUnsupported reports an unsupported system (or environment, e.g. Wayland).
+var ErrUnsupported = errors.New("not available on this system")
 
-// Rect è un rettangolo in coordinate globali.
+// Rect is a rectangle in global coordinates.
 type Rect struct{ X, Y, W, H int }
 
-// Center restituisce il centro del rettangolo.
+// Center returns the center of the rectangle.
 func (r Rect) Center() (int, int) { return r.X + r.W/2, r.Y + r.H/2 }
 
-// Contains dice se il punto sta nel rettangolo.
+// Contains reports whether the point is inside the rectangle.
 func (r Rect) Contains(x, y int) bool { return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H }
 
-// Screen è uno schermo collegato.
+// Screen is a connected screen.
 type Screen struct {
 	Name    string
 	Bounds  Rect
@@ -33,8 +33,8 @@ type Screen struct {
 
 func (s Screen) String() string { return fmt.Sprintf("%s %d×%d", s.Name, s.Bounds.W, s.Bounds.H) }
 
-// ScreenOf restituisce l'indice dello schermo che contiene il centro di r (o
-// il più vicino); -1 se non ci sono schermi.
+// ScreenOf returns the index of the screen containing the center of r (or
+// the nearest); -1 if there are no screens.
 func ScreenOf(screens []Screen, r Rect) int {
 	cx, cy := r.Center()
 	best, bestD := -1, 0
@@ -51,7 +51,7 @@ func ScreenOf(screens []Screen, r Rect) int {
 	return best
 }
 
-// Primary restituisce l'indice dello schermo principale.
+// Primary returns the index of the primary screen.
 func Primary(screens []Screen) int {
 	for i, s := range screens {
 		if s.Primary {
@@ -64,42 +64,42 @@ func Primary(screens []Screen) int {
 	return -1
 }
 
-// Centered restituisce un rettangolo w×h centrato sullo schermo (ridotto se
-// non ci sta).
+// Centered returns a w×h rectangle centered on the screen (shrunk if it
+// does not fit).
 func Centered(s Screen, w, h int) Rect {
 	w, h = min(w, s.Bounds.W), min(h, s.Bounds.H)
 	return Rect{X: s.Bounds.X + (s.Bounds.W-w)/2, Y: s.Bounds.Y + (s.Bounds.H-h)/2, W: w, H: h}
 }
 
-// VideoView è la superficie in cui disegna libVLC dentro una finestra di
-// uscita: un contenitore nero grande quanto la finestra (nascosto quando non
-// c'è un visivo, così si vede il contenuto della finestra) con dentro la
-// vista del video, posizionata in frazioni della finestra (vedi
-// specs/08-video.md#inquadratura-e-luminosità). Le parti fuori dalla
-// finestra vengono tagliate.
+// VideoView is the surface libVLC draws into inside an output
+// window: a black container as large as the window (hidden when there is no
+// visual, so the window content shows through) containing the
+// video view, positioned in fractions of the window (see
+// specs/08-video.md#framing-and-brightness). Parts outside the
+// window are cropped.
 //
-// Va creata e usata dal thread principale (quello della UI). Dopo Close i
-// metodi non fanno nulla.
+// It must be created and used from the main thread (the UI one). After Close the
+// methods do nothing.
 //
-// Dove Fades è vero (macOS) c'è una seconda vista video, sopra la prima e
-// grande uguale, per la dissolvenza incrociata dello slideshow (vedi
-// specs/08-video.md#slideshow-m11f): parte trasparente.
+// Where Fades is true (macOS) there is a second video view, above the first and
+// equally sized, for the slideshow crossfade (see
+// specs/08-video.md#slideshow-m11f): it starts transparent.
 type VideoView struct {
 	parent, container, video uintptr
-	video2                   uintptr // seconda vista (0 se non c'è)
+	video2                   uintptr // second view (0 if absent)
 	x, y, w, h               float64
 	visible, closed          bool
 }
 
-// Handle restituisce la vista in cui libVLC disegna (NSView, HWND o finestra
-// X11).
+// Handle returns the view libVLC draws into (NSView, HWND or X11
+// window).
 func (v *VideoView) Handle() uintptr { return v.video }
 
-// Handle2 restituisce la seconda vista video (0 dove non c'è).
+// Handle2 returns the second video view (0 where there is none).
 func (v *VideoView) Handle2() uintptr { return v.video2 }
 
-// SetRect posiziona la vista del video: x, y, w, h in frazioni della
-// finestra, origine in alto a sinistra.
+// SetRect positions the video view: x, y, w, h in fractions of the
+// window, origin at the top left.
 func (v *VideoView) SetRect(x, y, w, h float64) {
 	if v.closed {
 		return
@@ -108,14 +108,14 @@ func (v *VideoView) SetRect(x, y, w, h float64) {
 	v.place()
 }
 
-// Refit riapplica la posizione dopo un cambio di dimensioni della finestra.
+// Refit reapplies the position after a window size change.
 func (v *VideoView) Refit() {
 	if !v.closed {
 		v.place()
 	}
 }
 
-// SetVisible mostra o nasconde il contenitore (e il video).
+// SetVisible shows or hides the container (and the video).
 func (v *VideoView) SetVisible(on bool) {
 	if v.closed || on == v.visible {
 		return
@@ -124,23 +124,23 @@ func (v *VideoView) SetVisible(on bool) {
 	v.show(on)
 }
 
-// SetOpacity regola l'opacità del video sopra il contenitore nero (1 pieno,
-// 0 nero): una dissolvenza al nero esatta, fatta dal compositore. Solo dove
-// Fades è vero; altrove non fa nulla.
+// SetOpacity sets the opacity of the video over the black container (1 full,
+// 0 black): an exact fade to black, done by the compositor. Only where
+// Fades is true; elsewhere it does nothing.
 func (v *VideoView) SetOpacity(a float64) {
 	if !v.closed && Fades {
 		v.opacity(min(max(a, 0), 1))
 	}
 }
 
-// SetOpacity2 regola l'opacità della seconda vista, sopra la prima.
+// SetOpacity2 sets the opacity of the second view, above the first.
 func (v *VideoView) SetOpacity2(a float64) {
 	if !v.closed && v.video2 != 0 {
 		v.opacity2(min(max(a, 0), 1))
 	}
 }
 
-// Close distrugge le viste.
+// Close destroys the views.
 func (v *VideoView) Close() {
 	if v.closed {
 		return

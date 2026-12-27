@@ -21,12 +21,12 @@ func TestParseTime(t *testing.T) {
 	for in, want := range ok {
 		got, err := parseTime(in)
 		if err != nil || math.Abs(got-want) > 1e-9 {
-			t.Errorf("parseTime(%q) = %v, %v; atteso %v", in, got, err, want)
+			t.Errorf("parseTime(%q) = %v, %v; want %v", in, got, err, want)
 		}
 	}
 	for _, in := range []string{"abc", "1:75", "1.5:10", "-3", "1:2:3:4", "1:60:00"} {
 		if _, err := parseTime(in); err == nil {
-			t.Errorf("parseTime(%q) doveva fallire", in)
+			t.Errorf("parseTime(%q) should have failed", in)
 		}
 	}
 }
@@ -35,10 +35,10 @@ func TestFormatTimeMS(t *testing.T) {
 	cases := map[float64]string{0: "0:00.000", 83.5: "1:23.500", 3723.25: "1:02:03.250", 59.9996: "1:00.000"}
 	for in, want := range cases {
 		if got := formatTimeMS(in); got != want {
-			t.Errorf("formatTimeMS(%v) = %q; atteso %q", in, got, want)
+			t.Errorf("formatTimeMS(%v) = %q; want %q", in, got, want)
 		}
 		if back, _ := parseTime(formatTimeMS(in)); math.Abs(back-in) > 0.001 {
-			t.Errorf("andata e ritorno %v → %v", in, back)
+			t.Errorf("round trip %v → %v", in, back)
 		}
 	}
 }
@@ -49,7 +49,7 @@ func TestParseDBAndNumbers(t *testing.T) {
 			t.Errorf("parseDB(%q) = %v, %v", in, got, err)
 		}
 	}
-	if formatNumber(1.50, 2) != "1,5" || formatNumber(2, 2) != "2" || formatNumber(0.25, 2) != "0,25" {
+	if formatNumber(1.50, 2) != "1.5" || formatNumber(2, 2) != "2" || formatNumber(0.25, 2) != "0.25" {
 		t.Error("formatNumber")
 	}
 }
@@ -59,35 +59,35 @@ func TestEffectiveLUFS(t *testing.T) {
 	f := "a.wav"
 	q := &show.Cue{AudioFile: &f, VolumeDB: -3, LevelGainDB: &gain,
 		Analysis: &show.Analysis{IntegratedLUFS: &lufs, MeasuredRange: &[2]float64{0, 0}}}
-	if got := effectiveLUFS(q, false); got != "−19,4" {
-		t.Fatalf("effettivo: %q", got)
+	if got := effectiveLUFS(q, false); got != "−19.4" {
+		t.Fatalf("effective: %q", got)
 	}
 	if got := effectiveLUFS(q, true); got != "…" {
-		t.Fatalf("in analisi: %q", got)
+		t.Fatalf("analyzing: %q", got)
 	}
 
-	// Con l'EQ acceso vale la misura attraverso l'elaborazione, finché
-	// l'elaborazione non cambia.
+	// With the EQ on, the measurement through the processing applies, as long as
+	// the processing does not change.
 	q.EQ = &show.EQ{Enabled: true, GainsDB: [10]float64{3}}
 	if got := effectiveLUFS(q, false); got != "—" {
-		t.Fatalf("EQ senza livellamento con elaborazione: %q", got)
+		t.Fatalf("EQ without leveling through processing: %q", got)
 	}
 	q.ProcessedLoudness = &show.ProcessedLoudness{Key: q.ProcessingKey(), LUFS: -16}
 	if got := effectiveLUFS(q, false); got != "−19" {
-		t.Fatalf("elaborato: %q", got)
+		t.Fatalf("processed: %q", got)
 	}
 	q.EQ.GainsDB[0] = 4
 	if got := effectiveLUFS(q, false); got != "—" {
-		t.Fatalf("elaborazione cambiata: %q", got)
+		t.Fatalf("processing changed: %q", got)
 	}
 	q.EQ.Enabled = false
-	if got := effectiveLUFS(q, false); got != "−19,4" {
-		t.Fatalf("EQ spento: %q", got)
+	if got := effectiveLUFS(q, false); got != "−19.4" {
+		t.Fatalf("EQ off: %q", got)
 	}
 
-	q.Start = 1 // misura vecchia
+	q.Start = 1 // stale measurement
 	if got := effectiveLUFS(q, false); got != "—" {
-		t.Fatalf("non misurata: %q", got)
+		t.Fatalf("not measured: %q", got)
 	}
 }
 
@@ -98,9 +98,9 @@ func TestParsePercent(t *testing.T) {
 		}
 	}
 	if _, err := parsePercent("x"); err == nil {
-		t.Fatal("testo non numerico")
+		t.Fatal("non-numeric text")
 	}
-	if formatPercent(0.125) != "12,5" || formatPercent(1) != "100" {
+	if formatPercent(0.125) != "12.5" || formatPercent(1) != "100" {
 		t.Fatal(formatPercent(0.125), formatPercent(1))
 	}
 }

@@ -4,9 +4,9 @@ package main
 
 import "errors"
 
-// TODO(M0): Windows (EnumDisplayMonitors, SetWindowLongPtr, SetWindowPos) e
-// Linux/X11 (XRandR, _MOTIF_WM_HINTS, XMoveResizeWindow). Vedi specs/08-video.md.
-var errNotImplemented = errors.New("non ancora implementato su questo sistema")
+// TODO(M0): Windows (EnumDisplayMonitors, SetWindowLongPtr, SetWindowPos) and
+// Linux/X11 (XRandR, _MOTIF_WM_HINTS, XMoveResizeWindow). See specs/08-video.md.
+var errNotImplemented = errors.New("not implemented yet on this system")
 
 func listScreens() ([]screen, error)                   { return nil, errNotImplemented }
 func setBorderless(any, bool) error                    { return errNotImplemented }

@@ -11,12 +11,12 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 	"github.com/azzlabs/cue-blaster/internal/winctl"
 )
 
-// visualSection è la sezione "Immagine" dell'inspector (vedi
+// visualSection is the "Image" section of the inspector (see
 // specs/08-video.md).
 type visualSection struct {
 	p        *inspectorPanel
@@ -35,7 +35,7 @@ type visualSection struct {
 	fitVals  []string
 	root     fyne.CanvasObject
 
-	// Inquadratura e luminosità (vedi specs/08-video.md#inquadratura-e-luminosità).
+	// Framing and brightness (see specs/08-video.md#framing-and-brightness).
 	posX, posY, zoom *wheelEntry
 	resetFraming     *widget.Button
 	framingHint      fyne.CanvasObject
@@ -43,14 +43,14 @@ type visualSection struct {
 	brightEntry      *fieldEntry
 	brightDrag       time.Time
 
-	// Slideshow (vedi specs/08-video.md#slideshow-m11f).
+	// Slideshow (see specs/08-video.md#slideshow-m11f).
 	addSlides    *widget.Button
 	slideBox     *fyne.Container
 	slideDur     *fieldEntry
 	slideXf      *fieldEntry
 	slideLoop    *widget.Check
-	slideRefresh string // ultima cue di cui si è riletta la cartella
-	slideshows   bool   // la selezione è fatta solo di slideshow
+	slideRefresh string // last cue whose folder was reread
+	slideshows   bool   // the selection is made only of slideshows
 }
 
 func newVisualSection(p *inspectorPanel) *visualSection {
@@ -142,7 +142,7 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		e.onEscape = m.escapeFromField
 		return e
 	}
-	// Posizione e zoom: 1 % per scatto di rotella, 10 % con Maiuscole.
+	// Position and zoom: 1 % per wheel notch, 10 % with Shift.
 	wheel := func(lo, hi float64, set func(v float64) core.CueFields) *wheelEntry {
 		e := newWheelEntry(1, lo*100, hi*100, commitPercent(set))
 		e.onEscape = m.escapeFromField
@@ -200,7 +200,7 @@ func newVisualSection(p *inspectorPanel) *visualSection {
 		s.slideLoop,
 		hint(i18n.T("visual.slide_hint")),
 	)
-	if !winctl.Fades { // niente seconda vista: cambio via nero
+	if !winctl.Fades { // no second view: change through black
 		s.slideBox.Add(hint(i18n.T("visual.slide_black")))
 	}
 
@@ -232,7 +232,7 @@ func (s *visualSection) inputs() []fyne.Disableable {
 		s.slideLoop}
 }
 
-// entries sono i campi di testo della sezione.
+// entries are the section's text fields.
 func (s *visualSection) entries() []*fieldEntry {
 	return []*fieldEntry{s.duration, &s.posX.fieldEntry, &s.posY.fieldEntry, &s.zoom.fieldEntry, s.brightEntry,
 		s.slideDur, s.slideXf}
@@ -311,20 +311,20 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	} else {
 		s.file.Hide()
 	}
-	// Togliere l'immagine si può solo se resta l'audio.
+	// Removing the image is allowed only if the audio remains.
 	if slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return !q.HasAudioFile() }) {
 		s.remove.Hide()
 	} else {
 		s.remove.Show()
 	}
 
-	// Finestra di uscita.
+	// Output window.
 	outs := sh.Settings.VideoOutputs
 	s.outIDs = s.outIDs[:0]
 	var labels []string
 	for _, o := range outs {
 		if o.IsMirror() {
-			continue // le cue vanno sugli originali: lo specchio le ripete
+			continue // cues go to the originals: the mirror repeats them
 		}
 		s.outIDs = append(s.outIDs, o.ID)
 		labels = append(labels, o.Name)
@@ -346,7 +346,7 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 		}
 	}
 
-	// Adattamento.
+	// Fit.
 	if fit, same := common(withVisual, func(q *show.Cue) string {
 		if q.Visual.Fit == nil {
 			return ""
@@ -360,7 +360,7 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 
 	s.refreshFraming(withVisual, ids)
 
-	// Durata: solo per le immagini senza audio.
+	// Duration: only for images without audio.
 	if slices.ContainsFunc(withVisual, func(q *show.Cue) bool { return !q.ImageOnly() }) {
 		s.durBox.Hide()
 		return
@@ -383,8 +383,8 @@ func (s *visualSection) refresh(cues []*show.Cue, ids []string) {
 	}
 }
 
-// refreshSlides mostra i tempi dello slideshow (solo se la selezione è fatta
-// di slideshow) e, quando si seleziona uno slideshow, ne rilegge la cartella.
+// refreshSlides shows the slideshow timing (only if the selection is made
+// of slideshows) and, when a slideshow is selected, rereads its folder.
 func (s *visualSection) refreshSlides(cues []*show.Cue, ids []string) {
 	if len(cues) == 1 && cues[0].IsSlideshow() && s.slideRefresh != cues[0].ID {
 		id, c := cues[0].ID, s.p.m.core
@@ -416,8 +416,8 @@ func (s *visualSection) refreshSlides(cues []*show.Cue, ids []string) {
 	bindCheck(s.slideLoop, cues, func(q *show.Cue) bool { _, _, loop := q.Visual.SlideTiming(); return loop })
 }
 
-// refreshFraming mostra inquadratura effettiva (della cue o della finestra)
-// e luminosità.
+// refreshFraming shows the effective framing (the cue's or the window's)
+// and brightness.
 func (s *visualSection) refreshFraming(cues []*show.Cue, ids []string) {
 	sh := s.p.m.snap.Show
 	mixed := i18n.T("inspector.mixed")
@@ -449,7 +449,7 @@ func (s *visualSection) refreshFraming(cues []*show.Cue, ids []string) {
 	}
 }
 
-// framingPair mette affiancati i campi X e Y, con la loro lettera.
+// framingPair puts the X and Y fields side by side, with their letter.
 func framingPair(x, y fyne.CanvasObject) fyne.CanvasObject {
 	return container.NewGridWithColumns(2,
 		container.NewBorder(nil, nil, widget.NewLabel("X"), nil, x),

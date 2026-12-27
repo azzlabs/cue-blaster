@@ -2,52 +2,52 @@ package engine
 
 import "math"
 
-// Monitor legge una presa e ne somma l'audio a un'altra uscita, con un clock
-// diverso (vedi specs/03-motore-audio.md#sala-in-cuffia). Tiene il ring
-// buffer intorno a un riempimento obiettivo con un ricampionamento lineare
-// il cui rapporto viene corretto (entro ±0,5 %) sul riempimento medio. Se il
-// buffer si svuota o trabocca riparte dall'obiettivo con una breve
-// dissolvenza. Mix va chiamato da un solo thread (quello audio dell'uscita).
+// Monitor reads a tap and adds its audio to another output, with a different
+// clock (see specs/03-audio-engine.md#room-in-phones). It keeps the ring
+// buffer around a target fill with linear resampling
+// whose ratio is corrected (within ±0.5 %) on the average fill. If the
+// buffer underflows or overflows it restarts from the target with a short
+// fade. Mix must be called from a single thread (the output's audio thread).
 type Monitor struct {
 	tap  *Tap
-	rate int // frequenza dell'uscita che legge
+	rate int // sample rate of the output that reads
 
 	srcRate int
 	running bool
-	fill    float64 // riempimento medio (frame)
-	ratio   float64 // correzione corrente (1 = nessuna)
+	fill    float64 // average fill (frames)
+	ratio   float64 // current correction (1 = none)
 	frac    float64
 	a, b    [Channels]float32
 	gain    float64
-	target  float64 // guadagno verso cui va gain (0 o 1)
+	target  float64 // gain that gain moves toward (0 or 1)
 
-	// Statistiche (solo per test e diagnostica, lette dallo stesso thread o a
-	// monitor fermo).
+	// Statistics (for tests and diagnostics only, read from the same thread or with the
+	// monitor stopped).
 	Underruns int
 	Resets    int
 }
 
-// Parametri del monitor.
+// Monitor parameters.
 const (
 	monitorTargetSeconds = 0.040
 	monitorMaxCorrection = 0.005
-	monitorGain          = 0.01  // correzione per errore relativo di riempimento
-	monitorSmoothing     = 0.02  // peso di ogni lettura nella media del riempimento
-	monitorFadeSeconds   = 0.010 // dissolvenza di avvio e arresto
+	monitorGain          = 0.01  // correction per relative fill error
+	monitorSmoothing     = 0.02  // weight of each read in the fill average
+	monitorFadeSeconds   = 0.010 // start and stop fade
 )
 
-// NewMonitor crea un monitor sulla presa t per un'uscita a rate Hz e accende
-// la presa.
+// NewMonitor creates a monitor on tap t for an output at rate Hz and turns
+// the tap on.
 func NewMonitor(t *Tap, rate int) *Monitor {
 	t.SetActive(true)
 	return &Monitor{tap: t, rate: rate, ratio: 1}
 }
 
-// Close spegne la presa.
+// Close turns the tap off.
 func (m *Monitor) Close() { m.tap.SetActive(false) }
 
-// targetFrames è il riempimento obiettivo in frame della sorgente: almeno
-// 40 ms, ma abbastanza da coprire un blocco dello scrittore e uno del lettore.
+// targetFrames is the target fill in source frames: at least
+// 40 ms, but enough to cover one writer block and one reader block.
 func (m *Monitor) targetFrames(outFrames int) float64 {
 	src := float64(m.srcRate)
 	t := monitorTargetSeconds * src
@@ -63,7 +63,7 @@ func (m *Monitor) reset() {
 	m.Resets++
 }
 
-// Mix somma a buf (interleaved, Channels canali) l'audio della presa.
+// Mix adds the tap's audio to buf (interleaved, Channels channels).
 func (m *Monitor) Mix(buf []float32) {
 	frames := len(buf) / Channels
 	if frames == 0 {
@@ -119,8 +119,8 @@ func (m *Monitor) Mix(buf []float32) {
 			m.frac--
 			m.a = m.b
 			if !m.tap.readFrame(&m.b) {
-				// Buffer vuoto: si tiene l'ultimo valore sfumando, poi si
-				// riparte quando torna all'obiettivo.
+				// Buffer empty: hold the last value while fading, then
+				// restart when it is back at the target.
 				m.frac = 0
 				if m.target != 0 {
 					m.target = 0

@@ -11,25 +11,27 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Core è la parte del nucleo usata dal router.
+// Core is the part of the core used by the router.
 type Core interface {
 	Execute(core.Command) error
 	Snapshot() core.Snapshot
 }
 
-// Host è l'interfaccia dell'app: i comandi globali (gli stessi della
-// tastiera, con il loro comportamento) e la collezione attiva, che vive
-// nell'interfaccia. Può essere chiamato da qualsiasi goroutine.
+// Host is the app interface: the global commands (the same as the
+// keyboard, with their behavior) and the active collection, which lives
+// in the interface. It can be called from any goroutine.
 type Host interface {
 	Action(id string, value float64)
 	ActiveCollection() string
 	SelectCollection(id string)
 }
 
-// Comandi globali mappabili su MIDI (vedi specs/10-controllo-esterno.md#comandi-globali-midi).
-// Gli id dei pulsanti sono quelli delle scorciatoie da tastiera.
+// Global commands mappable to MIDI (see specs/10-external-control.md#global-midi-commands).
+// Button ids are those of the keyboard shortcuts.
 var GlobalActions = []string{
 	"go", "stop_all", "cut_all", "stop_audio", "stop_visual", "pause_all", "slide_prev", "slide_next",
 	"playhead_up", "playhead_down", "collection_prev", "collection_next",
@@ -37,22 +39,22 @@ var GlobalActions = []string{
 	FaderMaster, FaderPreview,
 }
 
-// Fader: un CC 0–127 sulla scala del fader dell'interfaccia.
+// Faders: a CC 0–127 on the interface fader scale.
 const (
 	FaderMaster  = "master_fader"
 	FaderPreview = "preview_fader"
 )
 
-// IsFader dice se l'azione è un fader.
+// IsFader reports whether the action is a fader.
 func IsFader(id string) bool { return id == FaderMaster || id == FaderPreview }
 
-// Scala dei fader: 0 = −∞, 127 = FaderMaxDB, con FaderMinDB appena sopra 0.
+// Fader scale: 0 = −∞, 127 = FaderMaxDB, with FaderMinDB just above 0.
 const (
 	FaderMinDB = -60.0
 	FaderMaxDB = 6.0
 )
 
-// FaderDB converte il valore di un CC nel volume (dB) del fader.
+// FaderDB converts a CC value into the fader volume (dB).
 func FaderDB(v int) float64 {
 	if v <= 0 {
 		return -120 // −∞
@@ -60,36 +62,36 @@ func FaderDB(v int) float64 {
 	return FaderMinDB + (FaderMaxDB-FaderMinDB)*float64(v)/127
 }
 
-// LogEntry è una riga del monitor.
+// LogEntry is a monitor row.
 type LogEntry struct {
 	Time   time.Time
-	Source string // "MIDI" o "OSC"
-	Text   string // il messaggio
-	Result string // l'azione eseguita, "nessuna corrispondenza" o l'errore
+	Source string // "MIDI" or "OSC"
+	Text   string // the message
+	Result string // the action executed, "no match" or the error
 }
 
 const logSize = 20
 
-// Router instrada i messaggi MIDI e OSC verso nucleo e interfaccia.
+// Router routes MIDI and OSC messages to the core and the interface.
 type Router struct {
 	core Core
 	host Host
 
 	mu       sync.Mutex
-	bindings map[string]show.MIDITrigger // azione globale → messaggio
+	bindings map[string]show.MIDITrigger // global action → message
 	learn    func(show.MIDITrigger)
-	ccOn     map[[2]int]bool // stato dei CC usati come pulsanti (canale, numero)
+	ccOn     map[[2]int]bool // state of the CCs used as buttons (channel, number)
 	log      []LogEntry
 	lastMIDI time.Time
 	lastOSC  time.Time
 }
 
-// NewRouter crea il router.
+// NewRouter creates the router.
 func NewRouter(c Core, h Host) *Router {
 	return &Router{core: c, host: h, bindings: map[string]show.MIDITrigger{}, ccOn: map[[2]int]bool{}}
 }
 
-// SetBindings sostituisce i comandi globali MIDI.
+// SetBindings replaces the global MIDI commands.
 func (r *Router) SetBindings(b map[string]show.MIDITrigger) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -99,7 +101,7 @@ func (r *Router) SetBindings(b map[string]show.MIDITrigger) {
 	}
 }
 
-// Bindings restituisce una copia dei comandi globali MIDI.
+// Bindings returns a copy of the global MIDI commands.
 func (r *Router) Bindings() map[string]show.MIDITrigger {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -110,15 +112,15 @@ func (r *Router) Bindings() map[string]show.MIDITrigger {
 	return out
 }
 
-// Learn fa sì che il prossimo messaggio MIDI (una pressione, o un CC
-// qualsiasi) vada a f invece di essere eseguito. nil annulla.
+// Learn makes the next MIDI message (a press, or any
+// CC) go to f instead of being executed. nil cancels.
 func (r *Router) Learn(f func(show.MIDITrigger)) {
 	r.mu.Lock()
 	r.learn = f
 	r.mu.Unlock()
 }
 
-// Log restituisce le ultime righe del monitor, dalla più recente.
+// Log returns the last monitor rows, most recent first.
 func (r *Router) Log() []LogEntry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -129,7 +131,7 @@ func (r *Router) Log() []LogEntry {
 	return out
 }
 
-// Activity restituisce l'ultimo messaggio ricevuto da MIDI e da OSC.
+// Activity returns the last message received from MIDI and from OSC.
 func (r *Router) Activity() (midi, osc time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -151,15 +153,16 @@ func (r *Router) addLog(source, text, result string) {
 	}
 }
 
-const noMatch = "nessuna corrispondenza"
+// errNoMatch: the message matches no command or cue.
+var errNoMatch = i18n.NewError("err.no_match")
 
 // ---------------------------------------------------------------- MIDI
 
-// HandleMIDI esegue un messaggio MIDI.
+// HandleMIDI executes a MIDI message.
 func (r *Router) HandleMIDI(m MIDIMessage) {
 	text := describeMessage(m)
 
-	// Pressione o rilascio (i fader usano il valore).
+	// Press or release (faders use the value).
 	press, release := false, false
 	switch m.Type {
 	case show.MIDINote:
@@ -181,7 +184,7 @@ func (r *Router) HandleMIDI(m MIDIMessage) {
 		r.learn = nil
 		r.mu.Unlock()
 		learn(m.Trigger())
-		r.addLog("MIDI", text, "Impara")
+		r.addLog("MIDI", text, i18n.T("ext.learn"))
 		return
 	}
 	var actions []string
@@ -192,7 +195,7 @@ func (r *Router) HandleMIDI(m MIDIMessage) {
 	}
 	r.mu.Unlock()
 
-	// I comandi globali hanno la precedenza sui trigger delle cue.
+	// Global commands take precedence over cue triggers.
 	if len(actions) > 0 {
 		var done []string
 		for _, id := range actions {
@@ -211,19 +214,19 @@ func (r *Router) HandleMIDI(m MIDIMessage) {
 		return
 	}
 	if !press && !release {
-		r.addLog("MIDI", text, noMatch)
+		r.addLog("MIDI", text, errNoMatch.Error())
 		return
 	}
 	ids, names := r.cueTriggers(m)
 	if len(ids) == 0 {
-		r.addLog("MIDI", text, noMatch)
+		r.addLog("MIDI", text, errNoMatch.Error())
 		return
 	}
 	err := r.core.Execute(core.TriggerCues{IDs: ids, Release: release})
 	r.addLog("MIDI", text, result(strings.Join(names, ", "), err))
 }
 
-// cueTriggers restituisce le cue (di tutte le collezioni) con il trigger m.
+// cueTriggers returns the cues (of all collections) with trigger m.
 func (r *Router) cueTriggers(m MIDIMessage) (ids, names []string) {
 	s := r.core.Snapshot()
 	for _, col := range s.Show.Collections {
@@ -239,14 +242,14 @@ func (r *Router) cueTriggers(m MIDIMessage) (ids, names []string) {
 
 func result(ok string, err error) string {
 	if err != nil {
-		return "errore: " + err.Error()
+		return i18n.T("msg.ctl_error") + err.Error()
 	}
 	return ok
 }
 
 // ---------------------------------------------------------------- OSC
 
-// HandleOSC esegue un messaggio OSC (vedi specs/10-controllo-esterno.md#indirizzi).
+// HandleOSC executes an OSC message (see specs/10-external-control.md#addresses).
 func (r *Router) HandleOSC(m OSCMessage) {
 	text := m.Address
 	for _, a := range m.Args {
@@ -255,13 +258,11 @@ func (r *Router) HandleOSC(m OSCMessage) {
 	res, err := r.osc(m)
 	switch {
 	case errors.Is(err, errNoMatch):
-		r.addLog("OSC", text, noMatch)
+		r.addLog("OSC", text, errNoMatch.Error())
 	default:
 		r.addLog("OSC", text, result(res, err))
 	}
 }
-
-var errNoMatch = errors.New(noMatch)
 
 func (r *Router) osc(m OSCMessage) (string, error) {
 	parts := strings.Split(strings.Trim(m.Address, "/"), "/")
@@ -309,25 +310,25 @@ func (r *Router) osc(m OSCMessage) (string, error) {
 			return "", err
 		}
 		r.host.SelectCollection(col.ID)
-		return "collezione " + col.Name, nil
+		return i18n.T("msg.ctl_collection") + col.Name, nil
 	case len(parts) == 1 && parts[0] == "master":
 		db, ok := argNumber(arg(0))
 		if !ok {
-			return "", errors.New("manca il volume (dB)")
+			return "", i18n.NewError("err.missing_volume")
 		}
-		return fmt.Sprintf("sala %.1f dB", db), r.core.Execute(core.SetMasterVolume{DB: clampDB(db)})
+		return i18n.T("msg.ctl_room", db), r.core.Execute(core.SetMasterVolume{DB: clampDB(db)})
 	case len(parts) == 2 && parts[0] == "preview" && parts[1] == "master":
 		db, ok := argNumber(arg(0))
 		if !ok {
-			return "", errors.New("manca il volume (dB)")
+			return "", i18n.NewError("err.missing_volume")
 		}
-		return fmt.Sprintf("cuffia %.1f dB", db), r.core.Execute(core.SetPreviewVolume{DB: clampDB(db)})
+		return i18n.T("msg.ctl_phones", db), r.core.Execute(core.SetPreviewVolume{DB: clampDB(db)})
 	case len(parts) == 2 && parts[0] == "preview" && parts[1] == "room":
 		on, ok := argBool(arg(0))
 		if !ok {
-			return "", errors.New("manca acceso/spento")
+			return "", i18n.NewError("err.missing_onoff")
 		}
-		return "sala in cuffia", r.core.Execute(core.SetPreviewRoom{On: on})
+		return i18n.T("msg.ctl_room_in_phones"), r.core.Execute(core.SetPreviewRoom{On: on})
 	case len(parts) == 3 && parts[0] == "cue":
 		return r.oscCue(r.host.ActiveCollection(), parts[1], parts[2], arg(0))
 	case len(parts) == 5 && parts[0] == "collection" && parts[2] == "cue":
@@ -369,18 +370,18 @@ func (r *Router) findCue(colID, number string) (*show.Cue, error) {
 	s := r.core.Snapshot()
 	col, _ := s.Show.Collection(colID)
 	if col == nil {
-		return nil, errors.New("nessuna collezione attiva")
+		return nil, i18n.NewError("err.no_active_collection")
 	}
 	for _, q := range col.Cues {
 		if q.Number == number {
 			return q, nil
 		}
 	}
-	return nil, fmt.Errorf("cue %q non trovata in %s", number, col.Name)
+	return nil, i18n.Errorf("err.cue_not_found_in", number, col.Name)
 }
 
-// findCollection trova una collezione per posizione (da 1) o per nome (senza
-// distinguere maiuscole e minuscole; "_" e "%20" valgono come spazi).
+// findCollection finds a collection by position (from 1) or by name
+// (case-insensitive; "_" and "%20" count as spaces).
 func (r *Router) findCollection(key string) (*show.Collection, error) {
 	key = unescape(key)
 	s := r.core.Snapshot()
@@ -392,7 +393,7 @@ func (r *Router) findCollection(key string) (*show.Collection, error) {
 			return col, nil
 		}
 	}
-	return nil, fmt.Errorf("collezione %q non trovata", key)
+	return nil, i18n.Errorf("err.collection_not_found", key)
 }
 
 func unescape(s string) string {
@@ -421,5 +422,5 @@ func clampDB(db float64) float64 {
 	return min(db, FaderMaxDB)
 }
 
-// Malformed registra nel monitor un pacchetto OSC scartato.
-func (r *Router) Malformed() { r.addLog("OSC", "(pacchetto)", "malformato, scartato") }
+// Malformed records a discarded OSC packet in the monitor.
+func (r *Router) Malformed() { r.addLog("OSC", i18n.T("msg.ctl_packet"), i18n.T("msg.ctl_malformed")) }

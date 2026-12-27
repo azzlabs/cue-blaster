@@ -12,25 +12,25 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-// Loudness e livellamento nella UI (vedi specs/06-dinamica-livellamento.md).
+// Loudness and leveling in the UI (see specs/06-dynamics-and-leveling.md).
 
-// Impostazioni dell'app.
+// App settings.
 const (
-	PrefLoudnessAuto   = "loudness.auto"           // analisi automatica delle cue aggiunte
-	PrefDefaultTarget  = "loudness.default_target" // target dei nuovi show
+	PrefLoudnessAuto   = "loudness.auto"           // automatic analysis of added cues
+	PrefDefaultTarget  = "loudness.default_target" // target of new shows
 	targetQuickChoices = "-23,-16,-14"
 )
 
-// DefaultTarget restituisce il target proposto ai nuovi show.
+// DefaultTarget returns the target suggested for new shows.
 func DefaultTarget(p fyne.Preferences) float64 {
 	return p.FloatWithFallback(PrefDefaultTarget, core.DefaultTargetLUFS)
 }
 
-// formatSigned scrive un numero con il segno tipografico (−3,5 / +2).
+// formatSigned writes a number with the typographic sign (−3.5 / +2).
 func formatSigned(v float64, decimals int, plus bool) string {
 	s := formatNumber(math.Abs(v), decimals)
 	switch {
@@ -42,7 +42,7 @@ func formatSigned(v float64, decimals int, plus bool) string {
 	return s
 }
 
-// ---------------------------------------------------------------- ambiti
+// ---------------------------------------------------------------- scopes
 
 type cueScope int
 
@@ -89,8 +89,8 @@ func (m *MainWindow) scopeLabels() []string {
 	}
 }
 
-// analyze mette in coda la misura delle cue dell'ambito (anche di quelle già
-// misurate: è una richiesta esplicita).
+// analyze queues the measurement of the scope's cues (including those already
+// measured: it is an explicit request).
 func (m *MainWindow) analyze(s cueScope) {
 	ids := m.scopeIDs(s)
 	if len(ids) == 0 {
@@ -100,7 +100,7 @@ func (m *MainWindow) analyze(s cueScope) {
 	m.exec(core.AnalyzeLoudness{IDs: ids, Force: true})
 }
 
-// levelDialog chiede l'ambito e livella.
+// levelDialog asks for the scope and levels.
 func (m *MainWindow) levelDialog() {
 	labels := m.scopeLabels()
 	radio := widget.NewRadioGroup(labels, nil)
@@ -138,7 +138,7 @@ func (m *MainWindow) levelDialog() {
 	d.Show()
 }
 
-// toggleAutoAnalyze accende o spegne l'analisi automatica (impostazione dell'app).
+// toggleAutoAnalyze turns automatic analysis on or off (app setting).
 func (m *MainWindow) toggleAutoAnalyze() {
 	on := !m.app.Preferences().BoolWithFallback(PrefLoudnessAuto, true)
 	m.app.Preferences().SetBool(PrefLoudnessAuto, on)
@@ -146,7 +146,7 @@ func (m *MainWindow) toggleAutoAnalyze() {
 	m.refreshMenu()
 }
 
-// ---------------------------------------------------------------- impostazioni dello show
+// ---------------------------------------------------------------- show settings
 
 func (m *MainWindow) showSettingsDialog() {
 	s := m.snap.Show.Settings
@@ -233,7 +233,7 @@ func (m *MainWindow) applyShowSettings(targetText, panicText, inText, outText st
 	if f == (core.ShowSettingsFields{}) || !m.exec(core.UpdateShowSettings{Fields: f}) || f.LoudnessTargetLUFS == nil {
 		return
 	}
-	// Il target nuovo non cambia da solo i guadagni già applicati.
+	// The new target does not change the gains already applied by itself.
 	var leveled []string
 	for _, col := range m.snap.Show.Collections {
 		for _, q := range col.Cues {
@@ -255,7 +255,7 @@ func (m *MainWindow) applyShowSettings(targetText, panicText, inText, outText st
 
 // ---------------------------------------------------------------- inspector
 
-// loudnessText descrive la misura delle cue per l'inspector.
+// loudnessText describes the cues' measurement for the inspector.
 func (m *MainWindow) loudnessText(cues []*show.Cue) string {
 	if len(cues) > 1 {
 		n, busy := 0, 0
@@ -293,7 +293,7 @@ func (m *MainWindow) loudnessText(cues []*show.Cue) string {
 	return s
 }
 
-// levelText descrive il guadagno di livellamento.
+// levelText describes the leveling gain.
 func (m *MainWindow) levelText(cues []*show.Cue) string {
 	key := func(q *show.Cue) string {
 		if q.LevelGainDB == nil {
@@ -308,8 +308,8 @@ func (m *MainWindow) levelText(cues []*show.Cue) string {
 	case v == "":
 		return i18n.T("loudness.not_leveled")
 	}
-	// Con EQ o compressore il livellamento vale per l'elaborazione con cui è
-	// stato fatto.
+	// With EQ or compressor, leveling applies to the processing it was
+	// done with.
 	if slices.ContainsFunc(cues, func(q *show.Cue) bool {
 		k := q.ProcessingKey()
 		return k != "" && (q.ProcessedLoudness == nil || q.ProcessedLoudness.Key != k)

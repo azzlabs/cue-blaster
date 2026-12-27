@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// Il test gira solo dove libVLC è installata (in CI di solito no).
+// The test runs only where libVLC is installed (usually not in CI).
 func TestLoad(t *testing.T) {
 	l, err := Load()
 	if errors.Is(err, ErrNotFound) {
@@ -21,27 +21,27 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	if l.Version == "" || l.Path == "" {
-		t.Fatalf("versione/percorso: %+v", l)
+		t.Fatalf("version/path: %+v", l)
 	}
 	p, err := l.NewPlayer()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.State() != StateNothing || p.Time() != -1 {
-		t.Fatalf("player nuovo: %v %v", p.State(), p.Time())
+		t.Fatalf("new player: %v %v", p.State(), p.Time())
 	}
 	p.SetFit("cover", 1920, 1080)
 	p.SetBrightness(0.5)
 	p.Release()
-	t.Logf("libVLC %s da %s", l.Version, l.Path)
+	t.Logf("libVLC %s from %s", l.Version, l.Path)
 }
 
-// TestExtract estrae l'audio dei video indicati da CUEBLASTER_TEST_VIDEOS
-// (separati da ":"), se ci sono.
+// TestExtract extracts the audio of the videos given by CUEBLASTER_TEST_VIDEOS
+// (separated by ":"), if any.
 func TestExtract(t *testing.T) {
 	list := os.Getenv("CUEBLASTER_TEST_VIDEOS")
 	if list == "" {
-		t.Skip("CUEBLASTER_TEST_VIDEOS non impostata")
+		t.Skip("CUEBLASTER_TEST_VIDEOS not set")
 	}
 	l, err := Load()
 	if err != nil {
@@ -57,13 +57,13 @@ func TestExtract(t *testing.T) {
 		if fi != nil {
 			size = fi.Size()
 		}
-		t.Logf("%s: %+v err=%v in %v, progress %.2f, wav %d byte", filepath.Base(src), in, err, time.Since(t0), last, size)
+		t.Logf("%s: %+v err=%v in %v, progress %.2f, wav %d bytes", filepath.Base(src), in, err, time.Since(t0), last, size)
 	}
 }
 
-// Con i parametri di fadeParams il filtro "adjust" (stessa aritmetica
-// intera di libVLC 3) scala la luma attorno al nero video (16) senza
-// tagliare le ombre; a 0 è nero pieno.
+// With the fadeParams parameters the "adjust" filter (same integer arithmetic
+// as libVLC 3) scales the luma around video black (16) without
+// clipping the shadows; at 0 it is full black.
 func TestFadeParams(t *testing.T) {
 	for _, k := range []float64{1, 0.75, 0.5, 0.2, 0.05, 0} {
 		c, b, s := fadeParams(k)
@@ -77,11 +77,11 @@ func TestFadeParams(t *testing.T) {
 				want = 0
 			}
 			if math.Abs(float64(got)-want) > 2 {
-				t.Fatalf("k=%v Y=%d: %d, atteso %.1f", k, y, got, want)
+				t.Fatalf("k=%v Y=%d: %d, want %.1f", k, y, got, want)
 			}
 		}
 		if s != float32(k) {
-			t.Fatalf("saturazione %v", s)
+			t.Fatalf("saturation %v", s)
 		}
 	}
 }

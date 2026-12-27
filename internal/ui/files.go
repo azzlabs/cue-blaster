@@ -16,8 +16,8 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/decode"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
 const (
@@ -51,7 +51,7 @@ func (m *MainWindow) openShowDialog() {
 
 func (m *MainWindow) openPath(path string) { m.openPathThen(path, nil) }
 
-// openPathThen apre uno show e poi esegue then (anche se l'apertura non riesce).
+// openPathThen opens a show and then runs then (even if opening fails).
 func (m *MainWindow) openPathThen(path string, then func()) {
 	open := func(recover bool) {
 		if m.exec(core.OpenShow{Path: path, Recover: recover}) {
@@ -70,7 +70,7 @@ func (m *MainWindow) openPathThen(path string, then func()) {
 	open(false)
 }
 
-// askRecover propone il salvataggio di recupero trovato all'apertura.
+// askRecover offers the recovery save found when opening.
 func (m *MainWindow) askRecover(name, auto string, then func(recover bool)) {
 	when := ""
 	if info, err := os.Stat(auto); err == nil {
@@ -82,8 +82,8 @@ func (m *MainWindow) askRecover(name, auto string, then func(recover bool)) {
 	d.Show()
 }
 
-// CheckUntitledRecovery propone il recupero dello show senza titolo rimasto
-// da una sessione chiusa male (all'avvio senza file da aprire).
+// CheckUntitledRecovery offers to recover the untitled show left over
+// from a session that did not close cleanly (at startup with no file to open).
 func (m *MainWindow) CheckUntitledRecovery() { m.checkUntitledRecoveryThen(nil) }
 
 func (m *MainWindow) checkUntitledRecoveryThen(then func()) {
@@ -108,7 +108,7 @@ func (m *MainWindow) checkUntitledRecoveryThen(then func()) {
 	})
 }
 
-// save salva sul percorso corrente (o chiede dove); poi esegue then.
+// save saves to the current path (or asks where); then runs then.
 func (m *MainWindow) save(then func()) {
 	err := m.core.Execute(core.SaveShow{})
 	switch {
@@ -131,13 +131,13 @@ func (m *MainWindow) saveAs(then func()) {
 		}
 		path := w.URI().Path()
 		_ = w.Close()
-		// Il dialog crea un file vuoto: lo sostituisce il salvataggio atomico.
+		// The dialog creates an empty file: the atomic save replaces it.
 		if err := m.core.Execute(core.SaveShow{Path: path}); err != nil {
 			dialog.ShowError(err, m.win)
 			return
 		}
 		if !strings.EqualFold(filepath.Ext(path), show.Extension) {
-			_ = os.Remove(path) // il file vuoto senza estensione
+			_ = os.Remove(path) // the empty file without extension
 		}
 		saved := m.core.Snapshot().Path
 		m.addRecent(saved)
@@ -156,7 +156,7 @@ func (m *MainWindow) saveAs(then func()) {
 	d.Show()
 }
 
-// askSaveThen esegue next, chiedendo prima se salvare le modifiche.
+// askSaveThen runs next, first asking whether to save the changes.
 func (m *MainWindow) askSaveThen(next func()) {
 	if !m.snap.Dirty {
 		next()
@@ -204,7 +204,7 @@ func (m *MainWindow) addFolderDialog() {
 	d.Show()
 }
 
-// addSlideshowDialog sceglie una cartella e ne fa una cue slideshow (vedi
+// addSlideshowDialog picks a folder and makes it a slideshow cue (see
 // specs/08-video.md#slideshow-m11f).
 func (m *MainWindow) addSlideshowDialog() {
 	m.slideshowFolderDialog(func(dir string) {
@@ -214,7 +214,7 @@ func (m *MainWindow) addSlideshowDialog() {
 	})
 }
 
-// slideshowFolderDialog chiede la cartella di uno slideshow.
+// slideshowFolderDialog asks for the folder of a slideshow.
 func (m *MainWindow) slideshowFolderDialog(done func(dir string)) {
 	d := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
 		if err != nil || u == nil {
@@ -227,10 +227,10 @@ func (m *MainWindow) slideshowFolderDialog(done func(dir string)) {
 	d.Show()
 }
 
-// ---------------------------------------------------------------- preferenze
+// ---------------------------------------------------------------- preferences
 
-// prepareFileDialog apre il dialogo grande (quasi tutta la finestra: quello
-// di Fyne non si ridimensiona a mano) nell'ultima cartella usata.
+// prepareFileDialog opens the large dialog (almost the whole window: Fyne's
+// cannot be resized by hand) in the last folder used.
 func (m *MainWindow) prepareFileDialog(d *dialog.FileDialog) {
 	ws := m.win.Canvas().Size()
 	d.Resize(fyne.NewSize(max(ws.Width*0.9, 640), max(ws.Height*0.9, 480)))
@@ -268,7 +268,7 @@ func (m *MainWindow) addRecent(path string) {
 	m.refreshMenu()
 }
 
-// replaceFileDialog sceglie un nuovo file audio per le cue ids.
+// replaceFileDialog picks a new audio file for cues ids.
 func (m *MainWindow) replaceFileDialog(ids []string) {
 	d := dialog.NewFileOpen(func(r fyne.URIReadCloser, err error) {
 		if err != nil || r == nil {
@@ -287,9 +287,9 @@ func (m *MainWindow) replaceFileDialog(ids []string) {
 	d.Show()
 }
 
-// ---------------------------------------------------------------- file mancanti
+// ---------------------------------------------------------------- missing files
 
-// relinkDialog sceglie la cartella in cui cercare i file mancanti.
+// relinkDialog picks the folder in which to look for the missing files.
 func (m *MainWindow) relinkDialog() {
 	d := dialog.NewFolderOpen(func(u fyne.ListableURI, err error) {
 		if err != nil || u == nil {
@@ -302,8 +302,8 @@ func (m *MainWindow) relinkDialog() {
 	d.Show()
 }
 
-// checkMissing, dopo l'apertura di uno show, propone di cercare i file che
-// non si trovano.
+// checkMissing, after opening a show, offers to look for the files that
+// cannot be found.
 func (m *MainWindow) checkMissing() {
 	n := len(m.core.MissingFiles())
 	if n == 0 {
@@ -319,8 +319,8 @@ func (m *MainWindow) checkMissing() {
 	d.Show()
 }
 
-// offerRelinkIn propone, dopo aver ricollegato a mano un file mancante, di
-// cercare gli altri nella stessa cartella.
+// offerRelinkIn offers, after relinking a missing file by hand, to
+// look for the others in the same folder.
 func (m *MainWindow) offerRelinkIn(dir string) {
 	n := len(m.core.MissingFiles())
 	if n == 0 {
@@ -336,9 +336,9 @@ func (m *MainWindow) offerRelinkIn(dir string) {
 	d.Show()
 }
 
-// visualFileDialog sceglie un visivo per le cue ids: un'immagine da
-// aggiungere alle cue audio, un'immagine o un video per sostituire quello
-// delle altre (un video non può avere anche un file audio).
+// visualFileDialog picks a visual for cues ids: an image to
+// add to audio cues, an image or a video to replace that
+// of the others (a video cannot also have an audio file).
 func (m *MainWindow) visualFileDialog(ids []string) {
 	exts := show.ImageExtensions()
 	if !slices.ContainsFunc(ids, func(id string) bool {

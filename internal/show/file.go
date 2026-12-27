@@ -2,24 +2,24 @@ package show
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Extension è l'estensione dei file di show.
+// Extension is the extension of show files.
 const Extension = ".cueshow"
 
-// ErrTooNew indica un file scritto da una versione più recente dell'app.
-var ErrTooNew = errors.New("file creato da una versione più recente di Cue Blaster")
+// ErrTooNew reports a file written by a newer version of the app.
+var ErrTooNew = i18n.NewError("err.show_too_new")
 
-// migrations[v] porta un documento dalla versione v alla v+1. Lavora sul JSON
-// generico, così le vecchie strutture non servono più nel codice.
+// migrations[v] brings a document from version v to v+1. It works on generic
+// JSON, so the old structures are no longer needed in the code.
 var migrations = map[int]func(doc map[string]any) error{}
 
-// Load legge uno show da file, applicando le migrazioni del formato.
+// Load reads a show from a file, applying the format migrations.
 func Load(path string) (*Show, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -28,19 +28,19 @@ func Load(path string) (*Show, error) {
 	return Parse(data)
 }
 
-// Parse decodifica uno show.
+// Parse decodes a show.
 func Parse(data []byte) (*Show, error) {
 	var head struct {
 		Version int `json:"version"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
-		return nil, fmt.Errorf("file di show non valido: %w", err)
+		return nil, i18n.Errorf("err.show_invalid", err)
 	}
 	if head.Version > FormatVersion {
-		return nil, fmt.Errorf("%w (formato %d, supportato fino a %d)", ErrTooNew, head.Version, FormatVersion)
+		return nil, i18n.Errorf("err.show_format", ErrTooNew, head.Version, FormatVersion)
 	}
 	if head.Version < 1 {
-		return nil, fmt.Errorf("file di show non valido: versione %d", head.Version)
+		return nil, i18n.Errorf("err.show_version", head.Version)
 	}
 	if head.Version < FormatVersion {
 		var doc map[string]any
@@ -50,10 +50,10 @@ func Parse(data []byte) (*Show, error) {
 		for v := head.Version; v < FormatVersion; v++ {
 			m, ok := migrations[v]
 			if !ok {
-				return nil, fmt.Errorf("migrazione dal formato %d mancante", v)
+				return nil, i18n.Errorf("err.show_migration_missing", v)
 			}
 			if err := m(doc); err != nil {
-				return nil, fmt.Errorf("migrazione dal formato %d: %w", v, err)
+				return nil, i18n.Errorf("err.show_migration", v, err)
 			}
 		}
 		doc["version"] = FormatVersion
@@ -65,14 +65,14 @@ func Parse(data []byte) (*Show, error) {
 	}
 	var s Show
 	if err := json.Unmarshal(data, &s); err != nil {
-		return nil, fmt.Errorf("file di show non valido: %w", err)
+		return nil, i18n.Errorf("err.show_invalid", err)
 	}
 	s.normalize()
 	return &s, nil
 }
 
-// normalize completa i campi mancanti, così il resto del codice non deve
-// controllare i nil.
+// normalize fills in the missing fields, so the rest of the code does not have to
+// check for nil.
 func (s *Show) normalize() {
 	if s.ID == "" {
 		s.ID = NewID()
@@ -125,8 +125,8 @@ func (s *Show) normalize() {
 	}
 }
 
-// Save scrive lo show in modo atomico (file temporaneo + rinomina). I
-// percorsi dei media dentro la cartella dello show diventano relativi.
+// Save writes the show atomically (temporary file + rename). Media
+// paths inside the show folder become relative.
 func Save(s *Show, path string) error {
 	out := s.Clone()
 	out.Version = FormatVersion
@@ -159,13 +159,13 @@ func Save(s *Show, path string) error {
 	return os.Rename(tmp, path)
 }
 
-// ---------------------------------------------------------------- percorsi
+// ---------------------------------------------------------------- paths
 
-// Nel file i percorsi usano sempre "/" e sono relativi alla cartella dello
-// show quando il media è al suo interno, altrimenti assoluti.
+// In the file, paths always use "/" and are relative to the show folder
+// when the media is inside it, otherwise absolute.
 
-// ResolvePath trasforma un percorso del file in un percorso assoluto del
-// sistema. showDir vuoto (show mai salvato) lascia i percorsi invariati.
+// ResolvePath turns a path from the file into an absolute system
+// path. An empty showDir (show never saved) leaves paths unchanged.
 func ResolvePath(showDir, p string) string {
 	if p == "" {
 		return ""
@@ -177,7 +177,7 @@ func ResolvePath(showDir, p string) string {
 	return filepath.Join(showDir, native)
 }
 
-// StorePath trasforma un percorso assoluto nella forma da salvare.
+// StorePath turns an absolute path into the form to save.
 func StorePath(showDir, abs string) string {
 	if showDir != "" {
 		if rel, err := filepath.Rel(showDir, abs); err == nil && !strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel) {
@@ -191,9 +191,9 @@ func isWindowsAbs(p string) bool {
 	return len(p) >= 3 && p[1] == ':' && (p[2] == '/' || p[2] == '\\')
 }
 
-// MakeAbsolute risolve tutti i percorsi rispetto a showDir, nella forma
-// nativa del sistema: in memoria un percorso aperto da file deve essere
-// uguale a quello aggiunto dal dialog (su Windows con "\", non "/").
+// MakeAbsolute resolves all paths against showDir, in the system's native
+// form: in memory a path opened from a file must be
+// equal to one added from the dialog (on Windows with "\", not "/").
 func (s *Show) MakeAbsolute(showDir string) {
 	s.eachPath(func(p string) string { return ResolvePath(showDir, p) })
 }

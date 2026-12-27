@@ -11,35 +11,35 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/mediacache"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-// Cache dei media: l'audio estratto dai video (vedi
-// specs/08-video.md#audio-dei-video). Il limite è una preferenza dell'app.
+// Media cache: the audio extracted from videos (see
+// specs/08-video.md#video-audio). The limit is an app preference.
 
 const prefCacheLimitGB = "media.cache_limit_gb"
 
-// cacheLimits sono i limiti proposti (GB).
+// cacheLimits are the suggested limits (GB).
 var cacheLimits = []int{1, 2, 5, 10, 20, 50}
 
-// openMediaCache apre la cache nella cartella di cache dell'utente.
+// openMediaCache opens the cache in the user's cache folder.
 func (m *MainWindow) openMediaCache() {
 	dir, err := mediacache.DefaultDir()
 	if err != nil {
-		slog.Warn("cache dei media", "err", err)
+		slog.Warn("media cache", "err", err)
 		return
 	}
 	gb := m.app.Preferences().IntWithFallback(prefCacheLimitGB, int(mediacache.DefaultLimit>>30))
 	mc, err := mediacache.Open(dir, int64(gb)<<30)
 	if err != nil {
-		slog.Warn("cache dei media", "dir", dir, "err", err)
+		slog.Warn("media cache", "dir", dir, "err", err)
 		return
 	}
 	m.core.SetMediaCache(mc)
 }
 
-// mediaCacheDialog mostra spazio occupato e limite della cache, e la svuota.
+// mediaCacheDialog shows space used and limit of the cache, and empties it.
 func (m *MainWindow) mediaCacheDialog() {
 	mc := m.core.MediaCache()
 	if mc == nil {
@@ -92,7 +92,7 @@ func (m *MainWindow) mediaCacheDialog() {
 	d.Show()
 }
 
-// formatBytes scrive una dimensione in MB o GB.
+// formatBytes writes a size in MB or GB.
 func formatBytes(n int64) string {
 	if n >= 1<<30 {
 		return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))

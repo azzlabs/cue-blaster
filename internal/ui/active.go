@@ -12,10 +12,10 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/core"
 	"github.com/azzlabs/cue-blaster/internal/engine"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// activePanel elenca le cue in riproduzione, da qualsiasi collezione.
+// activePanel lists the playing cues, from any collection.
 type activePanel struct {
 	m           *MainWindow
 	box         *fyne.Container
@@ -50,12 +50,12 @@ func (p *activePanel) object() fyne.CanvasObject { return p.root }
 
 func (p *activePanel) refresh() {}
 
-// rowKey distingue la voce in sala e quella in cuffia della stessa cue (e
-// uno slideshow con i pulsanti a mano da uno senza, es. cartella mancante).
+// rowKey tells apart the room voice and the phones voice of the same cue (and
+// a slideshow with the manual buttons from one without, e.g. missing folder).
 func rowKey(a core.ActiveCue) string {
 	switch {
 	case a.Preview:
-		return a.CueID + "|cuffia"
+		return a.CueID + "|phones"
 	case a.Slideshow:
 		return a.CueID + "|slide"
 	}
@@ -82,8 +82,8 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 	r.pause.Importance, stop.Importance, cut.Importance = widget.LowImportance, widget.LowImportance, widget.LowImportance
 	buttons := []fyne.CanvasObject{fixedWidth(120, r.state)}
 	if a.Slideshow && !pv {
-		// Avanti e indietro a mano: mettono in pausa; la pausa riprende
-		// lo scorrimento automatico (vedi specs/08-video.md#slideshow-m11f).
+		// Manual forward and back: they pause; pause resumes
+		// the automatic advance (see specs/08-video.md#slideshow-m11f).
 		prev := widget.NewButtonWithIcon("", theme.MediaSkipPreviousIcon(), func() { p.m.exec(core.StepSlideshow{ID: id, Delta: -1}) })
 		next := widget.NewButtonWithIcon("", theme.MediaSkipNextIcon(), func() { p.m.exec(core.StepSlideshow{ID: id, Delta: 1}) })
 		prev.Importance, next.Importance = widget.LowImportance, widget.LowImportance
@@ -101,7 +101,7 @@ func (p *activePanel) newRow(a core.ActiveCue) *activeRow {
 	return r
 }
 
-// update allinea le righe alle cue attive e ne aggiorna avanzamento e meter.
+// update aligns the rows with the active cues and updates their progress and meters.
 func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 	ids := make([]string, len(live))
 	for i, a := range live {
@@ -151,7 +151,7 @@ func (p *activePanel) update(live []core.ActiveCue, now time.Time) {
 	}
 }
 
-// compMeterMaxDB è il fondo scala del meter di riduzione del compressore.
+// compMeterMaxDB is the full scale of the compressor reduction meter.
 const compMeterMaxDB = 20.0
 
 func stateLabel(s engine.VoiceState, loop bool) string {

@@ -1,238 +1,238 @@
-# 08 — Immagini, video e finestre di uscita
+# 08 — Images, video and output windows
 
-Ultimo incremento della v1 ([M8](07-roadmap.md#m8--immagini-video-e-finestre-di-uscita)), ma il modello dati e l'architettura lo prevedono da subito.
+Last increment of v1 ([M8](07-roadmap.md#m8--images-video-and-output-windows)), but the data model and the architecture account for it from the start.
 
-Immagini e video sono cue come le altre: stanno nelle collezioni, partono con click o GO, hanno fade, taglio rapido, concatenazione e stop. In più hanno una **finestra di uscita video** su cui vengono mostrati.
+Images and videos are cues like the others: they live in collections, start with a click or GO, have fades, quick trim, chaining and stop. In addition they have a **video output window** on which they are shown.
 
-## Tipi di cue
+## Cue types
 
-Una cue ha fino a due media (vedi [02](02-modello-dati.md#cue)): un **audio** e un **visivo**.
+A cue has up to two media (see [02](02-data-model.md#cue)): an **audio** and a **visual**.
 
-| Audio         | Visivo  | Tipo di cue        | Durata della cue                                                                  |
+| Audio         | Visual  | Cue type           | Cue duration                                                                      |
 | ------------- | ------- | ------------------ | --------------------------------------------------------------------------------- |
-| file audio    | —       | **audio**          | Quella del file (tagliata da inizio/fine)                                         |
-| —             | video   | **video**          | Quella del video (tagliata). L'audio del video, se presente, è la traccia audio della cue |
-| —             | immagine | **immagine**      | `image_duration` secondi, oppure **finché non viene fermata** (`null`)            |
-| file audio    | immagine | **immagine + audio** | Quella della traccia audio: l'immagine resta per tutta la durata, con gli stessi punti e fade |
-| —             | slideshow | **slideshow**    | `slide_count × slide_duration` se non va in loop, altrimenti **finché non viene fermata** (vedi [Slideshow](#slideshow-m11f)) |
-| file audio    | slideshow | **slideshow + audio** | Quella della traccia audio: le immagini scorrono col loro tempo sopra la musica |
-| file audio    | video   | ⏭ Fase 2           | (audio esterno su un video, es. musica su un video muto)                          |
+| audio file    | —       | **audio**          | That of the file (trimmed by start/end)                                           |
+| —             | video   | **video**          | That of the video (trimmed). The video's audio, if any, is the cue's audio track  |
+| —             | image   | **image**          | `image_duration` seconds, or **until stopped** (`null`)                           |
+| audio file    | image   | **image + audio**  | That of the audio track: the image stays for the whole duration, with the same points and fades |
+| —             | slideshow | **slideshow**    | `slide_count × slide_duration` if it does not loop, otherwise **until stopped** (see [Slideshow](#slideshow-m11f)) |
+| audio file    | slideshow | **slideshow + audio** | That of the audio track: the images run on their own timing over the music |
+| audio file    | video   | ⏭ Phase 2          | (external audio on a video, e.g. music on a silent video)                         |
 
-Conseguenze:
+Consequences:
 
-- con immagini a durata fissa e concatenazione `after` si ottiene uno slideshow con cambio via nero; la cue **slideshow** (M11f) fa lo stesso da una cartella, in una sola cue, con dissolvenza incrociata;
-- volume, livellamento, compressore e meter valgono per la traccia audio della cue, qualunque sia la sua origine (file audio o audio del video);
-- il taglio rapido si applica alla cue: per una cue video taglia insieme immagine e audio.
+- with fixed-duration images and `after` chaining you get a slideshow with change through black; the **slideshow** cue (M11f) does the same from a folder, in a single cue, with crossfade;
+- volume, leveling, compressor and meters apply to the cue's audio track, whatever its origin (audio file or video audio);
+- quick trim applies to the cue: for a video cue it trims picture and audio together.
 
-## Formati
+## Formats
 
-- **Video**: tutti i formati che libVLC 3 legge (MP4/H.264/H.265, MOV/ProRes, MKV, WebM/VP9…), con decodifica hardware dove disponibile.
-- **Immagini**: PNG, JPEG, WebP, BMP, GIF (primo fotogramma).
+- **Video**: all formats libVLC 3 reads (MP4/H.264/H.265, MOV/ProRes, MKV, WebM/VP9…), with hardware decoding where available.
+- **Images**: PNG, JPEG, WebP, BMP, GIF (first frame).
 
-## Motore video: libVLC
+## Video engine: libVLC
 
-- **libVLC 3.0.x caricata a runtime**, non collegata in compilazione: binding minimali propri in `internal/video/vlc`, con `github.com/ebitengine/purego` (`dlopen`/`LoadLibrary` senza cgo aggiuntivo). Servono poche decine di funzioni (istanza, media, media player, drawable, adjust, eventi, stream output).
-- Ricerca della libreria all'avvio, nell'ordine: cartella del pacchetto dell'app (`.app/Contents/Frameworks`, cartella dell'exe), variabile `CUEBLASTER_LIBVLC`, percorsi di sistema (`/Applications/VLC.app/Contents/MacOS/lib`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`). I plugin si indicano con `VLC_PLUGIN_PATH` dove serve.
-- Se libVLC **non viene trovata** o ha una versione diversa da 3.0.x: l'app funziona normalmente per l'audio; le cue visive sono segnate come non disponibili, il pannello "Uscite video" spiega cosa installare, la barra di stato mostra "Video non disponibile". Lo show si apre e si salva senza perdere le cue visive.
-- Un `MediaPlayer` libVLC per ogni finestra di uscita, che disegna nella finestra tramite il suo **handle nativo** (`SetNSObject` su macOS, `SetHWND` su Windows, `SetXWindow` su Linux/X11). Fyne ≥ 2.5 espone l'handle con `driver.NativeWindow.RunNative`.
-- libVLC **non suona l'audio**: i media vengono aperti con `:no-audio`. Tutto l'audio passa dal nostro motore, quindi master, limiter, panico e meter valgono per tutto.
-- Input di mouse e tastiera di libVLC disattivati (`SetMouseInput(false)`, `SetKeyInput(false)`): gli eventi li gestisce la finestra Fyne.
-- Le immagini sono riprodotte da libVLC come media con `:image-duration=-1`: la durata la governa il player, non VLC.
+- **libVLC 3.0.x loaded at runtime**, not linked at build time: our own minimal bindings in `internal/video/vlc`, with `github.com/ebitengine/purego` (`dlopen`/`LoadLibrary` without additional cgo). A few dozen functions are needed (instance, media, media player, drawable, adjust, events, stream output).
+- Library lookup at startup, in order: the app package folder (`.app/Contents/Frameworks`, the exe folder), the `CUEBLASTER_LIBVLC` variable, system paths (`/Applications/VLC.app/Contents/MacOS/lib`, `C:\Program Files\VideoLAN\VLC`, `libvlc.so.5`). Plugins are pointed to with `VLC_PLUGIN_PATH` where needed.
+- If libVLC is **not found** or has a version other than 3.0.x: the app works normally for audio; visual cues are marked as unavailable, the "Video outputs" panel explains what to install, the status bar shows "Video unavailable". The show opens and saves without losing the visual cues.
+- One libVLC `MediaPlayer` per output window, drawing into the window through its **native handle** (`SetNSObject` on macOS, `SetHWND` on Windows, `SetXWindow` on Linux/X11). Fyne ≥ 2.5 exposes the handle with `driver.NativeWindow.RunNative`.
+- libVLC **does not play audio**: media are opened with `:no-audio`. All audio goes through our engine, so master, limiter, panic and meters apply to everything.
+- libVLC mouse and keyboard input disabled (`SetMouseInput(false)`, `SetKeyInput(false)`): events are handled by the Fyne window.
+- Images are played by libVLC as media with `:image-duration=-1`: duration is governed by the player, not by VLC.
 
-### Audio dei video
+### Video audio
 
-1. Quando si aggiunge una cue video, in background l'audio viene **estratto** da libVLC (stream output `#transcode{acodec=s16l}:std{mux=wav,…}`, più veloce del tempo reale) in un file WAV nella **cache dei media**, nella cartella di cache dell'utente (`<UserCacheDir>/cue-blaster/media/<hash>.wav`).
-2. Chiave della cache: percorso assoluto, dimensione e data del file. Limite della cache configurabile (default 5 GB, i file usati meno di recente vengono eliminati); limite e "Svuota" in **Video → Cache dei media…** (svuotando si tiene l'audio dei video dello show aperto).
-3. Il file estratto è trattato come un normale file audio: pre-roll, analisi loudness, forma d'onda.
-4. Finché l'estrazione non è finita, la cue mostra l'avanzamento. Se viene avviata comunque, parte il video muto e un avviso.
-5. Un video **senza audio**, o una cue con "Usa l'audio del video" spento, suona una traccia silenziosa lunga quanto il video (tagliato): fade, stop e concatenazione restano quelli delle altre cue. Volume, livellamento e compressore valgono solo con l'audio del video.
+1. When a video cue is added, the audio is **extracted** in the background by libVLC (stream output `#transcode{acodec=s16l}:std{mux=wav,…}`, faster than real time) into a WAV file in the **media cache**, in the user's cache folder (`<UserCacheDir>/cue-blaster/media/<hash>.wav`).
+2. Cache key: absolute path, size and date of the file. Configurable cache limit (default 5 GB, the least recently used files are deleted); limit and "Clear" in **Video → Media cache…** (clearing keeps the video audio of the open show).
+3. The extracted file is treated as a normal audio file: pre-roll, loudness analysis, waveform.
+4. Until the extraction is finished, the cue shows the progress. If it is started anyway, the video starts silent with a warning.
+5. A video **without audio**, or a cue with "Use the video's audio" off, plays a silent track as long as the (trimmed) video: fades, stop and chaining stay the same as for other cues. Volume, leveling and compressor apply only with the video's audio.
 
-### Sincronizzazione
+### Synchronization
 
-- All'avvio di una cue video, audio (motore) e video (libVLC) partono insieme. Il video viene **pre-caricato e messo in pausa** sul primo fotogramma del punto di inizio, così il GO deve solo sbloccarlo.
-- Riferimento: il **clock del motore audio**, cioè la posizione della voce corretta per la latenza di uscita del dispositivo.
-- Ogni 500 ms il player confronta la posizione del video (`MediaPlayer.MediaTime`) con quella dell'audio:
-  - scarto < 40 ms: nulla;
-  - 40–200 ms: correzione morbida della velocità del video (±2 %) finché lo scarto rientra;
-  - > 200 ms: seek del video alla posizione dell'audio. Dopo un seek il successivo aspetta almeno 2 s, poi 4, 8, fino a 16 s finché lo scarto non rientra sotto 40 ms; nell'attesa si corregge solo con la velocità. Così un decoder che non tiene il passo (CPU carica, più video insieme) non finisce in una raffica di seek che blocca il video; al massimo dell'attesa compare un avviso nel log.
-- Pausa, seek e stop agiscono su entrambi.
+- When a video cue starts, audio (engine) and video (libVLC) start together. The video is **preloaded and paused** on the first frame of the start point, so GO only has to unpause it.
+- Reference: the **audio engine clock**, i.e. the voice position corrected for the device output latency.
+- Every 500 ms the player compares the video position (`MediaPlayer.MediaTime`) with the audio position:
+  - offset < 40 ms: nothing;
+  - 40–200 ms: soft correction of the video rate (±2 %) until the offset is back in range;
+  - > 200 ms: seek the video to the audio position. After a seek, the next one waits at least 2 s, then 4, 8, up to 16 s until the offset drops back below 40 ms; meanwhile only the rate is corrected. This way a decoder that cannot keep up (loaded CPU, several videos at once) does not end up in a burst of seeks that freezes the video; at the maximum wait a warning appears in the log.
+- Pause, seek and stop act on both.
 
-## Finestre di uscita video
+## Video output windows
 
-Le finestre di uscita sono definite nello show (`settings.video_outputs`) e hanno un **nome** ("Proiettore", "Ledwall"). Ogni cue visiva indica su quale finestra va; se non lo indica va sulla prima.
+Output windows are defined in the show (`settings.video_outputs`) and have a **name** ("Projector", "Ledwall"). Each visual cue states which window it goes to; if it does not, it goes to the first.
 
-### Proprietà
+### Properties
 
-| Proprietà     | Descrizione                                                                                       |
+| Property      | Description                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------- |
-| Nome          |                                                                                                   |
-| Schermo       | Schermo preferito, identificato da nome e risoluzione. Se manca all'apertura si usa lo schermo principale |
-| Posizione e dimensioni | Ultima geometria in modalità finestra                                                    |
-| Senza bordi   | Finestra senza decorazioni (titolo, bordi)                                                        |
-| Tutto schermo | Occupa l'intero schermo su cui si trova                                                           |
-| Sfondo        | Cosa mostra quando nessuna cue è attiva: nero (default) o un'immagine (es. logo)                  |
-| Apri con lo show | Se aperta automaticamente al caricamento dello show (default sì)                               |
-| Adattamento   | Default per le cue: `contain` (bande nere), `cover` (riempie tagliando), `stretch`                 |
+| Name          |                                                                                                   |
+| Screen        | Preferred screen, identified by name and resolution. If missing on open, the primary screen is used |
+| Position and size | Last geometry in windowed mode                                                                |
+| Borderless    | Window without decorations (title, borders)                                                       |
+| Fullscreen    | Covers the whole screen it is on                                                                  |
+| Background    | What it shows when no cue is active: black (default) or an image (e.g. a logo)                    |
+| Open with the show | Whether it opens automatically when the show is loaded (default yes)                         |
+| Fit           | Default for cues: `contain` (black bars), `cover` (fills by cropping), `stretch`                  |
 
-### Comportamento
+### Behavior
 
-- **Doppio click** sulla finestra: alterna tutto schermo / finestra.
-- Menu contestuale (click destro): senza bordi on/off, tutto schermo, sposta su schermo…, chiudi. Il cursore del mouse si nasconde dopo 2 s di inattività.
-- **Tasti di scena** funzionano anche con il focus sulla finestra di uscita: `Spazio` (GO) ed `Esc` (panico) vengono inoltrati al player. Gli altri tasti vengono ignorati, per non modificare lo show per errore.
-- Chiudere la finestra (dal sistema o dall'app) la **nasconde**: la definizione resta nello show e si può riaprire. Le cue che vi stavano andando in onda vengono fermate con il loro fade-out.
-- Le modifiche di posizione, bordi e tutto schermo vengono salvate nello show.
+- **Double click** on the window: toggles fullscreen / windowed.
+- Context menu (right click): borderless on/off, fullscreen, move to screen…, close. The mouse cursor hides after 2 s of inactivity.
+- **Show keys** work even with the focus on the output window: `Space` (GO) and `Esc` (panic) are forwarded to the player. Other keys are ignored, so the show is not edited by mistake.
+- Closing the window (from the system or the app) **hides** it: the definition stays in the show and it can be reopened. The cues that were on air on it are stopped with their fade-out.
+- Changes to position, borders and fullscreen are saved in the show.
 
-### Un visivo per finestra, cambio via nero
+### One visual per window, change through black
 
-Una finestra mostra **un solo visivo alla volta**. Quando una cue visiva parte su una finestra già occupata:
+A window shows **only one visual at a time**. When a visual cue starts on a window that is already busy:
 
-1. la cue precedente viene **fermata** (anche la sua traccia audio, con il suo fade-out);
-2. il suo visivo va al **nero** in un tempo pari a metà del fade-in della nuova cue (minimo 0: cambio secco);
-3. il nuovo visivo sale **dal nero** nell'altra metà; la traccia audio della nuova cue parte subito con il suo fade-in.
+1. the previous cue is **stopped** (its audio track too, with its fade-out);
+2. its visual goes to **black** in half the new cue's fade-in time (minimum 0: hard cut);
+3. the new visual rises **from black** in the other half; the new cue's audio track starts immediately with its fade-in.
 
-Fade-in e fade-out del visivo sono **dissolvenze al nero** con gli stessi tempi della cue, aggiornate a 60 Hz: il visivo si comporta come se ne cambiasse l'opacità su fondo nero (vedi le note di implementazione). Lo stop secco porta subito al nero.
+The visual's fade-in and fade-out are **fades to black** with the same times as the cue, updated at 60 Hz: the visual behaves as if its opacity over a black background were changing (see the implementation notes). A hard stop goes to black immediately.
 
-### Inquadratura e luminosità
+### Framing and brightness
 
-Ogni cue visiva (immagine o video) ha, nella sezione **Visivo** dell'inspector:
+Each visual cue (image or video) has, in the inspector's **Visual** section:
 
-- **Inquadratura**: posizione orizzontale e verticale (% della finestra) e **zoom** (%, da 10 a 1000). Si applica dopo l'adattamento: il rettangolo del visivo adattato alla finestra viene scalato attorno al centro e spostato. Le parti fuori dalla finestra si tagliano; attorno a un visivo rimpicciolito o spostato si vede il **nero** (anche se la finestra ha un'immagine di sfondo). "Usa quella della finestra" torna al default.
-- **Luminosità**: livello massimo del visivo, 0–100 % (default 100), come un'opacità su fondo nero. L'inviluppo della cue (fade-in, fade-out, pausa, cambio via nero) lavora sotto questo livello: luminosità effettiva = inviluppo × luminosità.
+- **Framing**: horizontal and vertical position (% of the window) and **zoom** (%, from 10 to 1000). It is applied after fitting: the rectangle of the visual fitted to the window is scaled around the center and moved. Parts outside the window are cropped; around a shrunk or moved visual **black** is visible (even if the window has a background image). "Use the window's" goes back to the default.
+- **Brightness**: maximum level of the visual, 0–100 % (default 100), like an opacity over black. The cue envelope (fade-in, fade-out, pause, change through black) works below this level: effective brightness = envelope × brightness.
 
-Ogni finestra di uscita ha un'**inquadratura predefinita** (Proprietà…), usata dalle cue che non ne hanno una propria e dallo sfondo della collezione: serve a correggere una volta per tutte un proiettore disallineato. Quella della cue **sostituisce** quella della finestra (non si sommano).
+Each output window has a **default framing** (Properties…), used by cues that do not have their own and by the collection background: it serves to correct a misaligned projector once and for all. The cue's framing **replaces** the window's (they do not add up).
 
-I campi di posizione e zoom si regolano anche con la **rotella** del mouse (o il trackpad) passandoci sopra: 1 % per scatto, 10 % con `Maiuscole`.
+The position and zoom fields can also be adjusted with the mouse **wheel** (or trackpad) while hovering over them: 1 % per notch, 10 % with `Shift`.
 
-Le modifiche dall'inspector si vedono **subito** sul visivo in onda, senza dissolvenza, così si regola guardando l'uscita. Sono modifiche normali dello show: si annullano con `Cmd/Ctrl+Z` e in modalità scena l'inspector resta bloccato. Con più cue selezionate i campi diversi appaiono vuoti, come gli altri.
+Edits from the inspector show up **immediately** on the visual on air, without fades, so you can adjust while watching the output. They are normal show edits: they can be undone with `Cmd/Ctrl+Z` and in show mode the inspector stays locked. With several cues selected, differing fields appear empty, like the others.
 
-### Uscite specchio (M11e)
+### Mirror outputs (M11e)
 
-Una finestra può essere **specchio** di un'altra (`mirror_of`): mostra sempre gli stessi visivi dell'originale (cue, sfondo della collezione, sfondo della finestra), con lo stesso adattamento e la stessa inquadratura. Ha invece propri nome, schermo, geometria, bordi, tutto schermo e "apri con lo show". Esempio: lo stesso video sul proiettore e su un monitor di palco.
+A window can be a **mirror** of another (`mirror_of`): it always shows the same visuals as the original (cues, collection background, window background), with the same fit and the same framing. It has its own name, screen, geometry, borders, fullscreen and "open with the show" instead. Example: the same video on the projector and on a stage monitor.
 
-- Si crea con **Duplica come specchio** (pannello "Uscite video" e menu contestuale della finestra): nuova finestra "‹nome› (specchio)", aperta sullo schermo principale. In **Proprietà…** il campo "Specchio di" la rende di nuovo indipendente (con adattamento, inquadratura e sfondo dell'originale, così non cambia aspetto) o la collega a un'altra uscita; adattamento, inquadratura e sfondo sono disattivati finché è uno specchio.
-- Le cue e gli sfondi delle collezioni non possono scegliere uno specchio come finestra (non compare nei menu); una cue che punta a un'uscita diventata specchio va sul suo originale.
-- Uno specchio non può avere specchi: duplicando uno specchio se ne crea un altro dell'originale, e una finestra che ha specchi non può diventare a sua volta uno specchio.
-- Eliminando l'originale i suoi specchi diventano uscite indipendenti, con le impostazioni dell'originale in quel momento.
-- Chiudere l'originale o uno specchio ferma le cue in onda solo quando **nessuna** finestra del gruppo resta aperta.
-- Ogni finestra ha il suo player libVLC, sincronizzato per conto suo sul clock audio (stessa regola dell'originale, scarto entro ~40 ms tra le due): il video viene decodificato una volta per finestra.
-- Nel pannello lo specchio appare sotto il suo originale ("↳ specchio di Proiettore"), con la stessa cue in onda; "Identifica" mostra anche "specchio di …".
+- It is created with **Duplicate as mirror** ("Video outputs" panel and window context menu): a new window "‹name› (mirror)", opened on the primary screen. In **Properties…** the "Mirror of" field makes it independent again (with the original's fit, framing and background, so it does not change appearance) or links it to another output; fit, framing and background are disabled while it is a mirror.
+- Cues and collection backgrounds cannot choose a mirror as their window (it does not appear in the menus); a cue pointing to an output that became a mirror goes to its original.
+- A mirror cannot have mirrors: duplicating a mirror creates another mirror of the original, and a window that has mirrors cannot itself become a mirror.
+- Deleting the original turns its mirrors into independent outputs, with the original's settings at that moment.
+- Closing the original or a mirror stops the cues on air only when **no** window of the group is still open.
+- Each window has its own libVLC player, synced on its own to the audio clock (same rule as the original, offset within ~40 ms between the two): the video is decoded once per window.
+- In the panel the mirror appears below its original ("↳ mirror of Projector"), with the same cue on air; "Identify" also shows "mirror of …".
 
 ### Slideshow (M11f)
 
-Una cue **slideshow** mostra in sequenza le immagini di una **cartella**, con **dissolvenza incrociata** tra un'immagine e la successiva.
+A **slideshow** cue shows the images of a **folder** in sequence, with a **crossfade** between one image and the next.
 
-**Cartella e immagini**
+**Folder and images**
 
-- La cue salva solo la **cartella** (`visual.file`, stesse regole dei percorsi degli altri file). Le immagini si leggono dalla cartella **ogni volta che la cue parte** (e all'apertura dello show e quando la si seleziona, per mostrarne numero e durata): aggiungendo o togliendo file nella cartella lo slideshow cambia senza toccare lo show.
-- Si prendono i file della cartella con estensione da immagine (vedi [Formati](#formati)), **senza sottocartelle**, ignorando i file nascosti; ordine per **nome**, con i numeri in ordine naturale (`2.jpg` prima di `10.jpg`).
-- Cartella mancante: la cue è "file mancante" come le altre (si ricollega con **Ricollega file mancanti** o dall'inspector). Cartella senza immagini: la cue è in errore ("nessuna immagine nella cartella") e non parte.
-- Una sola immagine: resta ferma per tutta la cue, senza dissolvenze interne.
+- The cue saves only the **folder** (`visual.file`, same path rules as other files). Images are read from the folder **every time the cue starts** (and when the show is opened and when the cue is selected, to show their number and duration): adding or removing files in the folder changes the slideshow without touching the show.
+- The folder's files with an image extension are taken (see [Formats](#formats)), **without subfolders**, ignoring hidden files; ordered by **name**, with numbers in natural order (`2.jpg` before `10.jpg`).
+- Missing folder: the cue is "missing file" like the others (relinked with **Relink missing files** or from the inspector). Folder without images: the cue is in error ("no images in the folder") and does not start.
+- A single image: it stays still for the whole cue, without internal fades.
 
-**Tempi**
+**Timing**
 
-| Campo | Default | Descrizione |
+| Field | Default | Description |
 | ----- | ------- | ----------- |
-| `slide_duration` | 5 s | Quanto resta ogni immagine, dissolvenza compresa (minimo 0,5 s) |
-| `slide_crossfade` | 1 s | Durata della dissolvenza incrociata; limitata alla metà di `slide_duration`; 0 = cambio secco |
-| `slide_loop` | sì | Arrivata all'ultima immagine ricomincia dalla prima |
+| `slide_duration` | 5 s | How long each image stays, fade included (minimum 0.5 s) |
+| `slide_crossfade` | 1 s | Crossfade duration; limited to half of `slide_duration`; 0 = hard cut |
+| `slide_loop` | yes | After the last image it starts again from the first |
 
-- L'immagine *i* occupa l'intervallo `[i × slide_duration, (i+1) × slide_duration)` della posizione della cue; la dissolvenza verso la successiva occupa la **fine** del suo intervallo. La posizione è quella della voce della cue nel motore (traccia audio o traccia silenziosa, come per le immagini), quindi **pausa e "Vai a…"** funzionano come per le altre cue: dopo un salto si mostra subito l'immagine giusta, senza dissolvenza.
-- **Senza audio**: con `slide_loop` la cue dura finché non viene fermata (∞ in lista); senza, dura `n × slide_duration` e poi finisce (fade-out compreso nella coda, come un'immagine a durata fissa), quindi può concatenare la successiva. Inizio e fine (taglio rapido) non si usano, come per le immagini.
-- **Con audio** (`audio_file`): la durata è quella della traccia, con i suoi punti e fade; le immagini scorrono col loro tempo dall'inizio della voce. Con `slide_loop` ricominciano se finiscono prima della musica; senza, l'ultima immagine resta fino alla fine della traccia.
-- Fade-in e fade-out della cue sono, come per gli altri visivi, dissolvenze **al nero** dell'intero slideshow; la luminosità e l'inquadratura della cue valgono per tutte le immagini, così come l'adattamento.
-- Il cambio da o verso un altro visivo sulla stessa finestra resta **via nero** (vedi sopra).
+- Image *i* occupies the interval `[i × slide_duration, (i+1) × slide_duration)` of the cue position; the fade to the next one occupies the **end** of its interval. The position is that of the cue's voice in the engine (audio track or silent track, as for images), so **pause and "Go to…"** work as for other cues: after a jump the right image is shown immediately, without a fade.
+- **Without audio**: with `slide_loop` the cue lasts until stopped (∞ in the list); without, it lasts `n × slide_duration` and then ends (fade-out included in the tail, like a fixed-duration image), so it can chain the next one. Start and end (quick trim) are not used, as for images.
+- **With audio** (`audio_file`): the duration is that of the track, with its points and fades; images run on their own timing from the start of the voice. With `slide_loop` they start again if they finish before the music; without, the last image stays until the end of the track.
+- The cue's fade-in and fade-out are, as for other visuals, fades **to black** of the whole slideshow; the cue's brightness and framing apply to all images, as does the fit.
+- The change from or to another visual on the same window remains **through black** (see above).
 
-**Dissolvenza incrociata: due player per finestra**
+**Crossfade: two players per window**
 
-- **macOS**: ogni finestra di uscita (e ogni specchio) ha **due player libVLC** su due sotto-viste sovrapposte nello stesso contenitore nero, grandi uguali e con la stessa inquadratura. Uno mostra l'immagine corrente; l'altro ha già caricata la successiva, invisibile. Durante la dissolvenza le opacità delle due viste si calcolano perché ognuna valga sul nero la sua parte: la corrente `L·(1−x)`, la successiva `L·x`, dove `L` è la luminosità del visivo (inviluppo × luminosità della cue) e `x` l'avanzamento. Con la seconda vista sopra la prima: `a₂ = peso della seconda`, `a₁·(1−a₂) = peso della prima`; così la somma è esatta anche durante un fade o con la luminosità sotto il 100 %. Finita la dissolvenza l'immagine resta nel player che la mostra e quello libero carica la successiva: i ruoli si scambiano senza ricaricare nulla.
-- **Windows e X11**: le finestre figlie non si fondono in trasparenza, quindi il cambio d'immagine avviene **via nero** in `slide_crossfade` (metà a scendere, metà a salire), con un solo player e il filtro di luminosità di libVLC, come in M11f-1. L'inspector lo segnala sotto i campi ("Su questo sistema il cambio d'immagine passa dal nero").
-- Il secondo player nasce insieme al primo quando si apre la finestra (la seconda vista va creata dal thread della UI, e il gestore dei visivi non deve aspettarla) e resta fermo, a vista trasparente, finché non va in onda uno slideshow; gli altri visivi usano solo il primo. Quando lo slideshow lascia la finestra il secondo player si ferma.
+- **macOS**: each output window (and each mirror) has **two libVLC players** on two overlapping sub-views in the same black container, equally sized and with the same framing. One shows the current image; the other has the next one already loaded, invisible. During the crossfade the opacities of the two views are computed so that each contributes its share over black: the current `L·(1−x)`, the next `L·x`, where `L` is the visual's brightness (envelope × cue brightness) and `x` the progress. With the second view on top of the first: `a₂ = weight of the second`, `a₁·(1−a₂) = weight of the first`; this way the sum is exact even during a fade or with brightness below 100 %. When the crossfade ends the image stays in the player showing it and the free one loads the next: the roles swap without reloading anything.
+- **Windows and X11**: child windows do not blend with transparency, so the image change happens **through black** in `slide_crossfade` (half down, half up), with a single player and libVLC's brightness filter, as in M11f-1. The inspector points this out below the fields ("On this system the image change goes through black").
+- The second player is created together with the first when the window opens (the second view must be created from the UI thread, and the visual manager must not wait for it) and stays idle, with a transparent view, until a slideshow goes on air; other visuals use only the first. When the slideshow leaves the window the second player stops.
 
-**Interfaccia**
+**Interface**
 
-- **Aggiungi slideshow…** (menu Modifica, accanto ad "Aggiungi cartella…", e pulsante **Slideshow…** sopra la lista): si sceglie una cartella; nasce una cue slideshow chiamata come la cartella, dopo la cue selezionata, sulla prima finestra (che viene creata se non ce ne sono, come per la prima immagine). Trascinando una cartella nella lista si continua ad aggiungerne i file uno per uno.
-- In lista: icona dello slideshow e durata (∞ in loop senza audio, `n × slide_duration` senza loop).
-- Inspector, sezione **Slideshow** (titolo della sezione Visivo quando la selezione è fatta solo di slideshow): cartella con il numero di immagini, **Cambia cartella…**, **Per immagine**, **Dissolvenza**, **Ricomincia alla fine**; poi finestra, adattamento, inquadratura e luminosità come per gli altri visivi. Selezionando uno slideshow la cartella si rilegge, così numero e durata sono aggiornati. Le modifiche ai tempi valgono dal vivo per l'immagine mostrata (ricalcolata dalla posizione); la durata di uno slideshow senza loop già in onda cambia al prossimo avvio.
-- **Avanti e indietro a mano**: nel pannello "In riproduzione" la riga di uno slideshow ha i pulsanti **⏮ Indietro** e **⏭ Avanti** accanto a pausa e stop. Premuti, mettono la cue **in pausa** (lo scorrimento automatico si ferma) e passano all'immagine precedente o successiva con la stessa dissolvenza del cambio automatico. **Pausa** di nuovo riprende lo scorrimento automatico **dall'immagine mostrata**, con il suo tempo pieno.
-  - Si parte dall'immagine che si vede: durante una dissolvenza, da quella che sta arrivando se ha già superato la metà.
-  - Con "Ricomincia alla fine" si gira in tondo (avanti dall'ultima va alla prima); senza, ci si ferma alla prima e all'ultima.
-  - Senza audio il salto sposta la posizione della voce all'inizio dell'immagine scelta (come "Vai a…"): la durata della cue e la sua fine restano coerenti. In pausa la cue non finisce da sola, quindi resta finché non la si ferma o la si riprende.
-  - Con audio la musica non si sposta (resta in pausa con la cue): cambia solo l'immagine, e alla ripresa le immagini proseguono da quella scelta.
-  - Scorciatoie, MIDI e OSC: le azioni globali **Slideshow: avanti / indietro** (senza tasto di default, mappabili in Scorciatoie e nei comandi globali MIDI) e gli indirizzi OSC `/slideshow/next`, `/slideshow/prev` agiscono sull'**ultimo slideshow avviato** tra quelli in riproduzione.
-- Una cue slideshow può avere un file audio: **Aggiungi audio…** nell'intestazione dell'inspector, come per le immagini. Su una cue audio, **Slideshow…** nella sezione Immagine la rende uno slideshow + audio. Un'immagine non diventa slideshow dall'inspector: si crea una cue nuova.
+- **Add slideshow…** (Edit menu, next to "Add folder…", and the **Slideshow…** button above the list): you choose a folder; a slideshow cue named after the folder is created, after the selected cue, on the first window (which is created if there are none, as for the first image). Dragging a folder into the list still adds its files one by one.
+- In the list: slideshow icon and duration (∞ when looping without audio, `n × slide_duration` without loop).
+- Inspector, **Slideshow** section (title of the Visual section when the selection is made only of slideshows): folder with the number of images, **Change folder…**, **Per image**, **Crossfade**, **Restart at the end**; then window, fit, framing and brightness as for other visuals. Selecting a slideshow rereads the folder, so number and duration are up to date. Timing changes apply live to the image shown (recomputed from the position); the duration of a non-looping slideshow already on air changes at the next start.
+- **Manual forward and back**: in the "Now playing" panel the row of a slideshow has **⏮ Back** and **⏭ Forward** buttons next to pause and stop. When pressed, they **pause** the cue (automatic advance stops) and move to the previous or next image with the same crossfade as the automatic change. **Pause** again resumes the automatic advance **from the image shown**, with its full time.
+  - It starts from the image you see: during a crossfade, from the incoming one if it is past halfway.
+  - With "Restart at the end" it wraps around (forward from the last goes to the first); without, it stops at the first and the last.
+  - Without audio the jump moves the voice position to the start of the chosen image (like "Go to…"): the cue duration and its end stay consistent. While paused the cue does not end by itself, so it stays until it is stopped or resumed.
+  - With audio the music does not move (it stays paused with the cue): only the image changes, and on resume the images continue from the chosen one.
+  - Shortcuts, MIDI and OSC: the global actions **Slideshow: next / previous image** (no default key, mappable in Shortcuts and in the global MIDI commands) and the OSC addresses `/slideshow/next`, `/slideshow/prev` act on the **last slideshow started** among those playing.
+- A slideshow cue can have an audio file: **Add audio…** in the inspector header, as for images. On an audio cue, **Slideshow…** in the Image section turns it into a slideshow + audio. An image does not become a slideshow from the inspector: you create a new cue.
 
-⏭ Fase 2: slideshow come sfondo della collezione; ordine casuale; tempo per immagine calcolato sulla durata della musica; sottocartelle; effetti di movimento (Ken Burns).
+⏭ Phase 2: slideshow as collection background; random order; time per image computed from the music duration; subfolders; motion effects (Ken Burns).
 
-### Sfondo della collezione
+### Collection background
 
-Ogni collezione può avere uno **sfondo**: un'immagine o un video (in loop, muto, non sincronizzato con nessun audio), su una finestra di uscita (default la prima). Si imposta dal menu contestuale della collezione (**Sfondo…**: file, finestra, togli); se lo show non ha finestre ne crea una, come la prima cue visiva.
+Each collection can have a **background**: an image or a video (looping, muted, not synced to any audio), on an output window (default the first). It is set from the collection's context menu (**Background…**: file, window, remove); if the show has no windows it creates one, like the first visual cue.
 
-- Si vede sulla sua finestra quando la collezione è quella **attiva** (selezionata nella barra laterale) e sulla finestra non c'è nessuna cue visiva. Cambiando collezione cambia lo sfondo (o si torna a quello della finestra).
-- Vince sullo sfondo della finestra (Proprietà…), che resta sotto quando la collezione non ne ha.
-- Nel gestore dei visivi è un visivo di fondo con priorità minima: una cue visiva che parte lo porta al nero (metà del suo fade-in) e sale; quando la cue finisce lo sfondo risale dal nero in 0,5 s. Il pannello "Uscite video" non lo conta come "in onda".
-- Su un sistema senza libVLC lo sfondo della collezione non si vede.
+- It is visible on its window when the collection is the **active** one (selected in the sidebar) and there is no visual cue on the window. Changing collection changes the background (or goes back to the window's).
+- It wins over the window background (Properties…), which stays underneath when the collection has none.
+- In the visual manager it is a background visual with the lowest priority: a visual cue that starts takes it to black (half of its fade-in) and rises; when the cue ends the background rises back from black in 0.5 s. The "Video outputs" panel does not count it as "on air".
+- On a system without libVLC the collection background is not shown.
 
-⏭ Fase 2: inquadratura animata (spostamenti e zoom nel tempo), rotazione, correzione trapezoidale; dissolvenza incrociata tra due cue visive diverse (i due player per finestra ci sono dalla M11f, solo per lo slideshow), livelli sovrapposti (logo sopra video), audio esterno su video.
+⏭ Phase 2: animated framing (movements and zoom over time), rotation, keystone correction; crossfade between two different visual cues (the two players per window exist since M11f, only for the slideshow), overlapping layers (logo over video), external audio on video.
 
-## Pannello "Uscite video"
+## "Video outputs" panel
 
-Sezione dell'app per tenere traccia delle finestre di uscita: una scheda nella barra laterale, accanto alle collezioni (vedi [05](05-interfaccia.md)).
+Section of the app to keep track of the output windows: a tab in the sidebar, next to the collections (see [05](05-interface.md)).
 
-Per ogni finestra definita nello show:
+For each window defined in the show:
 
-| Colonna/azione            | Descrizione                                                                                  |
+| Column/action             | Description                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------- |
-| Stato                     | Aperta / nascosta; icona per tutto schermo e senza bordi                                     |
-| Nome e schermo            | Es. "Proiettore — HDMI-1 1920×1080"                                                          |
-| In onda                   | Cue visiva attiva, con avanzamento; miniatura ⏭ Fase 2                                       |
-| **Apri / Chiudi**         | Mostra o nasconde la finestra                                                                |
-| **Porta qui**             | Esce dal tutto schermo e porta la finestra, a dimensione ridotta, sullo **schermo dell'app**: utile se è finita su uno schermo che non si vede più o è stato scollegato |
-| **Identifica**            | Mostra per 3 s nome della finestra e schermo in grande su ogni finestra di uscita             |
-| **Duplica come specchio** | Crea una finestra specchio di questa (M11e)                                                  |
-| Senza bordi / Tutto schermo | Interruttori                                                                               |
-| Schermo                   | Menu con gli schermi disponibili: sposta la finestra (e la mette a tutto schermo se lo era)  |
-| Aggiungi / Rinomina / Elimina | Gestione delle finestre definite nello show                                              |
+| State                     | Open / hidden; icon for fullscreen and borderless                                            |
+| Name and screen           | E.g. "Projector — HDMI-1 1920×1080"                                                          |
+| On air                    | Active visual cue, with progress; thumbnail ⏭ Phase 2                                        |
+| **Open / Close**          | Shows or hides the window                                                                    |
+| **Bring here**            | Leaves fullscreen and brings the window, at reduced size, to the **app's screen**: useful if it ended up on a screen that is no longer visible or was disconnected |
+| **Identify**              | Shows for 3 s the window name and screen in large type on every output window               |
+| **Duplicate as mirror**   | Creates a mirror window of this one (M11e)                                                   |
+| Borderless / Fullscreen   | Switches                                                                                     |
+| Screen                    | Menu with the available screens: moves the window (and makes it fullscreen if it was)        |
+| Add / Rename / Delete     | Management of the windows defined in the show                                                |
 
-Quando uno schermo viene scollegato, le finestre che vi si trovavano vengono **portate sullo schermo principale** in modalità finestra, e compare un avviso.
+When a screen is disconnected, the windows that were on it are **brought to the primary screen** in windowed mode, and a warning appears.
 
-## Note di implementazione
+## Implementation notes
 
-- **Traccia delle immagini**: una cue immagine senza audio suona nel motore una **clip silenziosa** lunga `image_duration` (24 h se `null`). Così fade, stop, stop secco, panico, pausa, GO e concatenazione funzionano come per le cue audio, senza logica a parte; nella lista e nel pannello "In riproduzione" la durata è `∞`. Le cue senza audio non si livellano e non hanno compressore, volume, loop né taglio.
-- **Luminosità = inviluppo della voce**: il motore pubblica per ogni voce la posizione nella dissolvenza (0…1, lineare nel tempo); il gestore dei visivi (`internal/video`, 60 Hz) la usa come luminosità. Fade-in, fade-out, fade a fine cue, panico e pausa del visivo seguono quindi esattamente l'audio. Lo stop secco finisce la voce: il player si ferma e la finestra torna al suo sfondo.
-- **Inquadratura**: libVLC 3 sa solo tagliare il video, non spostarlo né rimpicciolirlo nella finestra. Il player disegna quindi in una **sotto-vista** della finestra di uscita (`NSView` figlia della content view su macOS, finestra figlia `WS_CHILD` su Windows, sotto-finestra X11), che il gestore sposta e ridimensiona: il rettangolo della sotto-vista è quello della finestra scalato di `zoom` attorno al centro e spostato di `x·L, y·A`; dentro, libVLC applica l'adattamento come prima. Uno zoom oltre il 100 % fa la sotto-vista più grande della finestra, che la taglia. Il fondo della finestra è nero mentre c'è un visivo.
-- **Luminosità e dissolvenze**: il gestore moltiplica l'inviluppo per la luminosità della cue. Su **macOS** il risultato è l'opacità della vista del video sopra il contenitore nero (`alphaValue`): esatta per ogni contenuto, fatta dal compositore, e il filtro di libVLC resta spento (i fotogrammi decodificati in hardware vanno diretti allo schermo). Su **Windows e X11** le finestre figlie non hanno un'opacità utilizzabile con il video e si usa il filtro `adjust` di libVLC, ma non con la sola luminosità: quella sottrae una costante alla luma, schiaccia le ombre sul nero (contorni) e lascia la crominanza piena. Si usano contrasto k e una luminosità che compensa, così che Y' = 16 + k·(Y−16) (scala attorno al nero del range video), e saturazione k; a k = 0 la luma va a 0. È esatto in decodifica software; con la decodifica hardware libVLC può usare un'altra implementazione del filtro, da verificare sul campo. `Core.Visuals()` riporta inquadratura effettiva (della cue o della finestra) e luminosità, così le modifiche dall'inspector arrivano al prossimo tick (60 Hz).
-- **Specchi**: il nucleo continua a ragionare solo sugli originali (un visivo per finestra, cue che si fermano); il gestore dei visivi riceve la mappa specchio → originale e su ogni specchio riproduce quello che va sull'originale, pre-caricamento compreso.
-- **Un visivo per finestra**: lo decide il nucleo (all'avvio di una cue visiva ferma, con il loro fade-out, le altre cue visive sulla stessa finestra; `Core.Visuals()` riporta le cue visive attive con un numero d'ordine). Il cambio via nero lo fa il gestore dei visivi: il precedente va al nero in metà del fade-in del nuovo, il nuovo sale nell'altra metà, poi conta l'inviluppo della sua voce. Una cue che si sta fermando non torna in onda.
-- **Slideshow a mano**: il nucleo tiene per ogni slideshow in onda uno spostamento (secondi aggiunti alla posizione della voce per scegliere l'immagine, usato solo con l'audio) e, durante un cambio a mano, l'immagine di partenza con l'istante del cambio: la dissolvenza a mano va sull'orologio del sistema, perché la voce è in pausa. Il gestore dei visivi riceve come sempre corrente, successiva e avanzamento.
-- **Slideshow (M11f)**: il nucleo legge la cartella (`show.SlideshowImages`) all'avvio della cue e tiene l'elenco nella voce; `Core.Visuals()` riporta per uno slideshow l'immagine corrente, la successiva e l'avanzamento della dissolvenza (0…1), calcolati dalla posizione della voce: il gestore dei visivi non ha un suo orologio, così pausa e salti restano coerenti con l'audio. Su macOS il gestore tiene per ogni uscita due player: per ogni tick sa quale ha l'immagine corrente e quale la successiva (caricandole se mancano, es. dopo un salto) e divide la luminosità tra le due viste (vedi sopra); il renderer di un'immagine non deve sincronizzarsi con nulla. La seconda vista è in `winctl.VideoView` (`Handle2`, `SetOpacity2`), solo dove `winctl.Fades`.
-- **Tutto schermo "da proiettore"**: non si usa il tutto schermo nativo (su macOS crea uno Space, anima e con "Spazi separati" disattivato oscura gli altri schermi, compreso quello dell'operatore). La finestra diventa senza bordi, grande quanto lo schermo e, su macOS, sopra barra dei menu e Dock (`winctl.SetFullscreen`); su X11 si aggiunge `_NET_WM_STATE_FULLSCREEN`.
-- **Stato delle finestre**: schermo, geometria, bordi e tutto schermo si salvano nello show (`SetVideoOutputWindow`) ma non entrano nella cronologia e si possono cambiare anche in modalità scena. La geometria si salva solo quando la finestra viene spostata o ridimensionata (controllo ogni secondo), non quando l'app la posiziona all'apertura. Nome, adattamento, sfondo e "apri con lo show" sono modifiche normali, annullabili.
-- **Cue video**: la traccia è l'audio estratto (o il silenzio, vedi sopra); l'analisi (durata, loudness, forma d'onda) si basa su dimensione e data del **video**, così rigenerare la cache non rende vecchie le misure. Senza libVLC una cue video è "non disponibile" (`StatusUnavailable`), a meno che il suo audio sia già nella cache: allora suona, a finestra nera, come le immagini.
-- **Posizione del video**: libVLC aggiorna `get_time` a scatti (circa ogni 500 ms). Il gestore la interpola: ultimo valore + tempo trascorso da quando è cambiato (per la velocità corrente); il primo valore dopo un caricamento, un salto o una ripresa non conta. Il confronto con l'audio usa la posizione della voce meno la latenza dell'uscita, stimata in due buffer del dispositivo.
-- **Pre-caricamento**: la cue video sotto il playhead di una collezione viene pre-caricata sulla sua finestra se questa è libera e **senza immagine di sfondo** (il video in pausa al nero coprirebbe lo sfondo); al GO basta sbloccarla. Senza pre-caricamento il video parte con 100 ms di anticipo sulla posizione dell'audio (il tempo di avvio di libVLC) e la sincronia corregge il resto. Misurato su macOS: pre-caricato lo scarto resta sotto 20 ms; a freddo ~40 ms, rientrato con la velocità corretta in 2–3 s.
-- **Thread della UI**: il gestore tiene il suo lock durante chiamate a libVLC che possono durare decine di ms (`set_media`, `stop`) e su macOS la creazione dell'uscita video di libVLC aspetta il thread principale. Le letture della UI ad alta frequenza (cue in onda, 30 Hz; latenza, 1 Hz) quindi non passano dal lock (copia atomica), altrimenti UI e video si bloccherebbero a vicenda.
-- **Diagnostica**: con `CUEBLASTER_SYNCLOG=1` ogni controllo di sincronia finisce nel log (posizioni, scarto, velocità); `CUEBLASTER_VLC_OPTS` aggiunge opzioni ai media di libVLC (es. `:file-caching=50`) per le prove sul campo; `CUEBLASTER_VLC_VERBOSE=1` manda il log di libVLC su stderr (moduli usati, errori di decodifica).
-- **libVLC si carica in background** all'avvio (la prima volta la scansione dei plugin richiede qualche secondo); finché non è pronta le finestre mostrano lo sfondo.
-- **Sopra al video** libVLC disegna in una sua vista: il menu contestuale e la scritta di "Identifica" di Fyne si vedono solo quando non c'è un visivo in onda. "Identifica" sul video usa il marquee di libVLC; i comandi restano sempre disponibili dal pannello "Uscite video".
-- Coordinate di `winctl`: globali con origine in alto a sinistra dello schermo principale, in punti su macOS e in pixel su Windows e X11. La geometria salvata è relativa allo schermo.
+- **Image track**: an image cue without audio plays in the engine a **silent clip** as long as `image_duration` (24 h if `null`). This way fades, stop, hard stop, panic, pause, GO and chaining work as for audio cues, without separate logic; in the list and in the "Now playing" panel the duration is `∞`. Cues without audio are not leveled and have no compressor, volume, loop or trim.
+- **Brightness = voice envelope**: the engine publishes for each voice the position in the fade (0…1, linear in time); the visual manager (`internal/video`, 60 Hz) uses it as brightness. Fade-in, fade-out, fade at end of cue, panic and pause of the visual therefore follow the audio exactly. A hard stop ends the voice: the player stops and the window goes back to its background.
+- **Framing**: libVLC 3 can only crop the video, not move or shrink it within the window. The player therefore draws into a **sub-view** of the output window (`NSView` child of the content view on macOS, `WS_CHILD` child window on Windows, X11 sub-window), which the manager moves and resizes: the sub-view rectangle is the window's scaled by `zoom` around the center and moved by `x·W, y·H`; inside, libVLC applies the fit as before. A zoom above 100 % makes the sub-view larger than the window, which crops it. The window background is black while a visual is present.
+- **Brightness and fades**: the manager multiplies the envelope by the cue brightness. On **macOS** the result is the opacity of the video view over the black container (`alphaValue`): exact for any content, done by the compositor, and libVLC's filter stays off (hardware-decoded frames go straight to the screen). On **Windows and X11** child windows have no opacity usable with video and libVLC's `adjust` filter is used, but not with brightness alone: that subtracts a constant from the luma, crushes the shadows to black (banding) and leaves the chroma full. Contrast k and a compensating brightness are used, so that Y' = 16 + k·(Y−16) (scaling around video-range black), and saturation k; at k = 0 the luma goes to 0. It is exact with software decoding; with hardware decoding libVLC may use another implementation of the filter, to be verified in the field. `Core.Visuals()` reports the effective framing (the cue's or the window's) and brightness, so edits from the inspector arrive at the next tick (60 Hz).
+- **Mirrors**: the core keeps reasoning only on originals (one visual per window, cues that stop); the visual manager receives the mirror → original map and on each mirror plays what goes on the original, preloading included.
+- **One visual per window**: the core decides it (when a visual cue starts it stops, with their fade-out, the other visual cues on the same window; `Core.Visuals()` reports the active visual cues with a sequence number). The change through black is done by the visual manager: the previous goes to black in half of the new one's fade-in, the new one rises in the other half, then its voice's envelope applies. A cue that is stopping does not go back on air.
+- **Manual slideshow**: for each slideshow on air the core keeps an offset (seconds added to the voice position to pick the image, used only with audio) and, during a manual change, the starting image with the time of the change: the manual crossfade runs on the system clock, because the voice is paused. The visual manager receives current, next and progress as always.
+- **Slideshow (M11f)**: the core reads the folder (`show.SlideshowImages`) when the cue starts and keeps the list in the voice; `Core.Visuals()` reports for a slideshow the current image, the next and the crossfade progress (0…1), computed from the voice position: the visual manager has no clock of its own, so pause and jumps stay consistent with the audio. On macOS the manager keeps two players per output: at every tick it knows which one has the current image and which the next (loading them if missing, e.g. after a jump) and splits the brightness between the two views (see above); an image renderer does not need to sync with anything. The second view is in `winctl.VideoView` (`Handle2`, `SetOpacity2`), only where `winctl.Fades`.
+- **"Projector" fullscreen**: native fullscreen is not used (on macOS it creates a Space, animates, and with "Displays have separate Spaces" off it blacks out the other screens, including the operator's). The window becomes borderless, as large as the screen and, on macOS, above the menu bar and Dock (`winctl.SetFullscreen`); on X11 `_NET_WM_STATE_FULLSCREEN` is added.
+- **Window state**: screen, geometry, borders and fullscreen are saved in the show (`SetVideoOutputWindow`) but do not enter the history and can be changed in show mode too. The geometry is saved only when the window is moved or resized (checked every second), not when the app positions it on open. Name, fit, background and "open with the show" are normal, undoable edits.
+- **Video cues**: the track is the extracted audio (or silence, see above); the analysis (duration, loudness, waveform) is based on the size and date of the **video**, so regenerating the cache does not make the measurements stale. Without libVLC a video cue is "unavailable" (`StatusUnavailable`), unless its audio is already in the cache: then it plays, with a black window, like images.
+- **Video position**: libVLC updates `get_time` in steps (about every 500 ms). The manager interpolates it: last value + time elapsed since it changed (at the current rate); the first value after a load, a jump or a resume does not count. The comparison with the audio uses the voice position minus the output latency, estimated at two device buffers.
+- **Preloading**: the video cue under a collection's playhead is preloaded on its window if the window is free and **has no background image** (the video paused on black would cover the background); on GO it only has to be unpaused. Without preloading the video starts 100 ms ahead of the audio position (libVLC's startup time) and sync corrects the rest. Measured on macOS: preloaded, the offset stays below 20 ms; cold ~40 ms, brought back with rate correction in 2–3 s.
+- **UI thread**: the manager holds its lock during libVLC calls that can last tens of ms (`set_media`, `stop`), and on macOS the creation of libVLC's video output waits for the main thread. High-frequency UI reads (cues on air, 30 Hz; latency, 1 Hz) therefore do not go through the lock (atomic copy), otherwise UI and video would block each other.
+- **Diagnostics**: with `CUEBLASTER_SYNCLOG=1` every sync check goes to the log (positions, offset, rate); `CUEBLASTER_VLC_OPTS` adds options to libVLC media (e.g. `:file-caching=50`) for field tests; `CUEBLASTER_VLC_VERBOSE=1` sends libVLC's log to stderr (modules used, decoding errors).
+- **libVLC loads in the background** at startup (the first time, the plugin scan takes a few seconds); until it is ready the windows show the background.
+- **On top of the video** libVLC draws in its own view: Fyne's context menu and "Identify" text are visible only when no visual is on air. "Identify" over video uses libVLC's marquee; the commands are always available from the "Video outputs" panel.
+- `winctl` coordinates: global with origin at the top left of the primary screen, in points on macOS and in pixels on Windows and X11. The saved geometry is relative to the screen.
 
-## Distribuzione
+## Distribution
 
-- **Versione fissata**: VLC 3.0.24, scaricata da `download.videolan.org` con checksum SHA-256 verificato (`scripts/fetch-vlc.sh`): DMG universale (arm64 + x86_64) su macOS, 7z a 64 bit su Windows.
-- **Plugin ridotti**: `scripts/bundle-vlc.sh` copia `libvlc`, `libvlccore` e i soli plugin elencati in `scripts/vlc-plugins.txt` (77 su 337 su macOS: 33 MB invece di 88 per una sola architettura, 73 MB universali). La lista viene dal log di libVLC (`CUEBLASTER_VLC_VERBOSE=1`) su tutti i formati di video e immagine, l'estrazione dell'audio, la luminosità, il marquee e lo snapshot. Esclusi i decoder sotto GPL (`faad`, `mad`, `a52`): AAC, MP3 e AC3 li decodifica `avcodec`. Accanto alla libreria va un `VLC-NOTICE.txt` (LGPL, dove trovare i sorgenti).
-- **macOS**: in `Cue Blaster.app/Contents/Frameworks` (libreria e `plugins/`); ogni dylib viene rifirmata ad-hoc prima della firma del bundle (su Apple Silicon il codice non firmato non si carica). Verificato sul pacchetto: tutti i formati in arm64 e, con Rosetta, in x86_64 (dove la prima apertura di libVLC richiede ~12 s).
-- **Windows**: lo zip contiene la cartella `Cue Blaster` con l'exe e `vlc/` (libreria e `plugins/` per categoria); il caricatore la cerca accanto all'exe.
-- **Linux**: nessuna libVLC nel pacchetto, si usa quella del sistema (`libvlc5`, `vlc-plugin-base`).
-- Senza cache dei plugin (`plugins.dat`) libVLC li legge tutti all'avvio: con la lista ridotta il caricamento è più breve. Il caricamento resta in background.
-- **Avvio di un video**: vicino all'inizio del file (sotto 0,5 s) si parte senza salto: su alcuni contenitori (MPEG-TS) un salto supera il primo fotogramma chiave e il video resta nero fino al successivo.
+- **Pinned version**: VLC 3.0.24, downloaded from `download.videolan.org` with a verified SHA-256 checksum (`scripts/fetch-vlc.sh`): universal DMG (arm64 + x86_64) on macOS, 64-bit 7z on Windows.
+- **Reduced plugins**: `scripts/bundle-vlc.sh` copies `libvlc`, `libvlccore` and only the plugins listed in `scripts/vlc-plugins.txt` (77 of 337 on macOS: 33 MB instead of 88 for a single architecture, 73 MB universal). The list comes from libVLC's log (`CUEBLASTER_VLC_VERBOSE=1`) across all video and image formats, audio extraction, brightness, marquee and snapshot. GPL decoders (`faad`, `mad`, `a52`) are excluded: AAC, MP3 and AC3 are decoded by `avcodec`. Next to the library goes a `VLC-NOTICE.txt` (LGPL, where to find the sources).
+- **macOS**: in `Cue Blaster.app/Contents/Frameworks` (library and `plugins/`); every dylib is re-signed ad-hoc before signing the bundle (on Apple Silicon unsigned code does not load). Verified on the package: all formats on arm64 and, with Rosetta, on x86_64 (where the first opening of libVLC takes ~12 s).
+- **Windows**: the zip contains the `Cue Blaster` folder with the exe and `vlc/` (library and `plugins/` by category); the loader looks for it next to the exe.
+- **Linux**: no libVLC in the package, the system one is used (`libvlc5`, `vlc-plugin-base`).
+- Without the plugin cache (`plugins.dat`) libVLC reads all of them at startup: with the reduced list loading is shorter. Loading stays in the background.
+- **Starting a video**: close to the start of the file (below 0.5 s) playback starts without a seek: on some containers (MPEG-TS) a seek skips past the first keyframe and the video stays black until the next one.
 
-## Note tecniche e rischi
+## Technical notes and risks
 
-- **Fyne non gestisce schermi e posizione delle finestre**: per elencare gli schermi, spostare e ridimensionare le finestre e togliere o rimettere i bordi serve un piccolo pacchetto nativo per sistema operativo (`internal/winctl`):
+- **Fyne does not handle screens and window positions**: to list screens, move and resize windows and remove or restore borders a small native package per operating system is needed (`internal/winctl`):
   - macOS: `NSScreen`, `NSWindow setFrame/styleMask`;
   - Windows: `EnumDisplayMonitors`, `SetWindowPos`, `SetWindowLong`;
-  - Linux/X11: XRandR e `_MOTIF_WM_HINTS`.
-- **Wayland**: libVLC 3 non disegna in una superficie Wayland esterna. Su Linux le finestre di uscita richiedono X11 (anche XWayland). Da documentare.
-- **Distribuzione**: libVLC con i plugin necessari è inclusa nel pacchetto per macOS e Windows; su Linux si usa il pacchetto di sistema (vedi [Distribuzione](#distribuzione)).
-- **Caricamento a runtime**: la compilazione non richiede gli header né la libreria di VLC, quindi CI e sviluppo dell'audio non dipendono da VLC. I binding vanno tenuti allineati all'ABI di libVLC 3.0.x (verifica della versione con `libvlc_get_version` all'avvio).
-- I rischi principali (disegno nell'handle di una finestra Fyne sui tre sistemi, eventi del mouse sopra l'area video, senza bordi e tutto schermo su più schermi) vanno verificati con un **prototipo in M0**, prima di consolidare l'architettura.
+  - Linux/X11: XRandR and `_MOTIF_WM_HINTS`.
+- **Wayland**: libVLC 3 does not draw into an external Wayland surface. On Linux output windows require X11 (XWayland too). To be documented.
+- **Distribution**: libVLC with the required plugins is included in the package for macOS and Windows; on Linux the system package is used (see [Distribution](#distribution)).
+- **Runtime loading**: building requires neither VLC's headers nor its library, so CI and audio development do not depend on VLC. The bindings must be kept aligned with the libVLC 3.0.x ABI (version check with `libvlc_get_version` at startup).
+- The main risks (drawing into the handle of a Fyne window on the three systems, mouse events over the video area, borderless and fullscreen on multiple screens) must be verified with a **prototype in M0**, before consolidating the architecture.

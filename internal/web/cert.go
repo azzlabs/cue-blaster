@@ -19,9 +19,9 @@ import (
 	"time"
 )
 
-// Certificato autogenerato dell'interfaccia web (vedi
-// specs/09-rete.md#server-e-sicurezza): ECDSA P-256, 10 anni, con i nomi
-// localhost, il nome del computer e gli indirizzi locali.
+// Self-generated certificate of the web interface (see
+// specs/09-network.md#server-and-security): ECDSA P-256, 10 years, with the names
+// localhost, the computer name and the local addresses.
 
 const (
 	certFile     = "web-cert.pem"
@@ -29,8 +29,8 @@ const (
 	certValidity = 10 * 365 * 24 * time.Hour
 )
 
-// loadOrCreateCert legge il certificato in dir; lo (ri)genera se manca, se
-// scade entro 30 giorni o se un indirizzo locale non è tra i suoi nomi.
+// loadOrCreateCert reads the certificate in dir; it (re)generates it if missing, if
+// it expires within 30 days or if a local address is not among its names.
 func loadOrCreateCert(dir string, ips []string) (tls.Certificate, error) {
 	certPath, keyPath := filepath.Join(dir, certFile), filepath.Join(dir, keyFile)
 	if c, err := tls.LoadX509KeyPair(certPath, keyPath); err == nil {
@@ -61,7 +61,7 @@ func loadOrCreateCert(dir string, ips []string) (tls.Certificate, error) {
 	return c, nil
 }
 
-// certCovers dice se il certificato ha tra i suoi nomi tutti gli indirizzi.
+// certCovers reports whether the certificate has all the addresses among its names.
 func certCovers(leaf *x509.Certificate, ips []string) bool {
 	for _, ip := range ips {
 		if !slices.ContainsFunc(leaf.IPAddresses, func(a net.IP) bool { return a.String() == ip }) {
@@ -118,7 +118,7 @@ func generateCert(ips []string) (certPEM, keyPEM []byte, err error) {
 		pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kder}), nil
 }
 
-// Fingerprint è l'impronta SHA-256 di un certificato (AB:CD:…).
+// Fingerprint is the SHA-256 fingerprint of a certificate (AB:CD:…).
 func Fingerprint(der []byte) string {
 	sum := sha256.Sum256(der)
 	parts := make([]string, len(sum))
@@ -128,7 +128,7 @@ func Fingerprint(der []byte) string {
 	return strings.Join(parts, ":")
 }
 
-// LocalAddresses restituisce gli indirizzi IPv4 locali (non di loopback).
+// LocalAddresses returns the local (non-loopback) IPv4 addresses.
 func LocalAddresses() []string {
 	var out []string
 	addrs, _ := net.InterfaceAddrs()

@@ -8,7 +8,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// nsRect ha la stessa disposizione in memoria di NSRect/CGRect.
+// nsRect has the same memory layout as NSRect/CGRect.
 type nsRect struct{ X, Y, W, H float64 }
 
 const (
@@ -23,7 +23,7 @@ var sel = objc.RegisterName
 func nsWindow(ctx any) (objc.ID, error) {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	return objc.ID(mc.NSWindow), nil
 }
@@ -43,8 +43,8 @@ func goString(s objc.ID) string {
 	return string(unsafe.Slice(p, n))
 }
 
-// primaryHeight è l'altezza dello schermo principale: AppKit ha l'origine in
-// basso a sinistra, qui si usa quella in alto a sinistra.
+// primaryHeight is the height of the primary screen: AppKit has its origin at
+// the bottom left, here the top left is used.
 func primaryHeight() float64 {
 	arr := objc.ID(objc.GetClass("NSScreen")).Send(sel("screens"))
 	if objc.Send[uint64](arr, sel("count")) == 0 {
@@ -61,7 +61,7 @@ func fromTop(r Rect, ph float64) nsRect {
 	return nsRect{X: float64(r.X), Y: ph - float64(r.Y) - float64(r.H), W: float64(r.W), H: float64(r.H)}
 }
 
-// Screens elenca gli schermi (il primo è il principale).
+// Screens lists the screens (the first is the primary).
 func Screens() ([]Screen, error) {
 	arr := objc.ID(objc.GetClass("NSScreen")).Send(sel("screens"))
 	n := objc.Send[uint64](arr, sel("count"))
@@ -78,7 +78,7 @@ func Screens() ([]Screen, error) {
 	return out, nil
 }
 
-// Frame restituisce il rettangolo della finestra (bordi compresi).
+// Frame returns the window rectangle (borders included).
 func Frame(ctx any) (Rect, error) {
 	w, err := nsWindow(ctx)
 	if err != nil {
@@ -87,7 +87,7 @@ func Frame(ctx any) (Rect, error) {
 	return toTop(objc.Send[nsRect](w, sel("frame")), primaryHeight()), nil
 }
 
-// SetFrame sposta e ridimensiona la finestra.
+// SetFrame moves and resizes the window.
 func SetFrame(ctx any, r Rect) error {
 	w, err := nsWindow(ctx)
 	if err != nil {
@@ -97,7 +97,7 @@ func SetFrame(ctx any, r Rect) error {
 	return nil
 }
 
-// SetBorderless toglie o rimette titolo e bordi, mantenendo il rettangolo.
+// SetBorderless removes or restores title and borders, keeping the rectangle.
 func SetBorderless(ctx any, on bool) error {
 	w, err := nsWindow(ctx)
 	if err != nil {
@@ -113,7 +113,7 @@ func SetBorderless(ctx any, on bool) error {
 	return nil
 }
 
-// Raise porta la finestra davanti alle altre.
+// Raise brings the window in front of the others.
 func Raise(ctx any) error {
 	w, err := nsWindow(ctx)
 	if err != nil {
@@ -123,16 +123,16 @@ func Raise(ctx any) error {
 	return nil
 }
 
-// Livelli delle finestre (NSWindowLevel).
+// Window levels (NSWindowLevel).
 const (
 	levelNormal    = 0
-	levelAboveMenu = 25 // NSMainMenuWindowLevel + 1: sopra barra dei menu e Dock
+	levelAboveMenu = 25 // NSMainMenuWindowLevel + 1: above the menu bar and Dock
 )
 
-// SetFullscreen mette la finestra a tutto schermo su screen senza usare il
-// tutto schermo nativo (che crea uno Space, anima e può oscurare gli altri
-// schermi): senza bordi, grande quanto lo schermo, sopra la barra dei menu.
-// Da off il chiamante rimette bordi e posizione.
+// SetFullscreen makes the window fullscreen on screen without using native
+// fullscreen (which creates a Space, animates and can black out the other
+// screens): borderless, as large as the screen, above the menu bar.
+// When turning it off the caller restores borders and position.
 func SetFullscreen(ctx any, on bool, screen Rect) error {
 	w, err := nsWindow(ctx)
 	if err != nil {
@@ -149,7 +149,7 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 	return nil
 }
 
-// ---------------------------------------------------------------- vista del video
+// ---------------------------------------------------------------- video view
 
 const (
 	resizeWidth  = 1 << 1 // NSViewWidthSizable
@@ -160,7 +160,7 @@ func newView(frame nsRect) objc.ID {
 	return objc.ID(objc.GetClass("NSView")).Send(sel("alloc")).Send(sel("initWithFrame:"), frame)
 }
 
-// NewVideoView crea la vista del video nella content view della finestra.
+// NewVideoView creates the video view in the window's content view.
 func NewVideoView(ctx any) (*VideoView, error) {
 	w, err := nsWindow(ctx)
 	if err != nil {
@@ -178,14 +178,14 @@ func NewVideoView(ctx any) (*VideoView, error) {
 	layer.Send(sel("setBackgroundColor:"), black.Send(sel("CGColor")))
 	layer.Send(sel("setMasksToBounds:"), true)
 	if objc.Send[bool](c, sel("respondsToSelector:"), sel("setClipsToBounds:")) {
-		c.Send(sel("setClipsToBounds:"), true) // macOS 14+: le viste non tagliano più da sole
+		c.Send(sel("setClipsToBounds:"), true) // macOS 14+: views no longer clip by themselves
 	}
 	c.Send(sel("setAutoresizingMask:"), uint64(resizeWidth|resizeHeight))
 	c.Send(sel("setHidden:"), true)
 	content.Send(sel("addSubview:"), c)
 	v := newView(bounds)
 	c.Send(sel("addSubview:"), v)
-	v2 := newView(bounds) // sopra la prima: aggiunta dopo
+	v2 := newView(bounds) // above the first: added after
 	v2.Send(sel("setAlphaValue:"), 0.0)
 	c.Send(sel("addSubview:"), v2)
 	return &VideoView{parent: uintptr(content), container: uintptr(c), video: uintptr(v), video2: uintptr(v2), w: 1, h: 1}, nil
@@ -194,7 +194,7 @@ func NewVideoView(ctx any) (*VideoView, error) {
 func (v *VideoView) place() {
 	c := objc.ID(v.container)
 	b := objc.Send[nsRect](c, sel("bounds"))
-	// AppKit ha l'origine in basso a sinistra.
+	// AppKit has its origin at the bottom left.
 	f := nsRect{X: v.x * b.W, Y: (1 - v.y - v.h) * b.H, W: v.w * b.W, H: v.h * b.H}
 	objc.ID(v.video).Send(sel("setFrame:"), f)
 	objc.ID(v.video2).Send(sel("setFrame:"), f)
@@ -210,7 +210,7 @@ func (v *VideoView) destroy() {
 	c.Send(sel("release"))
 }
 
-// Fades: su macOS l'opacità della vista funziona (viste con layer).
+// Fades: on macOS the view opacity works (layer-backed views).
 const Fades = true
 
 func (v *VideoView) opacity(a float64) { objc.ID(v.video).Send(sel("setAlphaValue:"), a) }

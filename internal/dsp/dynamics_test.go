@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// steady fa passare un livello costante finché l'inviluppo si assesta e
-// restituisce il livello di uscita in dB.
+// steady feeds a constant level until the envelope settles and
+// returns the output level in dB.
 func steady(c *Compressor, level float64) float64 {
 	var out float32
 	for range 48000 {
@@ -23,18 +23,18 @@ func TestCompressorStaticCurve(t *testing.T) {
 		in   float64 // dB
 		want float64 // dB
 	}{
-		{"sotto soglia", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -24, -24},
-		{"sopra soglia 3:1", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -6, -14},
+		{"below threshold", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -24, -24},
+		{"above threshold 3:1", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150}, -6, -14},
 		{"∞:1", CompParams{ThresholdDB: -18, Ratio: 20, AttackMS: 10, ReleaseMS: 150}, -6, -18},
 		{"makeup", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, MakeupDB: 4}, -6, -10},
-		{"ginocchio sulla soglia", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -18, -18.5},
-		{"oltre il ginocchio", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -6, -14},
+		{"knee at the threshold", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -18, -18.5},
+		{"beyond the knee", CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 150, KneeDB: 6}, -6, -14},
 		{"1:1", CompParams{ThresholdDB: -40, Ratio: 1, AttackMS: 10, ReleaseMS: 150}, -6, -6},
 	}
 	for _, x := range cases {
 		c := NewCompressor(x.p, 48000)
 		if got := steady(c, DBToLinear(x.in)); math.Abs(got-x.want) > 0.01 {
-			t.Errorf("%s: %.3f dB, voglio %.3f", x.name, got, x.want)
+			t.Errorf("%s: %.3f dB, want %.3f", x.name, got, x.want)
 		}
 	}
 }
@@ -42,38 +42,38 @@ func TestCompressorStaticCurve(t *testing.T) {
 func TestCompressorTimeConstants(t *testing.T) {
 	const rate = 48000
 	c := NewCompressor(CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 10, ReleaseMS: 100}, rate)
-	// Gradino da −30 a −6 dB: la riduzione finale è 8 dB, e dopo un tempo
-	// di attacco ne ha fatto il 63 %.
+	// Step from −30 to −6 dB: the final reduction is 8 dB, and after one
+	// attack time it has done 63 % of it.
 	steady(c, DBToLinear(-30))
 	for range 10 * rate / 1000 {
 		c.Process(float32(DBToLinear(-6)), 0)
 	}
 	if got := c.Reduction(); math.Abs(got-8*(1-math.Exp(-1))) > 0.05 {
-		t.Errorf("attacco: riduzione %.3f dB", got)
+		t.Errorf("attack: reduction %.3f dB", got)
 	}
 	steady(c, DBToLinear(-6))
 	for range 100 * rate / 1000 {
 		c.Process(float32(DBToLinear(-30)), 0)
 	}
 	if got := c.Reduction(); math.Abs(got-8*math.Exp(-1)) > 0.05 {
-		t.Errorf("rilascio: riduzione %.3f dB", got)
+		t.Errorf("release: reduction %.3f dB", got)
 	}
 	if m := c.TakeMaxReduction(); math.Abs(m-8) > 0.01 {
-		t.Errorf("riduzione massima %.3f", m)
+		t.Errorf("maximum reduction %.3f", m)
 	}
 	if m := c.TakeMaxReduction(); m > 3 {
-		t.Errorf("dopo la lettura il massimo riparte dal valore corrente: %.3f", m)
+		t.Errorf("after reading, the maximum restarts from the current value: %.3f", m)
 	}
 }
 
 func TestCompressorLinked(t *testing.T) {
-	// La riduzione è la stessa sui due canali: il rapporto L/R non cambia.
+	// The reduction is the same on both channels: the L/R ratio does not change.
 	c := NewCompressor(CompParams{ThresholdDB: -20, Ratio: 4, AttackMS: 1, ReleaseMS: 50}, 48000)
 	for i := range 48000 {
 		s := float32(0.8 * math.Sin(float64(i)*0.05))
 		l, r := c.Process(s, s/4)
 		if s != 0 && math.Abs(float64(l/r)-4) > 1e-4 {
-			t.Fatalf("immagine stereo spostata: %v %v", l, r)
+			t.Fatalf("stereo image shifted: %v %v", l, r)
 		}
 	}
 }
@@ -88,7 +88,7 @@ func TestLimiterCeiling(t *testing.T) {
 	for blk := range 400 {
 		for i := 0; i < len(buf); i += 2 {
 			n := float64(blk*512 + i/2)
-			// Sinusoidi oltre il fondo scala con transitori casuali.
+			// Sine waves above full scale with random transients.
 			v := 1.6*math.Sin(n*0.01) + 0.4*math.Sin(n*0.13)
 			if rng.Intn(500) == 0 {
 				v *= 2.5
@@ -101,10 +101,10 @@ func TestLimiterCeiling(t *testing.T) {
 		}
 	}
 	if maxOut > ceil*(1+1e-6) {
-		t.Fatalf("picco in uscita %.6f oltre il ceiling %.6f", maxOut, ceil)
+		t.Fatalf("output peak %.6f above the ceiling %.6f", maxOut, ceil)
 	}
 	if r := l.TakeMaxReduction(); r < 6 {
-		t.Fatalf("riduzione massima %.2f dB", r)
+		t.Fatalf("maximum reduction %.2f dB", r)
 	}
 }
 
@@ -114,13 +114,13 @@ func TestLimiterTransparentAndDelayed(t *testing.T) {
 		l.SetEnabled(enabled)
 		lat := l.Latency()
 		if lat != 72 {
-			t.Fatalf("lookahead %d frame", lat)
+			t.Fatalf("lookahead %d frames", lat)
 		}
 		in := make([]float32, 4800*2)
 		for i := range 4800 {
 			v := float32(0.5 * math.Sin(float64(i)*0.02))
 			if !enabled && i == 3000 {
-				v = 3 // spento: passa anche oltre il fondo scala
+				v = 3 // off: it also passes above full scale
 			}
 			in[2*i], in[2*i+1] = v, -v
 		}
@@ -128,11 +128,11 @@ func TestLimiterTransparentAndDelayed(t *testing.T) {
 		l.Process(out)
 		for i := lat; i < 4800; i++ {
 			if out[2*i] != in[2*(i-lat)] || out[2*i+1] != in[2*(i-lat)+1] {
-				t.Fatalf("acceso=%v: frame %d diverso (%v, voglio %v)", enabled, i, out[2*i], in[2*(i-lat)])
+				t.Fatalf("enabled=%v: frame %d differs (%v, want %v)", enabled, i, out[2*i], in[2*(i-lat)])
 			}
 		}
 		if r := l.TakeMaxReduction(); r != 0 {
-			t.Fatalf("riduzione senza bisogno: %v", r)
+			t.Fatalf("reduction without need: %v", r)
 		}
 	}
 }

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Copia libVLC e i plugin elencati in scripts/vlc-plugins.txt in una cartella
-# del pacchetto (vedi specs/08-video.md#distribuzione).
+# Copies libVLC and the plugins listed in scripts/vlc-plugins.txt into a
+# package folder (see specs/08-video.md#distribution).
 #
-#   scripts/bundle-vlc.sh <cartella VLC> <destinazione>
+#   scripts/bundle-vlc.sh <VLC folder> <destination>
 #
-# <cartella VLC>: su macOS VLC.app/Contents/MacOS, su Windows la cartella
-# estratta dal 7z di VLC (scripts/fetch-vlc.sh le prepara entrambe).
-# Risultato: <destinazione>/libvlc.*, libvlccore.*, plugins/, VLC-COPYING.txt.
+# <VLC folder>: on macOS VLC.app/Contents/MacOS, on Windows the folder
+# extracted from the VLC 7z (scripts/fetch-vlc.sh prepares both).
+# Result: <destination>/libvlc.*, libvlccore.*, plugins/, VLC-COPYING.txt.
 set -euo pipefail
 
-src=${1:?cartella di VLC}
-dst=${2:?destinazione}
+src=${1:?VLC folder}
+dst=${2:?destination}
 list="$(cd "$(dirname "$0")" && pwd)/vlc-plugins.txt"
 
 if [[ -f "$src/lib/libvlc.dylib" ]]; then # macOS
@@ -24,15 +24,15 @@ elif [[ -f "$src/libvlc.dll" ]]; then # Windows
 	cp "$src/libvlc.dll" "$src/libvlccore.dll" "$dst/"
 	license=$(find "$src" -maxdepth 1 -iname 'COPYING*' | head -n1 || true)
 else
-	echo "libVLC non trovata in $src" >&2
+	echo "libVLC not found in $src" >&2
 	exit 1
 fi
 [[ -n "$license" ]] && cp "$license" "$dst/VLC-COPYING.txt"
 cat >"$dst/VLC-NOTICE.txt" <<-EOF
-	Questa cartella contiene libVLC e alcuni suoi plugin (VideoLAN,
-	https://www.videolan.org/vlc/), distribuiti sotto GNU LGPL 2.1 o
-	successiva, senza modifiche. Sorgenti: https://download.videolan.org/pub/videolan/vlc/
-	Cue Blaster la carica a runtime per mostrare immagini e video.
+	This folder contains libVLC and some of its plugins (VideoLAN,
+	https://www.videolan.org/vlc/), distributed under the GNU LGPL 2.1 or
+	later, unmodified. Sources: https://download.videolan.org/pub/videolan/vlc/
+	Cue Blaster loads it at runtime to show images and videos.
 EOF
 
 wanted=$(sed 's/#.*//' "$list" | tr -s ' \t' '\n' | sed '/^$/d' | sort -u)
@@ -52,6 +52,6 @@ while IFS= read -r f; do
 done < <(find "$src/plugins" -name "*_plugin.$ext")
 
 missing=$(comm -23 <(echo "$wanted") <(echo -n "$found" | sort -u) | tr '\n' ' ')
-echo "libVLC: $n plugin copiati in $dst ($(du -sh "$dst" | cut -f1))"
-[[ -n "$missing" ]] && echo "  non presenti su questo sistema: $missing"
+echo "libVLC: $n plugins copied to $dst ($(du -sh "$dst" | cut -f1))"
+[[ -n "$missing" ]] && echo "  not present on this system: $missing"
 exit 0

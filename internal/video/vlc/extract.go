@@ -2,22 +2,23 @@ package vlc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unsafe"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Tipi di traccia (libvlc_track_type_t).
+// Track types (libvlc_track_type_t).
 const (
 	trackAudio = 0
 	trackVideo = 1
 )
 
-// Stato dell'analisi di un media (libvlc_media_parsed_status_t).
+// Parse status of a media (libvlc_media_parsed_status_t).
 const (
 	parsedSkipped = 1
 	parsedFailed  = 2
@@ -25,8 +26,8 @@ const (
 	parsedDone    = 4
 )
 
-// mediaTrack ricalca l'inizio di libvlc_media_track_t (servono solo i
-// campi fino al tipo).
+// mediaTrack mirrors the start of libvlc_media_track_t (only the
+// fields up to the type are needed).
 type mediaTrack struct {
 	_    uint32 // i_codec
 	_    uint32 // i_original_fourcc
@@ -34,29 +35,29 @@ type mediaTrack struct {
 	kind int32
 }
 
-// Info descrive un media: durata e tracce.
+// Info describes a media: duration and tracks.
 type Info struct {
-	Duration float64 // secondi (0 se sconosciuta)
+	Duration float64 // seconds (0 if unknown)
 	HasAudio bool
 	HasVideo bool
 }
 
-// Probe analizza un file locale (durata e tracce) senza riprodurlo.
+// Probe analyzes a local file (duration and tracks) without playing it.
 func (l *Lib) Probe(ctx context.Context, path string) (Info, error) {
 	m := l.mediaNewPath(l.inst, path)
 	if m == 0 {
 		return Info{}, fmt.Errorf("media %q: %s", path, l.errmsg())
 	}
 	defer l.mediaRelease(m)
-	if l.mediaParse(m, 0 /* solo locale */, 10000) != 0 {
-		return Info{}, fmt.Errorf("analisi di %q: %s", path, l.errmsg())
+	if l.mediaParse(m, 0 /* local only */, 10000) != 0 {
+		return Info{}, i18n.Errorf("err.vlc_analysis", path, l.errmsg())
 	}
 	for {
 		switch l.mediaParsedStatus(m) {
 		case parsedDone:
 			return l.info(m), nil
 		case parsedSkipped, parsedFailed, parsedTimeout:
-			return Info{}, fmt.Errorf("analisi di %q non riuscita", path)
+			return Info{}, i18n.Errorf("err.vlc_analysis_failed", path)
 		}
 		select {
 		case <-ctx.Done():
@@ -87,13 +88,13 @@ func (l *Lib) info(m uintptr) Info {
 	return in
 }
 
-// ErrNoAudio indica che il media non ha una traccia audio.
-var ErrNoAudio = errors.New("il video non ha audio")
+// ErrNoAudio reports that the media has no audio track.
+var ErrNoAudio = i18n.NewError("err.vlc_no_audio")
 
-// ExtractAudio estrae la traccia audio di src in un WAV PCM 16 bit stereo
-// (dst), più veloce del tempo reale. progress riceve l'avanzamento (0…1).
-// Restituisce le informazioni del media; senza audio restituisce ErrNoAudio
-// (con le informazioni) e non scrive niente.
+// ExtractAudio extracts the audio track of src into a 16-bit stereo PCM WAV
+// (dst), faster than real time. progress receives the progress (0…1).
+// It returns the media information; without audio it returns ErrNoAudio
+// (with the information) and writes nothing.
 func (l *Lib) ExtractAudio(ctx context.Context, src, dst string, progress func(float64)) (Info, error) {
 	in, err := l.Probe(ctx, src)
 	if err != nil {
@@ -106,8 +107,8 @@ func (l *Lib) ExtractAudio(ctx context.Context, src, dst string, progress func(f
 	if m == 0 {
 		return in, fmt.Errorf("media %q: %s", src, l.errmsg())
 	}
-	// Nella catena di VLC "\" è un carattere di escape: su Windows si passa il
-	// percorso con le "/" (accettate dal sistema).
+	// In the VLC chain "\" is an escape character: on Windows the path is passed
+	// with "/" (accepted by the system).
 	quoted := strings.ReplaceAll(filepath.ToSlash(dst), `"`, `\"`)
 	l.mediaAddOption(m, `:sout=#transcode{vcodec=none,scodec=none,acodec=s16l,channels=2}:std{access=file,mux=wav,dst="`+quoted+`"}`)
 	l.mediaAddOption(m, ":no-sout-video")
@@ -124,7 +125,7 @@ func (l *Lib) ExtractAudio(ctx context.Context, src, dst string, progress func(f
 		l.playerRelease(mp)
 	}()
 	if l.playerPlay(mp) != 0 {
-		return in, fmt.Errorf("estrazione di %q: %s", src, l.errmsg())
+		return in, i18n.Errorf("err.vlc_extract", src, l.errmsg())
 	}
 	t := time.NewTicker(50 * time.Millisecond)
 	defer t.Stop()
@@ -142,12 +143,12 @@ func (l *Lib) ExtractAudio(ctx context.Context, src, dst string, progress func(f
 				progress(1)
 			}
 			if fi, err := os.Stat(dst); err != nil || fi.Size() <= 44 {
-				return in, fmt.Errorf("estrazione di %q: file vuoto", src)
+				return in, i18n.Errorf("err.vlc_extract_empty", src)
 			}
 			return in, nil
 		case StateError:
 			_ = os.Remove(dst)
-			return in, fmt.Errorf("estrazione di %q: %s", src, l.errmsg())
+			return in, i18n.Errorf("err.vlc_extract", src, l.errmsg())
 		}
 		if progress != nil {
 			progress(float64(min(max(l.playerGetPos(mp), 0), 1)))

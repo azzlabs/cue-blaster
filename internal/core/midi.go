@@ -9,32 +9,34 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Cue MIDI (vedi specs/10-controllo-esterno.md#cue-midi-m11g): una traccia
-// silenziosa come le immagini; il messaggio parte all'avvio e il Note Off,
-// se c'è, alla fine della voce, qualunque ne sia il motivo.
+// MIDI cues (see specs/10-external-control.md#midi-cues-m11g): a silent
+// track like images; the message goes out on start and the Note Off,
+// if any, at the end of the voice, whatever the reason.
 
-// MIDIOut è l'uscita MIDI dell'app (control.MIDIOutput).
+// MIDIOut is the app's MIDI output (control.MIDIOutput).
 type MIDIOut interface {
 	Send(b []byte) error
 }
 
-// SetMIDIOut imposta l'uscita MIDI delle cue MIDI (nil = nessuna).
+// SetMIDIOut sets the MIDI output for MIDI cues (nil = none).
 func (c *Core) SetMIDIOut(o MIDIOut) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.midi = o
 }
 
-// midiInstant è la durata della traccia di una cue MIDI senza Note Off: la
-// cue finisce subito (e la concatenazione "after" parte).
+// midiInstant is the track duration of a MIDI cue without Note Off: the
+// cue ends immediately (and "after" chaining starts).
 const midiInstant = 0.05
 
-// midiTrackLength è la durata della traccia silenziosa di una cue MIDI:
-// quanto il Note Off, o un istante; con "with" almeno quanto il ritardo,
-// perché il marcatore del ritardo stia dentro la voce (il Note Off parte
-// allora con un suo marcatore, vedi midiMarks).
+// midiTrackLength is the duration of a MIDI cue's silent track:
+// as long as the Note Off, or an instant; with "with" at least as long as the delay,
+// so that the delay mark lies within the voice (the Note Off then goes out
+// with a mark of its own, see midiMarks).
 func midiTrackLength(q *show.Cue) float64 {
 	d := midiInstant
 	if m := q.MIDIOut; m.Type == show.MIDIOutNoteOn && m.NoteOffAfter != nil {
@@ -46,24 +48,24 @@ func midiTrackLength(q *show.Cue) float64 {
 	return d
 }
 
-// sendMIDILocked manda un messaggio della cue q; senza uscita (o con un
-// errore) avvisa e basta: la cue parte lo stesso.
+// sendMIDILocked sends a message of cue q; without an output (or with an
+// error) it just warns: the cue starts anyway.
 func (c *Core) sendMIDILocked(q *show.Cue, b []byte) {
 	var err error
 	if c.midi == nil {
-		err = fmt.Errorf("uscita MIDI non disponibile")
+		err = i18n.Errorf("err.no_midi_output")
 	} else {
 		err = c.midi.Send(b)
 	}
 	if err != nil {
-		c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: %v (%s non inviato)", q.Name, err, q.MIDIOut.Describe())})
+		c.emit(Event{Kind: EvWarning, Message: i18n.T("msg.midi_not_sent", q.Name, err, q.MIDIOut.Describe())})
 	}
 }
 
-// midiMarks aggiunge ai marcatori della voce quello del Note Off, quando la
-// traccia è più lunga (per il ritardo di "with"); restituisce l'indice del
-// marcatore (-1 = il Note Off parte alla fine della voce). Il motore numera
-// i marcatori in ordine di tempo: si restituiscono già ordinati.
+// midiMarks adds the Note Off mark to the voice marks, when the
+// track is longer (for the "with" delay); it returns the index of the
+// mark (-1 = the Note Off goes out at the end of the voice). The engine numbers
+// marks in time order: they are returned already sorted.
 func midiMarks(q *show.Cue, marks []float64) ([]float64, int) {
 	m := q.MIDIOut
 	if m.Type != show.MIDIOutNoteOn || m.NoteOffAfter == nil || *m.NoteOffAfter >= midiTrackLength(q)-1e-9 {
@@ -79,8 +81,8 @@ func midiMarks(q *show.Cue, marks []float64) ([]float64, int) {
 	return out, i
 }
 
-// startMIDILocked manda il messaggio di una cue MIDI appena partita sulla
-// voce vid e tiene in sospeso il suo Note Off.
+// startMIDILocked sends the message of a MIDI cue that just started on
+// voice vid and keeps its Note Off pending.
 func (p *player) startMIDILocked(q *show.Cue, vid engine.VoiceID, mark int) {
 	p.c.sendMIDILocked(q, q.MIDIOut.Bytes())
 	if off := q.MIDIOut.NoteOff(); off != nil && q.MIDIOut.NoteOffAfter != nil {
@@ -88,20 +90,20 @@ func (p *player) startMIDILocked(q *show.Cue, vid engine.VoiceID, mark int) {
 	}
 }
 
-// pendingNoteOff è il Note Off di una voce MIDI ancora da mandare.
+// pendingNoteOff is the Note Off of a MIDI voice still to be sent.
 type pendingNoteOff struct {
-	cue  *show.Cue // per l'avviso (la cue può essere stata modificata o tolta)
+	cue  *show.Cue // for the warning (the cue may have been edited or removed)
 	msg  []byte
-	mark int // marcatore della voce che lo fa partire (-1 = alla fine)
+	mark int // mark of the voice that triggers it (-1 = at the end)
 }
 
-// noteOffMark dice se il marcatore mark della voce vid è quello del Note Off.
+// noteOffMark reports whether mark mark of voice vid is the Note Off one.
 func (p *player) noteOffMark(vid engine.VoiceID, mark int) bool {
 	n, ok := p.noteOffs[vid]
 	return ok && n.mark >= 0 && n.mark == mark
 }
 
-// flushNoteOffLocked manda il Note Off in sospeso della voce vid, se c'è.
+// flushNoteOffLocked sends the pending Note Off of voice vid, if any.
 func (p *player) flushNoteOffLocked(vid engine.VoiceID) {
 	if n, ok := p.noteOffs[vid]; ok {
 		delete(p.noteOffs, vid)
@@ -109,15 +111,15 @@ func (p *player) flushNoteOffLocked(vid engine.VoiceID) {
 	}
 }
 
-// flushAllNoteOffsLocked manda tutti i Note Off in sospeso (es. cambio del
-// motore audio: le voci spariscono senza evento di fine).
+// flushAllNoteOffsLocked sends all pending Note Offs (e.g. audio engine
+// change: voices disappear without an end event).
 func (p *player) flushAllNoteOffsLocked() {
 	for vid := range p.noteOffs {
 		p.flushNoteOffLocked(vid)
 	}
 }
 
-// addMIDICueLocked aggiunge una cue MIDI dopo AfterCueID.
+// addMIDICueLocked adds a MIDI cue after AfterCueID.
 func (c *Core) addMIDICueLocked(x AddMIDICue) error {
 	col, _ := c.show.Collection(x.CollectionID)
 	if col == nil {
@@ -136,18 +138,18 @@ func (c *Core) addMIDICueLocked(x AddMIDICue) error {
 	return c.doLocked(opInsertCues{colID: col.ID, index: at, cues: []*show.Cue{q}}, "")
 }
 
-// testMIDILocked manda il messaggio di una cue MIDI senza avviarla (Prova
-// nell'inspector), con il suo Note Off dopo il tempo indicato.
+// testMIDILocked sends the message of a MIDI cue without starting it (Test
+// in the inspector), with its Note Off after the given time.
 func (c *Core) testMIDILocked(id string) error {
 	q, _, _ := c.show.FindCue(id)
 	if q == nil {
 		return ErrNotFound
 	}
 	if !q.IsMIDI() {
-		return fmt.Errorf("%w: non è una cue MIDI", ErrInvalid)
+		return i18n.Errorf("err.not_midi_cue", ErrInvalid)
 	}
 	if c.midi == nil {
-		return fmt.Errorf("uscita MIDI non disponibile")
+		return i18n.Errorf("err.no_midi_output")
 	}
 	if err := c.midi.Send(q.MIDIOut.Bytes()); err != nil {
 		return err
@@ -159,7 +161,7 @@ func (c *Core) testMIDILocked(id string) error {
 	return nil
 }
 
-// ---------------------------------------------------------------- modifiche
+// ---------------------------------------------------------------- edits
 
 func (f CueFields) midiEdited() bool {
 	return f.MIDIType != nil || f.MIDIChannel != nil || f.MIDINumber != nil || f.MIDIValue != nil ||
@@ -170,37 +172,37 @@ func validateMIDI(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
 	in := func(v *int, lo, hi int) bool { return v == nil || (*v >= lo && *v <= hi) }
 	if f.MIDIType != nil && !slices.Contains(show.MIDIOutTypes, *f.MIDIType) {
-		return bad("tipo di messaggio MIDI")
+		return bad(i18n.T("err.midi_type"))
 	}
 	if !in(f.MIDIChannel, 1, 16) {
-		return bad("il canale MIDI va da 1 a 16")
+		return bad(i18n.T("err.midi_channel"))
 	}
 	if !in(f.MIDINumber, 0, 127) || !in(f.MIDIValue, 0, 127) {
-		return bad("i valori MIDI vanno da 0 a 127")
+		return bad(i18n.T("err.midi_values"))
 	}
 	if d := f.MIDINoteOffAfter; d != nil && !(*d > 0 && !math.IsInf(*d, 0)) {
-		return bad("il Note Off deve partire dopo un tempo positivo")
+		return bad(i18n.T("err.midi_note_off"))
 	}
 	return nil
 }
 
-// checkMIDI controlla che una modifica sia compatibile con il tipo di cue:
-// una cue MIDI non ha audio né visivo, le altre non hanno un messaggio MIDI.
+// checkMIDI checks that an edit is compatible with the cue type:
+// a MIDI cue has no audio or visual, the others have no MIDI message.
 func checkMIDI(q *show.Cue, f CueFields) error {
 	if q.IsMIDI() {
 		if (f.AudioFile != nil && *f.AudioFile != "") || f.VisualFile != nil || f.SlideshowFolder != nil || f.Visual != nil {
-			return fmt.Errorf("%w: una cue MIDI non ha audio né visivo", ErrInvalid)
+			return i18n.Errorf("err.midi_no_audio", ErrInvalid)
 		}
 		return nil
 	}
 	if f.midiEdited() {
-		return fmt.Errorf("%w: %s non è una cue MIDI", ErrInvalid, q.Name)
+		return i18n.Errorf("err.cue_not_midi", ErrInvalid, q.Name)
 	}
 	return nil
 }
 
-// applyMIDI applica a q i campi del messaggio e restituisce l'inverso
-// (il messaggio intero).
+// applyMIDI applies the message fields to q and returns the inverse
+// (the whole message).
 func applyMIDI(q *show.Cue, f CueFields, inv *CueFields) {
 	if !f.midiEdited() || q.MIDIOut == nil {
 		return

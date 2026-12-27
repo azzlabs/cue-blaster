@@ -12,8 +12,8 @@ import (
 
 const drawableSymbol = "libvlc_media_player_set_nsobject"
 
-// openLibrary cerca libVLC: dentro il pacchetto dell'app
-// (Contents/Frameworks), nella cartella indicata, nell'app VLC.
+// openLibrary looks for libVLC: inside the app package
+// (Contents/Frameworks), in the given folder, in the VLC app.
 func openLibrary(dir string) (uintptr, string, error) {
 	var dirs []string
 	if exe, err := os.Executable(); err == nil {
@@ -23,7 +23,7 @@ func openLibrary(dir string) (uintptr, string, error) {
 	if home, err := os.UserHomeDir(); err == nil {
 		dirs = append(dirs, filepath.Join(home, "Applications/VLC.app/Contents/MacOS/lib"))
 	}
-	var lastErr error = fmt.Errorf("nessuna cartella")
+	var lastErr error = fmt.Errorf("no folder")
 	for _, d := range dirs {
 		if d == "" {
 			continue
@@ -31,8 +31,8 @@ func openLibrary(dir string) (uintptr, string, error) {
 		if _, err := os.Stat(filepath.Join(d, "libvlc.dylib")); err != nil {
 			continue
 		}
-		// libvlc.dylib cerca libvlccore tramite @rpath senza dichiarare un
-		// LC_RPATH: si carica prima libvlccore, così dyld la trova già in memoria.
+		// libvlc.dylib looks for libvlccore through @rpath without declaring an
+		// LC_RPATH: libvlccore is loaded first, so dyld already finds it in memory.
 		if _, err := purego.Dlopen(filepath.Join(d, "libvlccore.dylib"), purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
 			lastErr = err
 			continue
@@ -48,8 +48,8 @@ func openLibrary(dir string) (uintptr, string, error) {
 	return 0, "", lastErr
 }
 
-// setPluginPath indica a libVLC dove sono i plugin: accanto alla libreria
-// (pacchetto dell'app) o nella cartella sopra (VLC.app/Contents/MacOS).
+// setPluginPath tells libVLC where the plugins are: next to the library
+// (app package) or in the folder above (VLC.app/Contents/MacOS).
 func setPluginPath(libDir string) {
 	if os.Getenv("VLC_PLUGIN_PATH") != "" {
 		return
@@ -62,16 +62,16 @@ func setPluginPath(libDir string) {
 	}
 }
 
-// Drawable restituisce la vista in cui libVLC disegna: la content view della
-// NSWindow della finestra Fyne (ctx da driver.NativeWindow.RunNative).
+// Drawable returns the view libVLC draws into: the content view of the
+// NSWindow of the Fyne window (ctx from driver.NativeWindow.RunNative).
 func Drawable(ctx any) (uintptr, error) {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	view := objc.ID(mc.NSWindow).Send(objc.RegisterName("contentView"))
 	if view == 0 {
-		return 0, fmt.Errorf("contentView nulla")
+		return 0, fmt.Errorf("nil contentView")
 	}
 	return uintptr(view), nil
 }

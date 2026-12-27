@@ -6,14 +6,14 @@ import (
 	"fyne.io/fyne/v2/theme"
 )
 
-// Il tema dell'app conosce la dimensione dei titoli di sezione anche senza
-// l'override dell'inspector, che Fyne dimentica quando libera un renderer:
-// con 0 il titolo sparirebbe.
+// The app theme knows the section title size even without
+// the inspector override, which Fyne forgets when it frees a renderer:
+// with 0 the title would disappear.
 func TestSectionSizeWithoutOverride(t *testing.T) {
 	for _, light := range []bool{false, true} {
 		th := ThemeFor(light)
 		if got, want := th.Size(sizeNameSection), th.Size(theme.SizeNameText)+3; got != want {
-			t.Fatalf("titolo di sezione: %v, atteso %v", got, want)
+			t.Fatalf("section title: %v, want %v", got, want)
 		}
 	}
 }

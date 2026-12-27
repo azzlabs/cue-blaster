@@ -1,6 +1,6 @@
-// Package video mostra i visivi delle cue nelle finestre di uscita (vedi
-// specs/08-video.md): sceglie cosa va in onda su ogni finestra, fa il cambio
-// via nero e segue le dissolvenze della traccia della cue.
+// Package video shows the cues' visuals in the output windows (see
+// specs/08-video.md): it chooses what goes on air on each window, does the change
+// through black and follows the fades of the cue's track.
 package video
 
 import (
@@ -20,37 +20,37 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/video/vlc"
 )
 
-// TickRate è la frequenza di aggiornamento delle finestre (luminosità).
+// TickRate is the update rate of the windows (brightness).
 const TickRate = 60
 
-// identifyTime è quanto resta il nome con "Identifica".
+// identifyTime is how long the name stays with "Identify".
 const identifyTime = 3 * time.Second
 
-// Sincronizzazione del video sul clock audio (vedi
-// specs/08-video.md#sincronizzazione).
+// Video sync to the audio clock (see
+// specs/08-video.md#synchronization).
 const (
 	syncEvery   = 500 * time.Millisecond
-	syncOK      = 40.0  // ms: scarto tollerato
-	syncSettled = 15.0  // ms: con la velocità corretta, scarto a cui si torna a 1
-	syncSeek    = 200.0 // ms: oltre si salta alla posizione dell'audio
-	syncRate    = 0.02  // correzione morbida della velocità
-	// seekLead compensa il ritardo con cui il video riparte dopo un salto.
+	syncOK      = 40.0  // ms: tolerated offset
+	syncSettled = 15.0  // ms: with corrected rate, offset at which it goes back to 1
+	syncSeek    = 200.0 // ms: beyond this, jump to the audio position
+	syncRate    = 0.02  // soft rate correction
+	// seekLead compensates for the delay with which the video restarts after a jump.
 	seekLead = 50.0 // ms
-	// startLead compensa il ritardo di avvio di un video non pre-caricato.
+	// startLead compensates for the startup delay of a video that was not preloaded.
 	startLead = 0.1 // s
-	// minStartSeek: sotto questa posizione un video parte dall'inizio.
+	// minStartSeek: below this position a video starts from the beginning.
 	minStartSeek = 0.5 // s
-	// Attesa minima e massima fra due salti: se un salto non basta (il
-	// decoder non tiene il passo) saltare di nuovo blocca il video ancora di
-	// più; nell'attesa si corregge solo con la velocità.
+	// Minimum and maximum wait between two jumps: if a jump is not enough (the
+	// decoder cannot keep up) jumping again freezes the video even
+	// more; while waiting, only the rate is corrected.
 	seekBackoffMin = 2 * time.Second
 	seekBackoffMax = 16 * time.Second
 )
 
-// Renderer disegna i visivi in una finestra (libVLC, o un finto nei test).
+// Renderer draws the visuals in a window (libVLC, or a fake in tests).
 type Renderer interface {
-	// Load prepara un file; start è il punto di partenza di un video (s);
-	// loop lo fa ripartire da capo alla fine.
+	// Load prepares a file; start is a video's starting point (s);
+	// loop makes it restart from the top at the end.
 	Load(path string, image bool, start float64, loop bool) error
 	Play() error
 	Stop()
@@ -58,133 +58,133 @@ type Renderer interface {
 	SetBrightness(b float32)
 	SetFit(fit string, w, h int)
 	Marquee(text string, size int)
-	// Time è la posizione del video (ms; -1 senza media). libVLC la
-	// aggiorna a scatti (circa ogni 500 ms): il gestore la interpola.
+	// Time is the video position (ms; -1 without media). libVLC
+	// updates it in steps (about every 500 ms): the manager interpolates it.
 	Time() int64
 	SetTime(ms int64)
 	SetRate(r float32)
-	// Playing dice se il video è partito (aperto e bufferizzato).
+	// Playing reports whether the video has started (opened and buffered).
 	Playing() bool
 	Release()
 }
 
-// View è la superficie della finestra di uscita in cui disegna il renderer
-// (winctl.VideoView, con le chiamate portate sul thread della UI): il
-// gestore la sposta secondo l'inquadratura e la mostra solo quando c'è un
-// visivo (vedi specs/08-video.md#inquadratura-e-luminosità).
+// View is the output window surface the renderer draws into
+// (winctl.VideoView, with the calls moved to the UI thread): the
+// manager moves it according to the framing and shows it only when there is a
+// visual (see specs/08-video.md#framing-and-brightness).
 type View interface {
-	// Handle è l'handle nativo per il renderer (0 = non disponibile).
+	// Handle is the native handle for the renderer (0 = not available).
 	Handle() uintptr
-	// SetRect posiziona il visivo in frazioni della finestra (origine in alto
-	// a sinistra); va riapplicato quando la finestra cambia dimensioni.
+	// SetRect positions the visual in fractions of the window (origin at the top
+	// left); it must be reapplied when the window changes size.
 	SetRect(x, y, w, h float64)
 	SetVisible(on bool)
-	// Fades dice se la vista sa fare la dissolvenza al nero da sé
-	// (SetOpacity, esatta): allora il filtro del renderer non si usa.
+	// Fades reports whether the view can fade to black by itself
+	// (SetOpacity, exact): then the renderer's filter is not used.
 	Fades() bool
 	SetOpacity(a float64)
-	// Handle2 è la seconda vista, sopra la prima (0 = non c'è), con la sua
-	// opacità: serve alla dissolvenza incrociata dello slideshow.
+	// Handle2 is the second view, above the first (0 = absent), with its own
+	// opacity: it serves the slideshow crossfade.
 	Handle2() uintptr
 	SetOpacity2(a float64)
 }
 
-// Source fornisce le cue visive attive (core.Core.Visuals) e quelle da
-// pre-caricare (core.Core.NextVisuals).
+// Source provides the active visual cues (core.Core.Visuals) and those to
+// preload (core.Core.NextVisuals).
 type Source func() (active, next []core.VisualState)
 
-// phase della finestra.
+// phase of the window.
 type phase int
 
 const (
-	phaseIdle    phase = iota // niente in onda: si vede lo sfondo della finestra
-	phaseShowing              // visivo in onda, luminosità = inviluppo della cue
-	phaseOut                  // cambio: il visivo precedente va al nero
-	phaseIn                   // cambio: il nuovo sale dal nero
+	phaseIdle    phase = iota // nothing on air: the window background shows
+	phaseShowing              // visual on air, brightness = cue envelope
+	phaseOut                  // change: the previous visual goes to black
+	phaseIn                   // change: the new one rises from black
 )
 
 type output struct {
 	r          Renderer
 	view       View
-	frame      show.Framing // inquadratura applicata alla vista
-	shown      bool         // vista visibile
+	frame      show.Framing // framing applied to the view
+	shown      bool         // view visible
 	w, h       int
 	phase      phase
-	cue        string // cue in onda (o in uscita durante phaseOut)
+	cue        string // cue on air (or leaving during phaseOut)
 	file, fit  string
 	paused     bool
-	next       core.VisualState // durante phaseOut: chi entra
+	next       core.VisualState // during phaseOut: the one coming in
 	t0         time.Time
 	dur        time.Duration
-	from       float64 // luminosità all'inizio della rampa
+	from       float64 // brightness at the start of the ramp
 	bright     float64
 	identUntil time.Time
-	background bool // la finestra ha un'immagine di sfondo: niente pre-caricamento
+	background bool // the window has a background image: no preloading
 
-	video bool // in onda c'è un video (sincronizzato)
-	// Stima della posizione del video: ultimo valore di Time() e quando è
-	// cambiato; seen dice se dall'ultimo salto è cambiato almeno una volta.
+	video bool // a video is on air (synced)
+	// Estimate of the video position: last value of Time() and when it
+	// changed; seen tells whether it changed at least once since the last jump.
 	vLast     int64
 	vAt       time.Time
 	vSeen     bool
 	rate      float64
 	nextCheck time.Time
-	// Salti: non prima di seekAfter; backoff raddoppia a ogni salto che non
-	// rientra e si azzera quando il video è in sincronia.
+	// Jumps: not before seekAfter; backoff doubles at every jump that does not
+	// bring it back and resets when the video is in sync.
 	seekAfter time.Time
 	backoff   time.Duration
 	lagWarned bool
 
-	// Pre-caricamento: cue video pronta in pausa sul punto di inizio.
+	// Preloading: video cue ready, paused at the start point.
 	pre       string
 	preFile   string
 	prePaused bool
 
-	// Slideshow con dissolvenza incrociata (vedi
-	// specs/08-video.md#slideshow-m11f): r2 disegna nella seconda vista,
-	// sopra la prima; file2 è la sua immagine. two: lo slideshow usa i due
-	// player; cur è il player dell'immagine corrente (0 = r, 1 = r2) e sx
-	// l'avanzamento della dissolvenza verso l'altro.
+	// Slideshow with crossfade (see
+	// specs/08-video.md#slideshow-m11f): r2 draws into the second view,
+	// above the first; file2 is its image. two: the slideshow uses both
+	// players; cur is the player of the current image (0 = r, 1 = r2) and sx
+	// the crossfade progress toward the other one.
 	r2    Renderer
 	file2 string
 	two   bool
 	cur   int
 	sx    float64
-	alpha [2]float64 // ultime opacità impostate sulle due viste
+	alpha [2]float64 // last opacities set on the two views
 }
 
-// Manager collega le finestre di uscita ai visivi delle cue.
+// Manager connects the output windows to the cues' visuals.
 type Manager struct {
 	src   Source
 	newR  func(native uintptr) (Renderer, error)
 	mu    sync.Mutex
 	outs  map[string]*output
-	bgs   map[string]bool             // finestre con un'immagine di sfondo
-	drops map[string]core.VisualState // sfondo della collezione attiva, per finestra
-	onAir map[string]string           // finestra → cue
-	// mirrors: finestra specchio → originale (vedi SetMirrors).
+	bgs   map[string]bool             // windows with a background image
+	drops map[string]core.VisualState // background of the active collection, per window
+	onAir map[string]string           // window → cue
+	// mirrors: mirror window → original (see SetMirrors).
 	mirrors map[string]string
-	// air è la copia di onAir letta dalla UI e latency il ritardo dell'uscita
-	// audio (bit di un float64, s): senza lock, perché Tick tiene mu durante
-	// chiamate a libVLC che possono durare decine di ms (e su macOS aspettare
-	// il thread principale, cioè la UI stessa).
+	// air is the copy of onAir read by the UI and latency the audio output
+	// delay (bits of a float64, s): without a lock, because Tick holds mu during
+	// libVLC calls that can last tens of ms (and on macOS wait for
+	// the main thread, i.e. the UI itself).
 	air     atomic.Pointer[map[string]string]
 	latency atomic.Uint64
-	syncLog bool // CUEBLASTER_SYNCLOG: registra i controlli di sincronia
+	syncLog bool // CUEBLASTER_SYNCLOG: logs the sync checks
 	stop    chan struct{}
 	stopped sync.WaitGroup
 }
 
-// NewManager crea un gestore. newRenderer crea un renderer per l'handle
-// nativo di una finestra; con newRenderer nil (libVLC assente) le finestre
-// restano allo sfondo.
+// NewManager creates a manager. newRenderer creates a renderer for the native
+// handle of a window; with newRenderer nil (libVLC missing) the windows
+// stay on the background.
 func NewManager(src Source, newRenderer func(native uintptr) (Renderer, error)) *Manager {
 	return &Manager{src: src, newR: newRenderer, outs: map[string]*output{}, bgs: map[string]bool{}, drops: map[string]core.VisualState{},
 		onAir: map[string]string{}, syncLog: os.Getenv("CUEBLASTER_SYNCLOG") != ""}
 }
 
-// VLCRenderer restituisce il costruttore di renderer libVLC (nil, err se la
-// libreria non c'è).
+// VLCRenderer returns the libVLC renderer constructor (nil, err if the
+// library is not there).
 func VLCRenderer() (func(native uintptr) (Renderer, error), *vlc.Lib, error) {
 	lib, err := vlc.Load()
 	if err != nil {
@@ -200,14 +200,14 @@ func VLCRenderer() (func(native uintptr) (Renderer, error), *vlc.Lib, error) {
 	}, lib, nil
 }
 
-// Available dice se i visivi si possono mostrare.
+// Available reports whether visuals can be shown.
 func (m *Manager) Available() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.newR != nil
 }
 
-// Start avvia l'aggiornamento a TickRate.
+// Start starts updating at TickRate.
 func (m *Manager) Start() {
 	m.stop = make(chan struct{})
 	m.stopped.Add(1)
@@ -226,7 +226,7 @@ func (m *Manager) Start() {
 	}()
 }
 
-// Close ferma l'aggiornamento e libera i renderer.
+// Close stops updating and frees the renderers.
 func (m *Manager) Close() {
 	if m.stop != nil {
 		close(m.stop)
@@ -240,8 +240,8 @@ func (m *Manager) Close() {
 	}
 }
 
-// Attach collega la finestra di uscita id (appena mostrata) alla sua vista;
-// w×h è la dimensione in pixel. view nil: la finestra resta allo sfondo.
+// Attach connects output window id (just shown) to its view;
+// w×h is the size in pixels. view nil: the window stays on the background.
 func (m *Manager) Attach(id string, view View, w, h int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -260,22 +260,22 @@ func (m *Manager) createLocked(id string, o *output) {
 	}
 	r, err := m.newR(o.view.Handle())
 	if err != nil {
-		slog.Error("finestra di uscita", "id", id, "err", err)
+		slog.Error("output window", "id", id, "err", err)
 		return
 	}
 	o.r = r
-	// Il secondo player (dissolvenza incrociata) solo dove le viste hanno
-	// un'opacità vera: altrove lo slideshow cambia immagine via nero.
+	// The second player (crossfade) only where views have
+	// true opacity: elsewhere the slideshow changes image through black.
 	if h2 := o.view.Handle2(); h2 != 0 && o.view.Fades() {
 		if r2, err := m.newR(h2); err != nil {
-			slog.Warn("finestra di uscita: secondo player", "id", id, "err", err)
+			slog.Warn("output window: second player", "id", id, "err", err)
 		} else {
 			o.r2 = r2
 		}
 	}
 }
 
-// release libera i player della finestra.
+// release frees the window's players.
 func (o *output) release() {
 	if o.r != nil {
 		o.r.Release()
@@ -285,38 +285,38 @@ func (o *output) release() {
 	}
 }
 
-// SetRenderer imposta il costruttore dei renderer quando libVLC è caricata
-// (in background: ci mette qualche secondo); le finestre già collegate lo
-// usano subito.
+// SetRenderer sets the renderer constructor when libVLC is loaded
+// (in the background: it takes a few seconds); windows already connected
+// use it immediately.
 func (m *Manager) SetRenderer(newRenderer func(native uintptr) (Renderer, error)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.newR = newRenderer
 	for id, o := range m.outs {
 		m.createLocked(id, o)
-		o.cue, o.phase, o.pre = "", phaseIdle, "" // si ricarica al prossimo tick
+		o.cue, o.phase, o.pre = "", phaseIdle, "" // reloaded at the next tick
 	}
 }
 
-// SetMirrors imposta le finestre specchio (specchio → originale): uno
-// specchio mostra quello che va sull'originale, con il suo player
-// sincronizzato per conto suo (vedi specs/08-video.md#uscite-specchio-m11e).
+// SetMirrors sets the mirror windows (mirror → original): a
+// mirror shows what goes on the original, with its own player
+// synced on its own (see specs/08-video.md#mirror-outputs-m11e).
 func (m *Manager) SetMirrors(mirrors map[string]string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.mirrors = maps.Clone(mirrors)
 }
 
-// SetLatency imposta il ritardo dell'uscita audio (s): il video mostra la
-// posizione che si sta sentendo, non quella appena mixata.
+// SetLatency sets the audio output delay (s): the video shows the
+// position being heard, not the one just mixed.
 func (m *Manager) SetLatency(s float64) {
 	m.latency.Store(math.Float64bits(max(s, 0)))
 }
 
 func (m *Manager) latencyS() float64 { return math.Float64frombits(m.latency.Load()) }
 
-// SetBackground dice se la finestra id ha un'immagine di sfondo: in quel caso
-// non si pre-caricano video (coprirebbero lo sfondo con il nero).
+// SetBackground tells whether window id has a background image: in that case
+// videos are not preloaded (they would cover the background with black).
 func (m *Manager) SetBackground(id string, has bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -329,12 +329,12 @@ func (m *Manager) SetBackground(id string, has bool) {
 	}
 }
 
-// backdropFade è la salita dal nero dello sfondo della collezione.
-const backdropFade = 1.0 // s (metà salita, come per un cambio di visivo)
+// backdropFade is the rise from black of the collection background.
+const backdropFade = 1.0 // s (half rise, as for a visual change)
 
-// SetBackdrops imposta gli sfondi della collezione attiva, per finestra
-// (vedi specs/08-video.md#sfondo-della-collezione): si vedono quando sulla
-// finestra non c'è nessuna cue visiva.
+// SetBackdrops sets the backgrounds of the active collection, per window
+// (see specs/08-video.md#collection-background): they show when there is no
+// visual cue on the window.
 func (m *Manager) SetBackdrops(bs []core.Backdrop) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -347,7 +347,7 @@ func (m *Manager) SetBackdrops(bs []core.Backdrop) {
 	}
 }
 
-// Detach scollega una finestra (nascosta o eliminata).
+// Detach disconnects a window (hidden or deleted).
 func (m *Manager) Detach(id string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -358,7 +358,7 @@ func (m *Manager) Detach(id string) {
 	m.setAirLocked(id, "")
 }
 
-// Resize comunica la nuova dimensione della finestra (per l'adattamento).
+// Resize reports the new window size (for fitting).
 func (m *Manager) Resize(id string, w, h int) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -374,8 +374,8 @@ func (m *Manager) Resize(id string, w, h int) {
 	}
 }
 
-// placeLocked applica l'inquadratura f alla vista (force: anche se non è
-// cambiata, es. dopo un ridimensionamento).
+// placeLocked applies framing f to the view (force: even if it has not
+// changed, e.g. after a resize).
 func (m *Manager) placeLocked(o *output, f show.Framing, force bool) {
 	f = f.Clamp()
 	if o.view == nil || (!force && f == o.frame) {
@@ -386,8 +386,8 @@ func (m *Manager) placeLocked(o *output, f show.Framing, force bool) {
 	o.view.SetRect(f.Rect())
 }
 
-// showViewLocked mostra la vista quando c'è qualcosa da disegnare: un
-// visivo in onda o un video pre-caricato (al nero).
+// showViewLocked shows the view when there is something to draw: a
+// visual on air or a preloaded video (at black).
 func (m *Manager) showViewLocked(o *output) {
 	on := o.r != nil && (o.cue != "" || o.pre != "")
 	if o.view != nil && on != o.shown {
@@ -396,8 +396,8 @@ func (m *Manager) showViewLocked(o *output) {
 	o.shown = on
 }
 
-// Identify mostra text sul visivo in onda per 3 s (senza visivo lo mostra la
-// finestra stessa).
+// Identify shows text on the visual on air for 3 s (without a visual the
+// window itself shows it).
 func (m *Manager) Identify(id, text string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -407,8 +407,8 @@ func (m *Manager) Identify(id, text string) {
 	}
 }
 
-// OnAir restituisce la cue in onda su ogni finestra collegata.
-// Non aspetta il gestore: si può chiamare dal thread della UI.
+// OnAir returns the cue on air on each connected window.
+// It does not wait for the manager: it can be called from the UI thread.
 func (m *Manager) OnAir() map[string]string {
 	out := map[string]string{}
 	if p := m.air.Load(); p != nil {
@@ -419,8 +419,8 @@ func (m *Manager) OnAir() map[string]string {
 	return out
 }
 
-// setAirLocked aggiorna la cue in onda sulla finestra id ("" = nessuna) e
-// pubblica la copia per la UI.
+// setAirLocked updates the cue on air on window id ("" = none) and
+// publishes the copy for the UI.
 func (m *Manager) setAirLocked(id, cue string) {
 	if m.onAir[id] == cue {
 		return
@@ -437,7 +437,7 @@ func (m *Manager) setAirLocked(id, cue string) {
 	m.air.Store(&cp)
 }
 
-// Tick aggiorna tutte le finestre.
+// Tick updates all windows.
 func (m *Manager) Tick(now time.Time) {
 	visuals, next := m.src()
 	m.mu.Lock()
@@ -456,7 +456,7 @@ func (m *Manager) Tick(now time.Time) {
 		byOut[id] = append(byOut[id], b)
 	}
 	for id, o := range m.outs {
-		src := id // i visivi sono indicati sugli originali
+		src := id // visuals are given on the originals
 		if orig := m.mirrors[id]; orig != "" {
 			src = orig
 		}
@@ -482,7 +482,7 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 		if v.CueID == o.cue {
 			cur = v
 		}
-		// Una cue che si sta fermando non torna in onda se non c'è già.
+		// A cue that is stopping does not go back on air if it is not already there.
 		if v.Stopping && v.CueID != o.cue {
 			continue
 		}
@@ -493,7 +493,7 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 
 	switch {
 	case want == nil:
-		// Nessuna cue: finita o fermata di colpo. Si torna allo sfondo.
+		// No cue: ended or hard-stopped. Back to the background.
 		m.unload(id, o)
 		return
 	case o.phase == phaseOut:
@@ -514,13 +514,13 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 		}
 		m.load(id, o, *want, now)
 		o.phase = phaseShowing
-		if o.cue != "" && half > 0 { // c'era un visivo già al nero: sale nella seconda metà
+		if o.cue != "" && half > 0 { // there was a visual already at black: it rises in the second half
 			o.phase, o.t0, o.dur = phaseIn, now, half
 		}
 	}
 
-	// Slideshow (M11f-1): il cambio d'immagine passa dal nero, metà
-	// dissolvenza a scendere e metà a salire.
+	// Slideshow (M11f-1): the image change goes through black, half the
+	// crossfade going down and half going up.
 	slide := 1.0
 	switch {
 	case want.Kind == show.VisualSlideshow && o.r2 != nil:
@@ -539,13 +539,13 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 		}
 	}
 
-	// Visivo in onda: luminosità = inviluppo × luminosità della cue;
-	// l'inquadratura segue le modifiche dall'inspector.
+	// Visual on air: brightness = envelope × cue brightness;
+	// the framing follows the edits from the inspector.
 	lvl := want.Brightness * slide
 	b := want.Envelope * lvl
 	if o.phase == phaseIn {
 		if x := ramp(now, o.t0, o.dur); x < 1 {
-			b = x * lvl // la rampa di ingresso comanda finché non finisce
+			b = x * lvl // the entry ramp is in control until it ends
 		} else {
 			o.phase = phaseShowing
 		}
@@ -554,7 +554,7 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 	m.placeLocked(o, want.Framing, false)
 	if o.r != nil && want.Paused != o.paused {
 		o.r.SetPause(want.Paused)
-		o.vSeen, o.vLast = false, -1 // alla ripresa la stima riparte
+		o.vSeen, o.vLast = false, -1 // on resume the estimate restarts
 		o.nextCheck = now.Add(syncEvery)
 	}
 	o.paused = want.Paused
@@ -563,16 +563,16 @@ func (m *Manager) tickOutput(id string, o *output, vis []core.VisualState, now t
 	}
 }
 
-// videoPos stima la posizione del video (ms): l'ultimo valore letto più il
-// tempo trascorso da quando è cambiato.
+// videoPos estimates the video position (ms): the last value read plus the
+// time elapsed since it changed.
 func (o *output) videoPos(now time.Time) (float64, bool) {
 	t := o.r.Time()
 	if t < 0 {
 		return 0, false
 	}
 	if t != o.vLast {
-		// Il primo valore dopo un caricamento è quello di partenza, non un
-		// aggiornamento: conta solo un cambio rispetto a un valore noto.
+		// The first value after a load is the starting one, not an
+		// update: only a change from a known value counts.
 		o.vSeen = o.vSeen || o.vLast >= 0
 		o.vLast, o.vAt = t, now
 	}
@@ -582,29 +582,29 @@ func (o *output) videoPos(now time.Time) (float64, bool) {
 	return float64(t) + float64(now.Sub(o.vAt))/float64(time.Millisecond)*o.rate, true
 }
 
-// sync confronta la posizione del video con quella dell'audio (filePos,
-// secondi nel file) e la corregge: velocità ±2 % per scarti piccoli, salto
-// per quelli grandi.
+// sync compares the video position with the audio one (filePos,
+// seconds in the file) and corrects it: rate ±2 % for small offsets, jump
+// for large ones.
 func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 	if o.r == nil {
 		return
 	}
-	pos, ok := o.videoPos(now) // aggiorna la stima a ogni tick
+	pos, ok := o.videoPos(now) // update the estimate at every tick
 	if !ok || now.Before(o.nextCheck) {
 		return
 	}
 	o.nextCheck = now.Add(syncEvery)
 	audio := max(filePos-m.latencyS(), 0) * 1000
-	diff := pos - audio // > 0: il video è avanti
+	diff := pos - audio // > 0: the video is ahead
 	rate := o.rate
 	if m.syncLog {
-		slog.Info("sync", "cue", o.cue, "audio_ms", int(audio), "video_ms", int(pos), "scarto_ms", int(diff), "velocità", rate)
+		slog.Info("sync", "cue", o.cue, "audio_ms", int(audio), "video_ms", int(pos), "offset_ms", int(diff), "rate", rate)
 	}
 	switch {
 	case math.Abs(diff) > syncSeek && now.Before(o.seekAfter):
-		// Il salto precedente non è bastato: un altro adesso fermerebbe di
-		// nuovo il video (si riparte dal fotogramma chiave). Si corregge con
-		// la velocità fino alla fine dell'attesa.
+		// The previous jump was not enough: another one now would freeze
+		// the video again (it restarts from the keyframe). Correct with
+		// the rate until the wait is over.
 		rate = 1 - math.Copysign(syncRate, diff)
 	case math.Abs(diff) > syncSeek:
 		o.r.SetTime(int64(audio + seekLead))
@@ -615,11 +615,11 @@ func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 		o.seekAfter = now.Add(o.backoff)
 		if o.backoff == seekBackoffMax && !o.lagWarned {
 			o.lagWarned = true
-			slog.Warn("video fuori sincronia: il decoder non tiene il passo", "cue", o.cue, "scarto_ms", int(diff))
+			slog.Warn("video out of sync: the decoder cannot keep up", "cue", o.cue, "offset_ms", int(diff))
 		}
 	case math.Abs(diff) > syncOK:
 		rate = 1 - math.Copysign(syncRate, diff)
-	case math.Abs(diff) < syncSettled || (rate-1)*diff > 0: // rientrato (o superato)
+	case math.Abs(diff) < syncSettled || (rate-1)*diff > 0: // back in range (or overshot)
 		rate = 1
 	}
 	if math.Abs(diff) <= syncOK {
@@ -631,8 +631,8 @@ func (m *Manager) sync(o *output, filePos float64, now time.Time) {
 	}
 }
 
-// preload pre-carica il video della prossima cue su una finestra libera e lo
-// ferma sul punto di inizio, al nero (vedi specs/08-video.md#sincronizzazione).
+// preload preloads the video of the next cue on a free window and
+// stops it at the start point, at black (see specs/08-video.md#synchronization).
 func (m *Manager) preload(o *output, v *core.VisualState) {
 	if o.r == nil || o.background || v == nil {
 		m.dropPreload(o)
@@ -640,7 +640,7 @@ func (m *Manager) preload(o *output, v *core.VisualState) {
 	}
 	if o.pre != v.CueID || o.preFile != v.File {
 		if err := o.r.Load(v.File, false, v.FilePos, false); err != nil {
-			slog.Error("pre-caricamento", "file", v.File, "err", err)
+			slog.Error("preload", "file", v.File, "err", err)
 			m.dropPreload(o)
 			return
 		}
@@ -662,7 +662,7 @@ func (m *Manager) preload(o *output, v *core.VisualState) {
 	}
 }
 
-// dropPreload toglie il video pre-caricato.
+// dropPreload removes the preloaded video.
 func (m *Manager) dropPreload(o *output) {
 	if o.pre == "" {
 		return
@@ -695,14 +695,14 @@ func (m *Manager) setBright(o *output, b float64) {
 	o.bright = b
 }
 
-// applyBright porta il visivo a luminosità b: con l'opacità della vista
-// sopra il nero dove c'è (macOS, esatta per ogni contenuto), altrimenti con
-// il filtro del renderer. Con i due player di uno slideshow b si divide tra
-// le due immagini secondo la dissolvenza.
+// applyBright takes the visual to brightness b: with the opacity of the view
+// over black where available (macOS, exact for any content), otherwise with
+// the renderer's filter. With the two players of a slideshow b is split between
+// the two images according to the crossfade.
 func (m *Manager) applyBright(o *output, b float64) {
 	switch {
 	case o.view != nil && o.view.Fades():
-		var w [2]float64 // peso di ciascuna vista sul nero
+		var w [2]float64 // weight of each view over black
 		if o.two {
 			w[o.cur], w[1-o.cur] = b*(1-o.sx), b*o.sx
 		} else {
@@ -721,10 +721,10 @@ func (m *Manager) applyBright(o *output, b float64) {
 	}
 }
 
-// slideAlphas trasforma i pesi delle due immagini (quanto deve valere
-// ciascuna sul nero, somma ≤ 1) nelle opacità delle due viste, con la
-// seconda sopra la prima: a1 = w1 e a0·(1−a1) = w0. Così la somma è esatta
-// anche con l'inviluppo o la luminosità sotto il 100 %.
+// slideAlphas turns the weights of the two images (how much each
+// must contribute over black, sum ≤ 1) into the opacities of the two views, with the
+// second above the first: a1 = w1 and a0·(1−a1) = w0. This way the sum is exact
+// even with the envelope or brightness below 100 %.
 func slideAlphas(w [2]float64) [2]float64 {
 	a1 := min(max(w[1], 0), 1)
 	a0 := 0.0
@@ -734,13 +734,13 @@ func slideAlphas(w [2]float64) [2]float64 {
 	return [2]float64{a0, a1}
 }
 
-// slideTwo prepara i due player per lo slideshow in onda: l'immagine
-// corrente in uno, la successiva (pre-caricata, invisibile finché non parte
-// la dissolvenza) nell'altro. La luminosità la divide applyBright.
+// slideTwo prepares the two players for the slideshow on air: the current
+// image in one, the next (preloaded, invisible until the crossfade
+// starts) in the other. applyBright splits the brightness.
 func (m *Manager) slideTwo(o *output, v *core.VisualState) {
 	files := [2]string{o.file, o.file2}
 	cur := slices.Index(files[:], v.File)
-	if cur < 0 { // prima immagine, o dopo un salto
+	if cur < 0 { // first image, or after a jump
 		cur = 0
 		if v.NextFile != "" && files[0] == v.NextFile {
 			cur = 1
@@ -755,13 +755,13 @@ func (m *Manager) slideTwo(o *output, v *core.VisualState) {
 		sx = v.Cross
 	}
 	if !o.two || cur != o.cur || math.Abs(sx-o.sx) > 0.002 {
-		o.bright = -1 // la divisione è cambiata: si riapplica
+		o.bright = -1 // the split changed: reapply
 	}
 	o.two, o.cur, o.sx = true, cur, sx
 }
 
-// loadSlot carica un'immagine nel player i (0 = r, 1 = r2), invisibile
-// finché applyBright non le dà un peso.
+// loadSlot loads an image into player i (0 = r, 1 = r2), invisible
+// until applyBright gives it a weight.
 func (m *Manager) loadSlot(o *output, i int, file string) {
 	r := o.r
 	if i == 1 {
@@ -786,8 +786,8 @@ func (m *Manager) loadSlot(o *output, i int, file string) {
 	}
 }
 
-// dropTwo lascia la modalità a due player: il secondo si ferma e la sua
-// vista torna trasparente.
+// dropTwo leaves two-player mode: the second stops and its
+// view goes back to transparent.
 func (m *Manager) dropTwo(o *output) {
 	if !o.two && o.file2 == "" {
 		return
@@ -809,8 +809,8 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	o.pre, o.preFile, o.prePaused = "", "", false
 	o.cue, o.file, o.fit, o.paused = v.CueID, v.File, v.Fit, false
 	isVideo := v.Kind == show.VisualVideo
-	o.video = isVideo && !v.Backdrop // lo sfondo non segue l'audio
-	o.bright = -1                    // forza l'impostazione
+	o.video = isVideo && !v.Backdrop // the background does not follow the audio
+	o.bright = -1                    // force the setting
 	o.vSeen, o.vLast, o.nextCheck = false, -1, now.Add(syncEvery)
 	o.backoff, o.seekAfter, o.lagWarned = 0, time.Time{}, false
 	if v.Backdrop {
@@ -827,10 +827,10 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 		o.rate = 1
 	}
 	if m.syncLog {
-		slog.Info("sync: in onda", "cue", v.CueID, "pre-caricato", preloaded, "pos", v.FilePos)
+		slog.Info("sync: on air", "cue", v.CueID, "preloaded", preloaded, "pos", v.FilePos)
 	}
 	bright := math.Max(v.Envelope*v.Brightness, 0)
-	if preloaded { // basta sbloccarlo
+	if preloaded { // just unpause it
 		o.r.SetFit(v.Fit, o.w, o.h)
 		m.applyBright(o, bright)
 		o.bright = bright
@@ -839,30 +839,30 @@ func (m *Manager) load(id string, o *output, v core.VisualState, now time.Time) 
 	}
 	start := 0.0
 	if o.video {
-		// Vicino all'inizio si parte da 0 senza salto: su alcuni formati
-		// (MPEG-TS) il salto supera il primo fotogramma chiave e il video
-		// resta nero fino al successivo. La sincronia recupera il ritardo.
+		// Close to the start we begin from 0 without a jump: on some formats
+		// (MPEG-TS) the jump skips past the first keyframe and the video
+		// stays black until the next one. Sync makes up the delay.
 		if s := max(v.FilePos-m.latencyS(), 0) + startLead; s >= minStartSeek {
 			start = s
 		}
 	}
 	if err := o.r.Load(v.File, !isVideo, start, v.Backdrop && isVideo); err != nil {
-		slog.Error("visivo", "file", v.File, "err", err)
+		slog.Error("visual", "file", v.File, "err", err)
 		return
 	}
 	o.r.SetFit(v.Fit, o.w, o.h)
 	m.applyBright(o, bright)
 	o.bright = bright
 	if err := o.r.Play(); err != nil {
-		slog.Error("visivo", "file", v.File, "err", err)
+		slog.Error("visual", "file", v.File, "err", err)
 	}
 }
 
-// swapImage cambia l'immagine di uno slideshow in onda, senza toccare fase e
-// stato della cue; la luminosità la reimposta il tick.
+// swapImage changes the image of a slideshow on air, without touching the phase and
+// state of the cue; the tick resets the brightness.
 func (m *Manager) swapImage(o *output, file string) {
 	o.file = file
-	o.bright = -1 // forza l'impostazione
+	o.bright = -1 // force the setting
 	if o.r == nil {
 		return
 	}
@@ -892,8 +892,8 @@ func (m *Manager) unload(id string, o *output) {
 	m.setAirLocked(id, "")
 }
 
-// Debug descrive lo stato delle finestre (diagnostica di sviluppo): per ogni
-// finestra collegata, cue in onda, fase e luminosità, e il renderer.
+// Debug describes the state of the windows (development diagnostics): for each
+// connected window, cue on air, phase and brightness, and the renderer.
 func (m *Manager) Debug(f func(id, cue string, phase int, bright float64, r Renderer)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -902,8 +902,8 @@ func (m *Manager) Debug(f func(id, cue string, phase int, bright float64, r Rend
 	}
 }
 
-// Tools restituisce gli strumenti per le cue video del nucleo (estrazione
-// dell'audio e durata) basati su libVLC.
+// Tools returns the tools for the core's video cues (audio
+// extraction and duration) based on libVLC.
 func Tools(lib *vlc.Lib) core.VideoTools {
 	return core.VideoTools{
 		Extract: func(src, dst string, progress func(float64)) (float64, bool, error) {

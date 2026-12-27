@@ -10,11 +10,11 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )
 
-// I test del motore girano a 1000 Hz: 1 frame = 1 ms, quindi le durate in
-// secondi si leggono direttamente in frame (0,1 s = 100 frame).
+// Engine tests run at 1000 Hz: 1 frame = 1 ms, so durations in
+// seconds read directly as frames (0.1 s = 100 frames).
 const testRate = 1000
 
-// memSource è una sorgente sintetica: il frame i vale val(i) su entrambi i canali.
+// memSource is a synthetic source: frame i is val(i) on both channels.
 type memSource struct {
 	n   int64
 	pos int64
@@ -72,7 +72,7 @@ func start(t *testing.T, e *Engine, c *Clip, p VoiceParams) VoiceID {
 	return id
 }
 
-// render rende frames frame a blocchi di 64 e restituisce il canale sinistro.
+// render renders frames frames in blocks of 64 and returns the left channel.
 func render(e *Engine, frames int) []float32 {
 	out := make([]float32, 0, frames)
 	buf := make([]float32, 64*Channels)
@@ -86,8 +86,8 @@ func render(e *Engine, frames int) []float32 {
 	return out
 }
 
-// waitData aspetta che una voce abbia almeno frames frame pronti (preroll
-// rimanente + ring) o che la lettura sia finita: simula un disco veloce.
+// waitData waits until a voice has at least frames frames ready (remaining
+// preroll + ring) or reading has finished: it simulates a fast disk.
 func waitData(e *Engine, id VoiceID, frames int) {
 	e.mu.Lock()
 	v := e.reg[id]
@@ -105,7 +105,7 @@ func waitData(e *Engine, id VoiceID, frames int) {
 	}
 }
 
-// renderFed rende frames frame aspettando i dati prima di ogni blocco.
+// renderFed renders frames frames waiting for data before each block.
 func renderFed(e *Engine, id VoiceID, frames int) []float32 {
 	out := make([]float32, 0, frames)
 	for len(out) < frames {
@@ -126,7 +126,7 @@ func waitEvent(t *testing.T, e *Engine, kind EventKind, id VoiceID) Event {
 				return ev
 			}
 		case <-timeout:
-			t.Fatalf("evento %v per la voce %d non arrivato", kind, id)
+			t.Fatalf("event %v for voice %d did not arrive", kind, id)
 		}
 	}
 }
@@ -139,17 +139,17 @@ func TestPlaysWholeClipAndEnds(t *testing.T) {
 	out := render(e, 600)
 	for i := range 500 {
 		if out[i] != 0.5 {
-			t.Fatalf("frame %d = %v, voglio 0.5", i, out[i])
+			t.Fatalf("frame %d = %v, want 0.5", i, out[i])
 		}
 	}
 	for i := 500; i < 600; i++ {
 		if out[i] != 0 {
-			t.Fatalf("dopo la fine frame %d = %v", i, out[i])
+			t.Fatalf("after the end frame %d = %v", i, out[i])
 		}
 	}
 	waitEvent(t, e, EventStarted, id)
 	if ev := waitEvent(t, e, EventEnded, id); ev.Reason != EndNatural {
-		t.Fatalf("motivo %v, voglio fine naturale", ev.Reason)
+		t.Fatalf("reason %v, want natural end", ev.Reason)
 	}
 }
 
@@ -159,11 +159,11 @@ func TestStartEndPoints(t *testing.T) {
 	out := render(e, 250)
 	for i := range 200 {
 		if out[i] != float32(100+i) {
-			t.Fatalf("frame %d = %v, voglio %d", i, out[i], 100+i)
+			t.Fatalf("frame %d = %v, want %d", i, out[i], 100+i)
 		}
 	}
 	if out[200] != 0 {
-		t.Fatal("la voce deve fermarsi al punto di fine")
+		t.Fatal("the voice must stop at the end point")
 	}
 	waitEvent(t, e, EventEnded, id)
 }
@@ -174,7 +174,7 @@ func TestVoicesAreSummedWithGain(t *testing.T) {
 	start(t, e, prepare(t, e, 200, constant(0.5), 0, -1), VoiceParams{GainDB: -6.0206})
 	out := render(e, 10)
 	if !near(out[5], 0.5, 1e-4) { // 0.25 + 0.5·0.5
-		t.Fatalf("somma = %v, voglio 0.5", out[5])
+		t.Fatalf("sum = %v, want 0.5", out[5])
 	}
 }
 
@@ -186,11 +186,11 @@ func TestFadeInFollowsCurve(t *testing.T) {
 		for i := range 100 {
 			want := float32(curve.Shape(float64(i) / 100))
 			if !near(out[i], want, 1e-5) {
-				t.Fatalf("%s frame %d = %v, voglio %v", curve, i, out[i], want)
+				t.Fatalf("%s frame %d = %v, want %v", curve, i, out[i], want)
 			}
 		}
 		if out[120] != 1 {
-			t.Fatalf("%s: dopo il fade-in il guadagno deve essere 1, ho %v", curve, out[120])
+			t.Fatalf("%s: after the fade-in the gain must be 1, got %v", curve, out[120])
 		}
 	}
 }
@@ -198,22 +198,22 @@ func TestFadeInFollowsCurve(t *testing.T) {
 func TestStopDuringFadeInHasNoJump(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 2000, constant(1), 0, -1), VoiceParams{FadeIn: 0.1, Curve: dsp.CurveLinear})
-	before := render(e, 50) // a metà del fade-in: 0,5
-	e.Stop(id, 0.1)         // 100 frame da 1 a 0 → da 0,5 bastano 50
+	before := render(e, 50) // halfway through the fade-in: 0.5
+	e.Stop(id, 0.1)         // 100 frames from 1 to 0 → from 0.5, 50 are enough
 	after := render(e, 80)
 	if math.Abs(float64(after[0]-before[49])) > 0.02 {
-		t.Fatalf("salto allo stop: %v → %v", before[49], after[0])
+		t.Fatalf("jump at stop: %v → %v", before[49], after[0])
 	}
 	for i := 1; i < 50; i++ {
 		if after[i] > after[i-1] {
-			t.Fatalf("il fade-out deve scendere: frame %d", i)
+			t.Fatalf("the fade-out must go down: frame %d", i)
 		}
 	}
 	if after[55] != 0 {
-		t.Fatalf("dopo ~50 frame la voce deve essere muta, ho %v", after[55])
+		t.Fatalf("after ~50 frames the voice must be silent, got %v", after[55])
 	}
 	if ev := waitEvent(t, e, EventEnded, id); ev.Reason != EndStopped {
-		t.Fatalf("motivo %v", ev.Reason)
+		t.Fatalf("reason %v", ev.Reason)
 	}
 }
 
@@ -221,12 +221,12 @@ func TestSecondStopKeepsFasterFade(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 5000, constant(1), 0, -1), VoiceParams{Curve: dsp.CurveLinear})
 	render(e, 10)
-	e.Stop(id, 0.1) // veloce
+	e.Stop(id, 0.1) // fast
 	render(e, 10)
-	e.Stop(id, 1.0) // più lento: va ignorato
+	e.Stop(id, 1.0) // slower: must be ignored
 	out := render(e, 200)
 	if out[100] != 0 {
-		t.Fatal("il secondo stop più lento non deve allungare la dissolvenza")
+		t.Fatal("the second, slower stop must not lengthen the fade")
 	}
 }
 
@@ -237,13 +237,13 @@ func TestCut(t *testing.T) {
 	e.Cut(id)
 	out := render(e, 20)
 	if out[0] >= 1 || out[0] < 0.7 {
-		t.Fatalf("lo stop secco parte con una micro-rampa, primo frame %v", out[0])
+		t.Fatalf("the hard stop starts with a micro-ramp, first frame %v", out[0])
 	}
 	if out[10] != 0 {
-		t.Fatalf("dopo 5 ms la voce deve essere muta, ho %v", out[10])
+		t.Fatalf("after 5 ms the voice must be silent, got %v", out[10])
 	}
 	if ev := waitEvent(t, e, EventEnded, id); ev.Reason != EndCut {
-		t.Fatalf("motivo %v", ev.Reason)
+		t.Fatalf("reason %v", ev.Reason)
 	}
 }
 
@@ -254,7 +254,7 @@ func TestStopUsesVoiceFadeOut(t *testing.T) {
 	e.Stop(id, -1)
 	out := render(e, 250)
 	if !near(out[100], 0.5, 0.02) || out[210] != 0 {
-		t.Fatalf("fade-out di 200 frame: a metà %v, dopo %v", out[100], out[210])
+		t.Fatalf("200-frame fade-out: halfway %v, after %v", out[100], out[210])
 	}
 	waitEvent(t, e, EventEnded, id)
 }
@@ -265,16 +265,16 @@ func TestFadeOutAtEnd(t *testing.T) {
 		VoiceParams{FadeOut: 0.2, FadeOutAtEnd: true, Curve: dsp.CurveLinear})
 	out := render(e, 1100)
 	if out[799] != 1 {
-		t.Fatalf("prima del fade a fine cue il guadagno è 1, ho %v", out[799])
+		t.Fatalf("before the end-of-cue fade the gain is 1, got %v", out[799])
 	}
 	if !near(out[900], 0.5, 0.02) {
-		t.Fatalf("a metà del fade a fine cue %v, voglio 0.5", out[900])
+		t.Fatalf("halfway through the end-of-cue fade %v, want 0.5", out[900])
 	}
 	if out[1000] != 0 {
-		t.Fatal("la voce deve finire sul punto di fine")
+		t.Fatal("the voice must end on the end point")
 	}
 	if ev := waitEvent(t, e, EventEnded, id); ev.Reason != EndNatural {
-		t.Fatalf("il fade a fine cue è una fine naturale, ho %v", ev.Reason)
+		t.Fatalf("the end-of-cue fade is a natural end, got %v", ev.Reason)
 	}
 }
 
@@ -283,25 +283,25 @@ func TestFadesScaledOnShortCue(t *testing.T) {
 	start(t, e, prepare(t, e, 100, constant(1), 0, -1),
 		VoiceParams{FadeIn: 0.1, FadeOut: 0.1, FadeOutAtEnd: true, Curve: dsp.CurveLinear})
 	out := render(e, 110)
-	// 100 frame, fade di 100+100 → scalati a 50+50: picco a metà.
+	// 100 frames, fades of 100+100 → scaled to 50+50: peak halfway.
 	if !near(out[49], 0.98, 0.03) || !near(out[25], 0.5, 0.03) || !near(out[75], 0.5, 0.03) {
-		t.Fatalf("fade scalati errati: %v %v %v", out[25], out[49], out[75])
+		t.Fatalf("wrong scaled fades: %v %v %v", out[25], out[49], out[75])
 	}
 }
 
 func TestLoopAndUnloop(t *testing.T) {
 	e := newTestEngine(t)
-	id := start(t, e, prepare(t, e, 1000, index, 100, 400), VoiceParams{Loop: true}) // 300 frame
+	id := start(t, e, prepare(t, e, 1000, index, 100, 400), VoiceParams{Loop: true}) // 300 frames
 	out := renderFed(e, id, 1000)
 	for i := range 1000 {
 		if want := float32(100 + i%300); out[i] != want {
-			t.Fatalf("loop frame %d = %v, voglio %v", i, out[i], want)
+			t.Fatalf("loop frame %d = %v, want %v", i, out[i], want)
 		}
 	}
 	e.SetLoop(id, false)
-	render(e, 400) // finisce entro il giro in corso
+	render(e, 400) // ends within the current pass
 	if ev := waitEvent(t, e, EventEnded, id); ev.Reason != EndNatural {
-		t.Fatalf("motivo %v", ev.Reason)
+		t.Fatalf("reason %v", ev.Reason)
 	}
 }
 
@@ -312,17 +312,17 @@ func TestMarks(t *testing.T) {
 	select {
 	case ev := <-e.Events():
 		if ev.Kind == EventMark {
-			t.Fatal("marcatore emesso troppo presto")
+			t.Fatal("mark emitted too early")
 		}
 	case <-time.After(50 * time.Millisecond):
 	}
 	render(e, 100)
 	if ev := waitEvent(t, e, EventMark, id); ev.Mark != 0 {
-		t.Fatalf("primo marcatore (0,1 s) atteso, ho indice %d", ev.Mark)
+		t.Fatalf("first mark (0.1 s) expected, got index %d", ev.Mark)
 	}
 	render(e, 200)
 	if ev := waitEvent(t, e, EventMark, id); ev.Mark != 1 {
-		t.Fatalf("secondo marcatore atteso, ho indice %d", ev.Mark)
+		t.Fatalf("second mark expected, got index %d", ev.Mark)
 	}
 }
 
@@ -333,18 +333,18 @@ func TestPauseResume(t *testing.T) {
 	e.Pause(id)
 	out := render(e, 100)
 	if out[0] == 0 || out[50] != 0 {
-		t.Fatalf("la pausa scende in 20 ms e poi resta muta: %v, %v", out[0], out[50])
+		t.Fatalf("pause goes down in 20 ms and then stays silent: %v, %v", out[0], out[50])
 	}
 	posPaused := e.Voices()[0].Position
 	render(e, 100)
 	if e.Voices()[0].Position != posPaused || e.Voices()[0].State != StatePaused {
-		t.Fatal("in pausa la posizione non deve avanzare")
+		t.Fatal("while paused the position must not advance")
 	}
 	e.Resume(id)
 	out = render(e, 100)
-	// Riprende da dove si era fermata (≈ frame 120), con micro-rampa.
+	// Resumes from where it stopped (≈ frame 120), with a micro-ramp.
 	if out[50] < 160 || out[50] > 180 {
-		t.Fatalf("dopo la ripresa frame 50 = %v, atteso ~170", out[50])
+		t.Fatalf("after resume frame 50 = %v, want ~170", out[50])
 	}
 }
 
@@ -356,17 +356,17 @@ func TestSeek(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := render(e, 50)
-	// Dopo la micro-rampa di 5 ms di uscita e 5 di entrata: valori da 1500.
+	// After the 5 ms out and 5 ms in micro-ramp: values from 1500.
 	if !near(out[20], float32(1500+20-5), 2) {
-		t.Fatalf("dopo il seek frame 20 = %v, atteso ~1515", out[20])
+		t.Fatalf("after the seek frame 20 = %v, want ~1515", out[20])
 	}
 	if p := e.Voices()[0].Position; p < 1.5 || p > 1.6 {
-		t.Fatalf("posizione dopo il seek %v", p)
+		t.Fatalf("position after the seek %v", p)
 	}
 }
 
-// Un salto che arriva durante la rampa della pausa non la annulla: la voce
-// resta in pausa sul nuovo punto e riparte da lì.
+// A jump that arrives during the pause ramp does not cancel it: the voice
+// stays paused at the new point and restarts from there.
 func TestSeekDuringPauseRamp(t *testing.T) {
 	e := newTestEngine(t)
 	id := start(t, e, prepare(t, e, 2500, index, 0, -1), VoiceParams{})
@@ -378,12 +378,12 @@ func TestSeekDuringPauseRamp(t *testing.T) {
 	render(e, 100)
 	v := e.Voices()[0]
 	if v.State != StatePaused || v.Position < 1.5 || v.Position > 1.51 {
-		t.Fatalf("in pausa sul nuovo punto: %+v", v)
+		t.Fatalf("paused at the new point: %+v", v)
 	}
 	e.Resume(id)
 	out := render(e, 50)
 	if !near(out[30], 1530, 3) {
-		t.Fatalf("ripresa dal nuovo punto: frame 30 = %v", out[30])
+		t.Fatalf("resumed from the new point: frame 30 = %v", out[30])
 	}
 }
 
@@ -394,14 +394,14 @@ func TestSetGainRamps(t *testing.T) {
 	e.SetGain(id, dsp.MinDB)
 	out := render(e, 60)
 	if out[0] >= 1 || out[0] < 0.9 || out[55] != 0 {
-		t.Fatalf("cambio di volume con rampa di 50 ms: %v … %v", out[0], out[55])
+		t.Fatalf("volume change with a 50 ms ramp: %v … %v", out[0], out[55])
 	}
 }
 
 func TestStreamingBeyondPreroll(t *testing.T) {
 	e := newTestEngine(t)
 	e.SetPreroll(0.1)
-	const n = 12000 // 12 s: più del preroll (0,1 s) e del ring (4 s)
+	const n = 12000 // 12 s: more than the preroll (0.1 s) and the ring (4 s)
 	id := start(t, e, prepare(t, e, n, index, 0, -1), VoiceParams{})
 	e.mu.Lock()
 	v := e.reg[id]
@@ -409,7 +409,7 @@ func TestStreamingBeyondPreroll(t *testing.T) {
 	out := renderFed(e, id, n)
 	for i, x := range out {
 		if x != float32(i) {
-			t.Fatalf("frame %d = %v: dati persi o duplicati", i, x)
+			t.Fatalf("frame %d = %v: data lost or duplicated", i, x)
 		}
 	}
 	render(e, 64)
@@ -428,7 +428,7 @@ func TestTooManyVoices(t *testing.T) {
 	}
 	render(e, 1)
 	if ev := waitEvent(t, e, EventEnded, last); ev.Reason != EndRejected {
-		t.Fatalf("la voce oltre il limite va rifiutata, motivo %v", ev.Reason)
+		t.Fatalf("the voice beyond the limit must be rejected, reason %v", ev.Reason)
 	}
 }
 
@@ -440,7 +440,7 @@ func TestStopAllAndCutAll(t *testing.T) {
 	e.StopAll(0.1)
 	out := render(e, 150)
 	if out[120] != 0 {
-		t.Fatal("stop tutto: dopo il fade le voci devono essere mute")
+		t.Fatal("stop all: after the fade the voices must be silent")
 	}
 	waitEvent(t, e, EventEnded, a)
 	waitEvent(t, e, EventEnded, b)
@@ -450,10 +450,10 @@ func TestStopAllAndCutAll(t *testing.T) {
 	e.CutAll()
 	out = render(e, 20)
 	if out[10] != 0 {
-		t.Fatal("stop secco di tutto: muto in 5 ms")
+		t.Fatal("hard stop all: silent in 5 ms")
 	}
 	if ev := waitEvent(t, e, EventEnded, c); ev.Reason != EndCut {
-		t.Fatalf("motivo %v", ev.Reason)
+		t.Fatalf("reason %v", ev.Reason)
 	}
 }
 
@@ -465,7 +465,7 @@ func TestPlayRealFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if l := c.Length(); l < 23900 || l > 24100 {
-		t.Fatalf("clip da 0,5 s a 48 kHz: %d frame", l)
+		t.Fatalf("0.5 s clip at 48 kHz: %d frames", l)
 	}
 	id, _ := e.Start(c, VoiceParams{})
 	buf := make([]float32, 512*Channels)
@@ -477,38 +477,38 @@ func TestPlayRealFile(t *testing.T) {
 		}
 	}
 	if math.Abs(peak-0.0884) > 0.005 {
-		t.Fatalf("picco %v, voglio ~0,088", peak)
+		t.Fatalf("peak %v, want ~0.088", peak)
 	}
 	waitEvent(t, e, EventEnded, id)
 }
 
 func TestVoiceCompressor(t *testing.T) {
 	e := newTestEngine(t)
-	// −6 dB costanti, soglia −18, 3:1, attacco 1 ms: a regime −14 dB.
+	// Constant −6 dB, threshold −18, 3:1, attack 1 ms: at steady state −14 dB.
 	c := prepare(t, e, 2000, constant(0.5), 0, -1)
 	cp := dsp.CompParams{ThresholdDB: -18, Ratio: 3, AttackMS: 1, ReleaseMS: 10}
 	id := start(t, e, c, VoiceParams{Compressor: &cp})
 	out := render(e, 300)
 	if got := dsp.LinearToDB(float64(out[len(out)-1])); math.Abs(got+14) > 0.05 {
-		t.Fatalf("uscita compressa %.2f dB, voglio −14", got)
+		t.Fatalf("compressed output %.2f dB, want −14", got)
 	}
 	v := e.Voices()
 	if len(v) != 1 || math.Abs(v[0].Reduction-8) > 0.05 {
-		t.Fatalf("riduzione pubblicata: %+v", v)
+		t.Fatalf("published reduction: %+v", v)
 	}
 	if e.Voices()[0].Reduction > 8.05 {
-		t.Fatal("la riduzione si azzera alla lettura")
+		t.Fatal("the reduction resets when read")
 	}
 
-	// Spento a caldo: la riduzione si rilascia senza salti fino a 0 dB.
+	// Turned off live: the reduction releases without jumps down to 0 dB.
 	e.SetCompressor(id, nil)
-	out = render(e, 1500) // rilascio del compressore spento: 150 ms
+	out = render(e, 1500) // release of the turned-off compressor: 150 ms
 	for i := 1; i < len(out); i++ {
 		if out[i] < out[i-1]-1e-6 {
-			t.Fatalf("salto in discesa al frame %d: %v → %v", i, out[i-1], out[i])
+			t.Fatalf("jump going down at frame %d: %v → %v", i, out[i-1], out[i])
 		}
 	}
 	if !near(out[len(out)-1], 0.5, 1e-3) {
-		t.Fatalf("compressore spento: %v", out[len(out)-1])
+		t.Fatalf("compressor off: %v", out[len(out)-1])
 	}
 }

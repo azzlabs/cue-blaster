@@ -14,58 +14,58 @@ func TestCompressorEditsAndUndo(t *testing.T) {
 	c.SetAutoAnalyze(false)
 	ids := addTones(t, c, 2)
 
-	// Un parametro su una cue senza compressore lo crea con i default.
+	// A parameter on a cue without a compressor creates it with the defaults.
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{CompRatio: ptr(4.0)}})
 	q := cue(c, ids[0])
 	want := DefaultCompressor()
 	want.Ratio = 4
 	if q.Compressor == nil || *q.Compressor != want {
-		t.Fatalf("compressore creato: %+v", q.Compressor)
+		t.Fatalf("compressor created: %+v", q.Compressor)
 	}
 	if compParams(q) == nil || compParams(q).Ratio != 4 {
-		t.Fatal("parametri per il motore")
+		t.Fatal("parameters for the engine")
 	}
 
-	// Su più cue cambia solo il campo indicato.
+	// On several cues only the given field changes.
 	_ = c.Execute(UpdateCues{IDs: ids, Fields: CueFields{CompThresholdDB: ptr(-30.0)}})
 	if a, b := cue(c, ids[0]).Compressor, cue(c, ids[1]).Compressor; a.Ratio != 4 || b.Ratio != 3 ||
 		a.ThresholdDB != -30 || b.ThresholdDB != -30 {
-		t.Fatalf("modifica multipla: %+v %+v", a, b)
+		t.Fatalf("multiple edit: %+v %+v", a, b)
 	}
 
-	// Preset, spento, annulla.
+	// Preset, off, undo.
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CompressorPresets[2].Fields()})
 	if !CompressorPresets[2].Matches(cue(c, ids[0]).Compressor) || cue(c, ids[0]).Compressor.Ratio != 6 {
 		t.Fatalf("preset: %+v", cue(c, ids[0]).Compressor)
 	}
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{CompEnabled: ptr(false)}})
 	if compParams(cue(c, ids[0])) != nil {
-		t.Fatal("compressore spento: nessun parametro al motore")
+		t.Fatal("compressor off: no parameters to the engine")
 	}
 	for range 3 {
 		_ = c.Execute(Undo{})
 	}
 	if a := cue(c, ids[0]).Compressor; a == nil || a.Ratio != 4 || a.ThresholdDB != -18 || !a.Enabled {
-		t.Fatalf("annulla: %+v", a)
+		t.Fatalf("undo: %+v", a)
 	}
 	if cue(c, ids[1]).Compressor != nil {
-		t.Fatal("annulla: la seconda cue torna senza compressore")
+		t.Fatal("undo: the second cue goes back to no compressor")
 	}
 	_ = c.Execute(Undo{})
 	if cue(c, ids[0]).Compressor != nil {
-		t.Fatal("annulla della creazione")
+		t.Fatal("undo of the creation")
 	}
 	_ = c.Execute(Redo{})
 	if cue(c, ids[0]).Compressor == nil {
-		t.Fatal("ripeti")
+		t.Fatal("redo")
 	}
 
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{ClearCompressor: true}})
 	if cue(c, ids[0]).Compressor != nil {
-		t.Fatal("togli")
+		t.Fatal("remove")
 	}
 	if err := c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{CompRatio: ptr(30.0)}}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("rapporto fuori range: %v", err)
+		t.Fatalf("ratio out of range: %v", err)
 	}
 	if err := c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{CompAttackMS: ptr(math.NaN())}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("NaN: %v", err)
@@ -76,15 +76,15 @@ func TestLimiterSetting(t *testing.T) {
 	c, _ := newTestCore(t)
 	s := c.Snapshot().Show
 	if !s.Settings.Outputs.Main.Limiter || !masterLimiterActive(s) {
-		t.Fatal("limiter acceso di default")
+		t.Fatal("limiter on by default")
 	}
 	_ = c.Execute(UpdateShowSettings{Fields: ShowSettingsFields{Limiter: ptr(false)}})
 	if c.Snapshot().Show.Settings.Outputs.Main.Limiter {
-		t.Fatal("limiter spento")
+		t.Fatal("limiter off")
 	}
 	_ = c.Execute(Undo{})
 	if !c.Snapshot().Show.Settings.Outputs.Main.Limiter {
-		t.Fatal("annulla")
+		t.Fatal("undo")
 	}
 }
 
@@ -92,8 +92,8 @@ func TestLevelThroughCompressor(t *testing.T) {
 	c, _ := newTestCore(t)
 	c.SetAutoAnalyze(false)
 	ids := addTones(t, c, 2)
-	// La prima cue ha un compressore che lavora sul tono (soglia sotto il
-	// suo livello): per arrivare a −16 serve circa +9,8 dB invece di +5,8.
+	// The first cue has a compressor working on the tone (threshold below
+	// its level): to reach −16 it needs about +9.8 dB instead of +5.8.
 	comp := show.Compressor{Enabled: true, ThresholdDB: -20, Ratio: 2, AttackMS: 5, ReleaseMS: 100, KneeDB: 0}
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{Compressor: &comp}})
 
@@ -101,69 +101,69 @@ func TestLevelThroughCompressor(t *testing.T) {
 	if err := c.Execute(LevelCues{IDs: ids}); err != nil {
 		t.Fatal(err)
 	}
-	waitEvent(t, events, EvInfo) // "analisi di … cue…"
+	waitEvent(t, events, EvInfo) // "analyzing … cues…"
 	ev := waitEvent(t, events, EvInfo)
-	if !strings.Contains(ev.Message, "livellate 2 cue") {
-		t.Fatalf("messaggio: %q", ev.Message)
+	if !strings.Contains(ev.Message, "2 cue(s) leveled") {
+		t.Fatalf("message: %q", ev.Message)
 	}
 	plain, compressed := *cue(c, ids[1]).LevelGainDB, *cue(c, ids[0]).LevelGainDB
 	if plain != 5.8 {
-		t.Fatalf("cue senza compressore: %v", plain)
+		t.Fatalf("cue without compressor: %v", plain)
 	}
-	// Il compressore toglie livello: serve più guadagno prima di lui.
+	// The compressor takes away level: more gain is needed before it.
 	if compressed <= plain+1 || compressed > MaxLevelGainDB {
-		t.Fatalf("cue con compressore: %v", compressed)
+		t.Fatalf("cue with compressor: %v", compressed)
 	}
-	// Il segnale compresso, con quel guadagno, è al target.
+	// The compressed signal, with that gain, is at the target.
 	q := cue(c, ids[0])
-	// Stima di partenza = guadagno trovato: se è giusto, la ricerca si ferma lì.
+	// Starting estimate = gain found: if it is right, the search stops there.
 	j := loudJob{path: *q.AudioFile, proc: true, comp: compParams(q), target: -16, raw: -16 - compressed}
 	g, _, _, err := levelThroughProcessing(j, nil)
 	if err != nil || math.Abs(g-compressed) > 0.15 {
-		t.Fatalf("la misura col guadagno trovato non è al target: %v %v", g, err)
+		t.Fatalf("the measurement with the gain found is not at the target: %v %v", g, err)
 	}
-	// Il loudness elaborato resta nella cue, legato all'elaborazione.
+	// The processed loudness stays in the cue, tied to the processing.
 	if pl := q.ProcessedLoudness; pl == nil || pl.Key != q.ProcessingKey() || math.Abs(pl.LUFS+16) > 0.2 {
-		t.Fatalf("loudness elaborato: %+v", pl)
+		t.Fatalf("processed loudness: %+v", pl)
 	}
 	if cue(c, ids[1]).ProcessedLoudness != nil {
-		t.Fatal("senza elaborazione niente loudness elaborato")
+		t.Fatal("without processing, no processed loudness")
 	}
 	if s := c.Snapshot(); len(s.Analyzing) != 0 || s.Analysis.Total != 0 {
-		t.Fatalf("analisi finite: %+v %+v", s.Analyzing, s.Analysis)
+		t.Fatalf("analyses finished: %+v %+v", s.Analyzing, s.Analysis)
 	}
 
-	// Cambiare il compressore non rilivella da solo; rilivellare sì.
+	// Changing the compressor does not re-level by itself; re-leveling does.
 	_ = c.Execute(UpdateCues{IDs: ids[:1], Fields: CueFields{CompThresholdDB: ptr(-22.0)}})
 	if *cue(c, ids[0]).LevelGainDB != compressed {
-		t.Fatal("il guadagno resta finché non si rilivella")
+		t.Fatal("the gain stays until re-leveling")
 	}
 	_ = c.Execute(LevelCues{IDs: ids[:1]})
-	eventually(t, "rilivellata", func() bool { return *cue(c, ids[0]).LevelGainDB > compressed })
+	eventually(t, "re-leveled", func() bool { return *cue(c, ids[0]).LevelGainDB > compressed })
 	_ = c.Execute(Undo{})
 	if *cue(c, ids[0]).LevelGainDB != compressed {
-		t.Fatal("annulla del rilivellamento")
+		t.Fatal("undo of the re-leveling")
 	}
 }
 
 func TestLiveCompressorReduction(t *testing.T) {
 	c, eng := newTestCore(t)
 	id := addTones(t, c, 1)[0]
-	// Il tono è a circa −21 dBFS: con la soglia a −30 il compressore lavora.
+	// The tone is at about −21 dBFS: with the threshold at −30 the compressor works.
 	comp := show.Compressor{Enabled: true, ThresholdDB: -30, Ratio: 4, AttackMS: 1, ReleaseMS: 150}
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{Compressor: &comp}})
 	_ = c.Execute(ToggleCue{ID: id})
 	render(eng, 0.3)
 	live := c.Live()
 	if len(live) != 1 || !live[0].Compressor || live[0].Reduction < 5 {
-		t.Fatalf("riduzione in riproduzione: %+v", live)
+		t.Fatalf("reduction during playback: %+v", live)
 	}
-	// Spento a caldo: la riduzione si rilascia.
+	// Turned off live: the reduction releases.
 	_ = c.Execute(UpdateCues{IDs: []string{id}, Fields: CueFields{CompEnabled: ptr(false)}})
-	render(eng, 0.5) // rilascio di 150 ms
+	render(eng, 0.5) // 150 ms release
 	c.Live()
 	render(eng, 0.05)
 	if live := c.Live(); live[0].Compressor || live[0].Reduction > 1 {
-		t.Fatalf("compressore spento: %+v", live)
+		t.Fatalf("compressor off: %+v", live)
 	}
 }

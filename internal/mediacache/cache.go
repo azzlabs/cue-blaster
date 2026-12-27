@@ -1,7 +1,7 @@
-// Package mediacache gestisce la cache dei media derivati, cioè l'audio
-// estratto dai video (vedi specs/08-video.md#audio-dei-video): un WAV per
-// file sorgente, identificato da percorso assoluto, dimensione e data, con un
-// limite di spazio oltre il quale si eliminano i file usati meno di recente.
+// Package mediacache manages the cache of derived media, i.e. the audio
+// extracted from videos (see specs/08-video.md#video-audio): one WAV per
+// source file, identified by absolute path, size and date, with a
+// space limit beyond which the least recently used files are deleted.
 package mediacache
 
 import (
@@ -16,22 +16,24 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// DefaultLimit è il limite di default della cache (5 GB).
+// DefaultLimit is the default cache limit (5 GB).
 const DefaultLimit int64 = 5 << 30
 
-// Entry descrive l'audio estratto da un file.
+// Entry describes the audio extracted from a file.
 type Entry struct {
-	// Audio è il WAV estratto; "" se il file non ha audio.
+	// Audio is the extracted WAV; "" if the file has no audio.
 	Audio string `json:"-"`
-	// Duration è la durata del media sorgente (secondi; 0 se sconosciuta).
+	// Duration is the duration of the source media (seconds; 0 if unknown).
 	Duration float64 `json:"duration"`
 	HasAudio bool    `json:"has_audio"`
 	Source   string  `json:"source"`
 }
 
-// Cache è una cartella di media derivati.
+// Cache is a folder of derived media.
 type Cache struct {
 	dir string
 
@@ -39,7 +41,7 @@ type Cache struct {
 	limit int64
 }
 
-// DefaultDir restituisce la cartella della cache nella cache dell'utente.
+// DefaultDir returns the cache folder inside the user cache.
 func DefaultDir() (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil {
@@ -48,8 +50,8 @@ func DefaultDir() (string, error) {
 	return filepath.Join(base, "cue-blaster", "media"), nil
 }
 
-// Open apre (creandola se serve) una cache in dir con il limite indicato
-// (byte; ≤ 0 = DefaultLimit).
+// Open opens (creating it if needed) a cache in dir with the given limit
+// (bytes; ≤ 0 = DefaultLimit).
 func Open(dir string, limit int64) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -60,10 +62,10 @@ func Open(dir string, limit int64) (*Cache, error) {
 	return &Cache{dir: dir, limit: limit}, nil
 }
 
-// Dir restituisce la cartella della cache.
+// Dir returns the cache folder.
 func (c *Cache) Dir() string { return c.dir }
 
-// SetLimit cambia il limite e libera spazio se serve.
+// SetLimit changes the limit and frees space if needed.
 func (c *Cache) SetLimit(limit int64) {
 	c.mu.Lock()
 	if limit <= 0 {
@@ -74,15 +76,15 @@ func (c *Cache) SetLimit(limit int64) {
 	c.Trim("")
 }
 
-// Limit restituisce il limite.
+// Limit returns the limit.
 func (c *Cache) Limit() int64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.limit
 }
 
-// Key calcola la chiave di un file sorgente (percorso assoluto, dimensione e
-// data di modifica). ok è false se il file non esiste.
+// Key computes the key of a source file (absolute path, size and
+// modification date). ok is false if the file does not exist.
 func Key(src string) (string, bool) {
 	abs, err := filepath.Abs(src)
 	if err != nil {
@@ -96,12 +98,12 @@ func Key(src string) (string, bool) {
 	return hex.EncodeToString(h[:16]), true
 }
 
-// AudioPath restituisce dove va il WAV per la chiave.
+// AudioPath returns where the WAV for the key goes.
 func (c *Cache) AudioPath(key string) string { return filepath.Join(c.dir, key+".wav") }
 
 func (c *Cache) metaPath(key string) string { return filepath.Join(c.dir, key+".json") }
 
-// Lookup cerca l'audio estratto di src. Segna la voce come usata adesso.
+// Lookup looks for the extracted audio of src. It marks the entry as used now.
 func (c *Cache) Lookup(src string) (Entry, bool) {
 	key, ok := Key(src)
 	if !ok {
@@ -120,20 +122,20 @@ func (c *Cache) Lookup(src string) (Entry, bool) {
 	if e.HasAudio {
 		e.Audio = c.AudioPath(key)
 		if _, err := os.Stat(e.Audio); err != nil {
-			return Entry{}, false // WAV eliminato a mano
+			return Entry{}, false // WAV deleted by hand
 		}
 		_ = os.Chtimes(e.Audio, now, now)
 	}
 	return e, true
 }
 
-// Extractor estrae l'audio di src in dst (WAV) e restituisce durata e
-// presenza dell'audio; senza audio non scrive dst.
+// Extractor extracts the audio of src into dst (WAV) and returns duration and
+// presence of audio; without audio it does not write dst.
 type Extractor func(src, dst string, progress func(float64)) (duration float64, hasAudio bool, err error)
 
-// Fill estrae l'audio di src con x e registra il risultato. Il WAV viene
-// scritto in un file temporaneo e rinominato alla fine, così un'estrazione
-// interrotta non lascia voci a metà.
+// Fill extracts the audio of src with x and records the result. The WAV is
+// written to a temporary file and renamed at the end, so an interrupted
+// extraction does not leave half-done entries.
 func (c *Cache) Fill(src string, x Extractor, progress func(float64)) (Entry, error) {
 	key, ok := Key(src)
 	if !ok {
@@ -170,7 +172,7 @@ type file struct {
 	mtime time.Time
 }
 
-// files raggruppa i file della cache per chiave.
+// files groups the cache files by key.
 func (c *Cache) files() ([]file, error) {
 	ents, err := os.ReadDir(c.dir)
 	if err != nil {
@@ -204,7 +206,7 @@ func (c *Cache) files() ([]file, error) {
 	return out, nil
 }
 
-// Size restituisce lo spazio occupato (byte).
+// Size returns the space used (bytes).
 func (c *Cache) Size() int64 {
 	fs, _ := c.files()
 	var n int64
@@ -214,8 +216,8 @@ func (c *Cache) Size() int64 {
 	return n
 }
 
-// Trim elimina le voci usate meno di recente finché la cache sta nel limite.
-// keep non viene mai eliminata (l'ultima estratta).
+// Trim deletes the least recently used entries until the cache fits the limit.
+// keep is never deleted (the last one extracted).
 func (c *Cache) Trim(keep string) {
 	limit := c.Limit()
 	fs, err := c.files()
@@ -244,7 +246,7 @@ func (c *Cache) remove(key string) {
 	_ = os.Remove(c.metaPath(key))
 }
 
-// Clear svuota la cache. keep sono le chiavi da conservare (audio in uso).
+// Clear empties the cache. keep are the keys to preserve (audio in use).
 func (c *Cache) Clear(keep ...string) error {
 	fs, err := c.files()
 	if err != nil {
@@ -257,7 +259,7 @@ func (c *Cache) Clear(keep ...string) error {
 		}
 		c.remove(f.key)
 		if _, err := os.Stat(c.AudioPath(f.key)); err == nil {
-			errs = append(errs, fmt.Errorf("%s: non eliminato", f.key))
+			errs = append(errs, i18n.Errorf("err.cache_not_deleted", f.key))
 		}
 	}
 	return errors.Join(errs...)

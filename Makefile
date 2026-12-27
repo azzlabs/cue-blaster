@@ -1,43 +1,47 @@
 GO      ?= go
-# Versione da VERSION e dai commit (scripts/version.sh); "-dirty" con
-# modifiche non committate.
+# Version from VERSION and the commits (scripts/version.sh); "-dirty" with
+# uncommitted changes.
 VERSION ?= $(shell scripts/version.sh 2>/dev/null || echo dev)$(shell git diff --quiet HEAD 2>/dev/null || echo -dirty)
 PKG_VERSION ?=
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: run build test lint spike-video package icon version clean
+.PHONY: run build test lint spike-video package icon notices version clean
 
-## version: stampa versione e numero di build
+## version: print version and build number
 version:
 	@v=$$(scripts/version.sh) && b=$$(scripts/version.sh --build) && echo "$$v (build $$b)"
 
-## run: avvia l'applicazione
+## run: start the application
 run:
 	$(GO) run -ldflags "$(LDFLAGS)" ./cmd/cueblaster
 
-## build: compila in bin/
+## build: build into bin/
 build:
 	$(GO) build -ldflags "$(LDFLAGS)" -o bin/cueblaster ./cmd/cueblaster
 
-## test: esegue tutti i test
+## test: run all tests
 test:
 	$(GO) test ./...
 
-## lint: golangci-lint se installato, altrimenti go vet
+## lint: golangci-lint if installed, otherwise go vet
 lint:
-	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "golangci-lint non installato: uso go vet"; $(GO) vet ./...; fi
+	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "golangci-lint not installed: using go vet"; $(GO) vet ./...; fi
 
-## spike-video: prototipo video di M0 (FILE=percorso del video o dell'immagine)
+## spike-video: M0 video prototype (FILE=path of the video or image)
 spike-video:
 	$(GO) run ./cmd/spike-video "$(FILE)"
 
-## package: pacchetto per il sistema corrente in dist/ (VERSION=x.y.z per sceglierla, VLC_DIR=… per libVLC)
+## package: package for the current system in dist/ (VERSION=x.y.z to choose it, VLC_DIR=… for libVLC)
 package:
 	scripts/package.sh $(PKG_VERSION)
 
-## icon: rigenera cmd/cueblaster/Icon.png da assets/icon.svg
+## icon: regenerate cmd/cueblaster/Icon.png from assets/icon.svg
 icon:
 	$(GO) run ./tools/mkicon
+
+## notices: regenerate THIRD-PARTY-NOTICES.txt (after changing go.mod)
+notices:
+	scripts/third-party-notices.sh
 
 clean:
 	rm -rf bin dist

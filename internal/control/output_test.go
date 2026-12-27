@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// fakeOut simula le uscite del sistema: l'elenco lo decide il test.
+// fakeOut simulates the system outputs: the test decides the list.
 type fakeOut struct {
 	mu    sync.Mutex
 	names []string
@@ -59,32 +59,32 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Fatalf("timeout: %s", what)
 }
 
-// L'uscita si sceglie per nome, segue gli spostamenti nell'elenco e si
-// riapre da sola quando il dispositivo ricompare.
+// The output is chosen by name, follows moves in the list and
+// reopens by itself when the device reappears.
 func TestMIDIOutput(t *testing.T) {
 	drv := &fakeOut{names: []string{"IAC Bus 1", "Mixer"}, sent: map[string][][]byte{}}
 	mo := newMIDIOutput(drv, 10*time.Millisecond)
 	defer mo.Close()
 	if err := mo.Send([]byte{0x90, 60, 127}); !errors.Is(err, ErrNoMIDIOutput) {
-		t.Fatalf("senza uscita: %v", err)
+		t.Fatalf("without an output: %v", err)
 	}
 	mo.Configure(true, "Mixer")
-	waitFor(t, "aperta", mo.Connected)
+	waitFor(t, "open", mo.Connected)
 	if err := mo.Send([]byte{0xC0, 5}); err != nil {
 		t.Fatal(err)
 	}
 	if got := drv.sent["Mixer"]; len(got) != 1 || got[0][0] != 0xC0 {
-		t.Fatalf("inviato: %v", drv.sent)
+		t.Fatalf("sent: %v", drv.sent)
 	}
-	// Scollegato: niente uscita; ricollegato in un'altra posizione: si riapre.
+	// Unplugged: no output; plugged back in at another position: it reopens.
 	drv.set("IAC Bus 1")
-	waitFor(t, "chiusa", func() bool { return !mo.Connected() })
+	waitFor(t, "closed", func() bool { return !mo.Connected() })
 	drv.set("Mixer", "IAC Bus 1")
-	waitFor(t, "riaperta", mo.Connected)
+	waitFor(t, "reopened", mo.Connected)
 	if ports, _ := mo.Ports(); !slices.Equal(ports, []string{"Mixer", "IAC Bus 1"}) {
-		t.Fatalf("elenco: %v", ports)
+		t.Fatalf("list: %v", ports)
 	}
-	// MIDI spento: chiusa.
+	// MIDI off: closed.
 	mo.Configure(false, "Mixer")
-	waitFor(t, "spenta", func() bool { return !mo.Connected() })
+	waitFor(t, "off", func() bool { return !mo.Connected() })
 }

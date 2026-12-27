@@ -16,17 +16,17 @@ import (
 )
 
 func TestParseOSC(t *testing.T) {
-	msg := EncodeOSC(OSCMessage{Address: "/cue/1.5/trigger", Args: []any{int32(1), float32(-3.5), "Atto 2", true}})
+	msg := EncodeOSC(OSCMessage{Address: "/cue/1.5/trigger", Args: []any{int32(1), float32(-3.5), "Act 2", true}})
 	got, err := ParseOSC(msg)
 	if err != nil || len(got) != 1 {
 		t.Fatal(err)
 	}
 	m := got[0]
-	if m.Address != "/cue/1.5/trigger" || m.Args[0] != int32(1) || m.Args[1] != float32(-3.5) || m.Args[2] != "Atto 2" || m.Args[3] != true {
-		t.Fatalf("messaggio: %+v", m)
+	if m.Address != "/cue/1.5/trigger" || m.Args[0] != int32(1) || m.Args[1] != float32(-3.5) || m.Args[2] != "Act 2" || m.Args[3] != true {
+		t.Fatalf("message: %+v", m)
 	}
 
-	// Bundle annidati.
+	// Nested bundles.
 	b := EncodeBundle(EncodeOSC(OSCMessage{Address: "/go"}),
 		EncodeBundle(EncodeOSC(OSCMessage{Address: "/stop"}), EncodeOSC(OSCMessage{Address: "/master", Args: []any{float32(-6)}})))
 	got, err = ParseOSC(b)
@@ -34,7 +34,7 @@ func TestParseOSC(t *testing.T) {
 		t.Fatalf("bundle: %v %+v", err, got)
 	}
 
-	// Malformati: troncati, senza padding, tipo sconosciuto, dimensione sbagliata.
+	// Malformed: truncated, without padding, unknown type, wrong size.
 	for _, bad := range [][]byte{
 		msg[:len(msg)-4], []byte("/go"), []byte("abc\x00"),
 		append([]byte("/x\x00\x00,b\x00\x00"), 0, 0, 0, 1),
@@ -42,7 +42,7 @@ func TestParseOSC(t *testing.T) {
 		append(append([]byte("#bundle\x00"), make([]byte, 8)...), 0, 0, 1, 0),
 	} {
 		if _, err := ParseOSC(bad); err == nil {
-			t.Fatalf("malformato accettato: %q", bad)
+			t.Fatalf("malformed accepted: %q", bad)
 		}
 	}
 }
@@ -66,8 +66,8 @@ func TestParseMIDI(t *testing.T) {
 			t.Fatalf("%x: %+v %v", tc.b, got, ok)
 		}
 	}
-	if NoteName(60) != "C3" || Describe(show.MIDITrigger{Type: show.MIDINote, Channel: 1, Number: 60}) != "Nota 60 (C3) · can. 1" {
-		t.Fatal("descrizione")
+	if NoteName(60) != "C3" || Describe(show.MIDITrigger{Type: show.MIDINote, Channel: 1, Number: 60}) != "Note 60 (C3) · ch. 1" {
+		t.Fatal("description")
 	}
 }
 
@@ -97,12 +97,12 @@ func testdata(name string) string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "testdata", name)
 }
 
-// newRouter: nucleo con due collezioni ("Atto 1" con cue 1, 2, 3; "Effetti"
-// con cue 1) e motore offline.
+// newRouter: core with two collections ("Act 1" with cues 1, 2, 3; "Effects"
+// with cue 1) and offline engine.
 func newRouter(t *testing.T) (*Router, *core.Core, *fakeHost) {
 	t.Helper()
 	eng := engine.New(48000)
-	c := core.New(nil, "Prova", "Atto 1")
+	c := core.New(nil, "Test", "Act 1")
 	c.SetMixer(eng)
 	t.Cleanup(func() { c.Close(); eng.Close() })
 	tone := testdata("tone-48k-stereo.wav")
@@ -110,7 +110,7 @@ func newRouter(t *testing.T) (*Router, *core.Core, *fakeHost) {
 	if err := c.Execute(core.AddFiles{CollectionID: s.Show.Collections[0].ID, Paths: []string{tone, tone, tone}}); err != nil {
 		t.Fatal(err)
 	}
-	_ = c.Execute(core.AddCollection{Name: "Effetti"})
+	_ = c.Execute(core.AddCollection{Name: "Effects"})
 	s = c.Snapshot()
 	_ = c.Execute(core.AddFiles{CollectionID: s.Show.Collections[1].ID, Paths: []string{tone}})
 	h := &fakeHost{col: s.Show.Collections[0].ID}
@@ -129,69 +129,69 @@ func lastLog(r *Router) LogEntry { return r.Log()[0] }
 
 func TestRouterMIDI(t *testing.T) {
 	r, c, h := newRouter(t)
-	atto, fx := cueIDs(c, 0), cueIDs(c, 1)
+	act, fx := cueIDs(c, 0), cueIDs(c, 1)
 	note := func(n int) show.MIDITrigger { return show.MIDITrigger{Type: show.MIDINote, Channel: 1, Number: n} }
 	set := func(id string, tr show.MIDITrigger) {
 		if err := c.Execute(core.UpdateCues{IDs: []string{id}, Fields: core.CueFields{MIDITrigger: &tr}}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	set(atto[1], note(60))
-	set(fx[0], note(60))                                                      // stesso trigger, altra collezione
-	set(atto[2], show.MIDITrigger{Type: show.MIDICC, Channel: 0, Number: 20}) // qualsiasi canale
+	set(act[1], note(60))
+	set(fx[0], note(60))                                                     // same trigger, other collection
+	set(act[2], show.MIDITrigger{Type: show.MIDICC, Channel: 0, Number: 20}) // any channel
 
-	// Nota 60: partono le due cue, anche se "Effetti" non è attiva.
+	// Note 60: both cues start, even though "Effects" is not active.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Value: 100})
 	s := c.Snapshot()
-	if !s.Active[atto[1]] || !s.Active[fx[0]] {
-		t.Fatalf("trigger condiviso: %v (%+v)", s.Active, lastLog(r))
+	if !s.Active[act[1]] || !s.Active[fx[0]] {
+		t.Fatalf("shared trigger: %v (%+v)", s.Active, lastLog(r))
 	}
-	if s.Playheads[s.Show.Collections[0].ID] != atto[0] {
-		t.Fatal("il trigger non muove il playhead")
+	if s.Playheads[s.Show.Collections[0].ID] != act[0] {
+		t.Fatal("the trigger does not move the playhead")
 	}
-	// Canale sbagliato: niente.
+	// Wrong channel: nothing.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 2, Number: 60, Value: 100})
-	if lastLog(r).Result != noMatch {
-		t.Fatal("canale diverso")
+	if lastLog(r).Result != errNoMatch.Error() {
+		t.Fatal("different channel")
 	}
-	// CC su qualsiasi canale, solo al passaggio sopra 64.
+	// CC on any channel, only when crossing above 64.
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 9, Number: 20, Value: 127})
-	if !c.Snapshot().Active[atto[2]] {
-		t.Fatal("CC su qualsiasi canale")
+	if !c.Snapshot().Active[act[2]] {
+		t.Fatal("CC on any channel")
 	}
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 9, Number: 20, Value: 120})
-	if lastLog(r).Result != noMatch {
-		t.Fatal("CC già premuto: nessuna nuova pressione")
+	if lastLog(r).Result != errNoMatch.Error() {
+		t.Fatal("CC already pressed: no new press")
 	}
 
-	// Comandi globali: precedenza sui trigger, fader sul valore.
+	// Global commands: precedence over triggers, fader on the value.
 	r.SetBindings(map[string]show.MIDITrigger{"go": note(60), FaderMaster: {Type: show.MIDICC, Channel: 1, Number: 7}})
 	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Value: 100})
-	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Off: true}) // il rilascio non ripete
+	r.HandleMIDI(MIDIMessage{Type: show.MIDINote, Channel: 1, Number: 60, Off: true}) // the release does not repeat
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 1, Number: 7, Value: 0})
 	r.HandleMIDI(MIDIMessage{Type: show.MIDICC, Channel: 1, Number: 7, Value: 127})
 	h.mu.Lock()
 	if strings.Join(h.actions, ",") != "go,master_fader,master_fader" || h.values[1] != -120 || h.values[2] != FaderMaxDB {
-		t.Fatalf("azioni globali: %v %v", h.actions, h.values)
+		t.Fatalf("global actions: %v %v", h.actions, h.values)
 	}
 	h.mu.Unlock()
 
-	// Impara: il messaggio non viene eseguito.
+	// Learn: the message is not executed.
 	var learned show.MIDITrigger
 	r.Learn(func(tr show.MIDITrigger) { learned = tr })
 	r.HandleMIDI(MIDIMessage{Type: show.MIDIProgram, Channel: 4, Number: 9})
-	if learned != (show.MIDITrigger{Type: show.MIDIProgram, Channel: 4, Number: 9}) || lastLog(r).Result != "Impara" {
-		t.Fatalf("impara: %+v", learned)
+	if learned != (show.MIDITrigger{Type: show.MIDIProgram, Channel: 4, Number: 9}) || lastLog(r).Result != "Learn" {
+		t.Fatalf("learn: %+v", learned)
 	}
 	_, last := r.Activity()
 	if mi, _ := r.Activity(); mi.IsZero() || !last.IsZero() {
-		t.Fatal("attività MIDI, nessuna OSC")
+		t.Fatal("MIDI activity, no OSC")
 	}
 }
 
 func TestRouterOSC(t *testing.T) {
 	r, c, h := newRouter(t)
-	atto, fx := cueIDs(c, 0), cueIDs(c, 1)
+	act, fx := cueIDs(c, 0), cueIDs(c, 1)
 	send := func(addr string, args ...any) LogEntry {
 		r.HandleOSC(OSCMessage{Address: addr, Args: args})
 		return lastLog(r)
@@ -204,24 +204,24 @@ func TestRouterOSC(t *testing.T) {
 	send("/slideshow/next")
 	send("/slideshow/prev")
 	send("/playhead/next")
-	if e := send("/cue/2/start"); !c.Snapshot().Active[atto[1]] {
+	if e := send("/cue/2/start"); !c.Snapshot().Active[act[1]] {
 		t.Fatalf("/cue/2/start: %+v", e)
 	}
-	if e := send("/collection/Effetti/cue/1/start"); !c.Snapshot().Active[fx[0]] {
-		t.Fatalf("collezione per nome: %+v", e)
+	if e := send("/collection/Effects/cue/1/start"); !c.Snapshot().Active[fx[0]] {
+		t.Fatalf("collection by name: %+v", e)
 	}
 	_ = c.Execute(core.CutAll{})
 	if e := send("/collection/2/cue/1/trigger", int32(1)); !c.Snapshot().Active[fx[0]] {
-		t.Fatalf("collezione per posizione: %+v", e)
+		t.Fatalf("collection by position: %+v", e)
 	}
-	if e := send("/cue/9/start"); !strings.Contains(e.Result, "non trovata") {
-		t.Fatalf("cue inesistente: %+v", e)
+	if e := send("/cue/9/start"); !strings.Contains(e.Result, "not found") {
+		t.Fatalf("nonexistent cue: %+v", e)
 	}
-	if e := send("/boh"); e.Result != noMatch {
-		t.Fatal("indirizzo sconosciuto")
+	if e := send("/nope"); e.Result != errNoMatch.Error() {
+		t.Fatal("unknown address")
 	}
-	if e := send("/master"); !strings.Contains(e.Result, "manca") {
-		t.Fatal("argomento mancante")
+	if e := send("/master"); !strings.Contains(e.Result, "missing") {
+		t.Fatal("missing argument")
 	}
 	send("/master", float32(-12))
 	if v := c.Snapshot().Show.Settings.Outputs.Main.VolumeDB; v != -12 {
@@ -229,22 +229,22 @@ func TestRouterOSC(t *testing.T) {
 	}
 	send("/master", int32(20))
 	if v := c.Snapshot().Show.Settings.Outputs.Main.VolumeDB; v != FaderMaxDB {
-		t.Fatalf("master limitato: %v", v)
+		t.Fatalf("clamped master: %v", v)
 	}
 	send("/playhead", "3")
 	s := c.Snapshot()
-	if s.Playheads[s.Show.Collections[0].ID] != atto[2] {
+	if s.Playheads[s.Show.Collections[0].ID] != act[2] {
 		t.Fatal("/playhead 3")
 	}
-	send("/collection", "effetti")
+	send("/collection", "effects")
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	want := "go,stop_all,cut_all,stop_audio,stop_visual,slide_next,slide_prev,playhead_down,select:" + s.Show.Collections[1].ID
 	if strings.Join(h.actions, ",") != want {
-		t.Fatalf("azioni: %v", h.actions)
+		t.Fatalf("actions: %v", h.actions)
 	}
 	if _, osc := r.Activity(); osc.IsZero() {
-		t.Fatal("attività OSC")
+		t.Fatal("OSC activity")
 	}
 }
 
@@ -262,22 +262,22 @@ func TestOSCServer(t *testing.T) {
 	}
 	defer conn.Close()
 	_, _ = conn.Write(EncodeOSC(OSCMessage{Address: "/go"}))
-	_, _ = conn.Write([]byte("rumore"))
+	_, _ = conn.Write([]byte("noise"))
 	select {
 	case m := <-got:
 		if m.Address != "/go" {
 			t.Fatal(m.Address)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatal("messaggio non ricevuto")
+		t.Fatal("message not received")
 	}
 	select {
 	case <-bad:
 	case <-time.After(2 * time.Second):
-		t.Fatal("pacchetto malformato non segnalato")
+		t.Fatal("malformed packet not reported")
 	}
-	// Porta occupata: errore.
+	// Port in use: error.
 	if _, err := ListenOSC(s.Port(), true, func(OSCMessage) {}, nil); err == nil {
-		t.Fatal("porta occupata")
+		t.Fatal("port in use")
 	}
 }

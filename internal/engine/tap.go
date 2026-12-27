@@ -5,33 +5,33 @@ import (
 	"sync/atomic"
 )
 
-// Tap è la presa di un bus (vedi specs/03-motore-audio.md#prese-sul-bus): il
-// thread audio del bus ci copia il mix finale, un solo lettore lo svuota dal
-// proprio thread. È un ring buffer senza lock con un solo scrittore e un solo
-// lettore; se il lettore è lento i blocchi nuovi vengono scartati (e il
-// lettore lo sa da Overflowed): lo scrittore non aspetta mai.
+// Tap is a bus tap (see specs/03-audio-engine.md#bus-taps): the
+// bus audio thread copies the final mix into it, a single reader drains it from its
+// own thread. It is a lock-free ring buffer with a single writer and a single
+// reader; if the reader is slow new blocks are discarded (and the
+// reader learns it from Overflowed): the writer never waits.
 type Tap struct {
 	buf  []float32
 	mask uint64
 
-	w atomic.Uint64 // campioni scritti (solo lo scrittore lo incrementa)
-	r atomic.Uint64 // campioni letti (solo il lettore lo incrementa)
+	w atomic.Uint64 // samples written (only the writer increments it)
+	r atomic.Uint64 // samples read (only the reader increments it)
 
-	rate     atomic.Int64 // frequenza dello scrittore (0 = non ha ancora scritto)
-	block    atomic.Int64 // frame dell'ultimo blocco scritto
+	rate     atomic.Int64 // writer sample rate (0 = it has not written yet)
+	block    atomic.Int64 // frames of the last block written
 	overflow atomic.Bool
-	active   atomic.Bool // c'è un lettore: senza, lo scrittore non copia nulla
+	active   atomic.Bool // there is a reader: without one, the writer copies nothing
 }
 
-// NewTap crea una presa capace di almeno frames frame.
+// NewTap creates a tap able to hold at least frames frames.
 func NewTap(frames int) *Tap {
 	n := uint64(max(frames, 1024) * Channels)
-	size := uint64(1) << bits.Len64(n-1) // potenza di 2
+	size := uint64(1) << bits.Len64(n-1) // power of 2
 	return &Tap{buf: make([]float32, size), mask: size - 1}
 }
 
-// SetActive accende o spegne la copia. Va chiamato dal lettore; spegnendo,
-// il contenuto viene scartato.
+// SetActive turns copying on or off. It must be called by the reader; when turning off,
+// the content is discarded.
 func (t *Tap) SetActive(on bool) {
 	if !on {
 		t.r.Store(t.w.Load())
@@ -39,7 +39,7 @@ func (t *Tap) SetActive(on bool) {
 	t.active.Store(on)
 }
 
-// write copia un blocco (chiamato dal thread audio del bus).
+// write copies a block (called by the bus audio thread).
 func (t *Tap) write(buf []float32, rate int) {
 	if !t.active.Load() || len(buf) == 0 {
 		return
@@ -57,22 +57,22 @@ func (t *Tap) write(buf []float32, rate int) {
 	t.w.Store(w + uint64(len(buf)))
 }
 
-// Rate restituisce la frequenza dello scrittore (0 se non ha ancora scritto).
+// Rate returns the writer sample rate (0 if it has not written yet).
 func (t *Tap) Rate() int { return int(t.rate.Load()) }
 
-// BlockFrames restituisce la dimensione dell'ultimo blocco scritto.
+// BlockFrames returns the size of the last block written.
 func (t *Tap) BlockFrames() int { return int(t.block.Load()) }
 
-// Available restituisce i frame pronti da leggere.
+// Available returns the frames ready to be read.
 func (t *Tap) Available() int { return int((t.w.Load() - t.r.Load()) / Channels) }
 
-// CapacityFrames restituisce la capacità in frame.
+// CapacityFrames returns the capacity in frames.
 func (t *Tap) CapacityFrames() int { return len(t.buf) / Channels }
 
-// Overflowed dice (e azzera) se lo scrittore ha dovuto scartare blocchi.
+// Overflowed reports (and resets) whether the writer had to discard blocks.
 func (t *Tap) Overflowed() bool { return t.overflow.Swap(false) }
 
-// readFrame legge un frame (false se non ce ne sono).
+// readFrame reads a frame (false if there are none).
 func (t *Tap) readFrame(f *[Channels]float32) bool {
 	r := t.r.Load()
 	if t.w.Load()-r < Channels {
@@ -85,7 +85,7 @@ func (t *Tap) readFrame(f *[Channels]float32) bool {
 	return true
 }
 
-// Skip scarta i frame più vecchi lasciandone keep da leggere.
+// Skip discards the oldest frames, leaving keep to read.
 func (t *Tap) Skip(keep int) {
 	w, r := t.w.Load(), t.r.Load()
 	if avail := (w - r) / Channels; avail > uint64(max(keep, 0)) {

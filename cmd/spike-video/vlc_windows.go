@@ -17,7 +17,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		if d == "" {
 			continue
 		}
-		// libvlc.dll dipende da libvlccore.dll nella stessa cartella.
+		// libvlc.dll depends on libvlccore.dll in the same folder.
 		p, _ := syscall.UTF16PtrFromString(d)
 		_, _, _ = setDllDir.Call(uintptr(unsafe.Pointer(p)))
 		h, err := syscall.LoadLibrary(filepath.Join(d, "libvlc.dll"))
@@ -27,7 +27,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		}
 		return uintptr(h), d, nil
 	}
-	return 0, "", fmt.Errorf("libVLC non trovata: %w", lastErr)
+	return 0, "", fmt.Errorf("libVLC not found: %w", lastErr)
 }
 
 func platformSymbols(v *vlc) []struct {
@@ -43,7 +43,7 @@ func platformSymbols(v *vlc) []struct {
 func (p *player) attach(ctx any) error {
 	wc, ok := ctx.(driver.WindowsWindowContext)
 	if !ok || wc.HWND == 0 {
-		return fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return fmt.Errorf("native window not available (%T)", ctx)
 	}
 	p.lib.SetHWND(p.mp, wc.HWND)
 	return nil

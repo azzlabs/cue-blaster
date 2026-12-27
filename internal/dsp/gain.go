@@ -1,13 +1,13 @@
-// Package dsp contiene blocchi di elaborazione audio puri: niente I/O, niente
-// allocazioni nei metodi chiamati dal thread audio.
+// Package dsp contains pure audio processing blocks: no I/O, no
+// allocations in the methods called by the audio thread.
 package dsp
 
 import "math"
 
-// MinDB è il livello sotto il quale un guadagno è considerato silenzio (−∞).
+// MinDB is the level below which a gain is considered silence (−∞).
 const MinDB = -120.0
 
-// DBToLinear converte decibel in guadagno lineare. Valori <= MinDB valgono 0.
+// DBToLinear converts decibels into a linear gain. Values <= MinDB are 0.
 func DBToLinear(db float64) float64 {
 	if db <= MinDB {
 		return 0
@@ -15,7 +15,7 @@ func DBToLinear(db float64) float64 {
 	return math.Pow(10, db/20)
 }
 
-// LinearToDB converte un guadagno lineare in decibel. 0 restituisce MinDB.
+// LinearToDB converts a linear gain into decibels. 0 returns MinDB.
 func LinearToDB(g float64) float64 {
 	if g <= 0 {
 		return MinDB
@@ -27,8 +27,8 @@ func LinearToDB(g float64) float64 {
 	return db
 }
 
-// Ramp porta un guadagno verso un obiettivo in modo lineare, un passo per frame,
-// per evitare click e "zipper noise" quando un volume cambia.
+// Ramp moves a gain linearly toward a target, one step per frame,
+// to avoid clicks and "zipper noise" when a volume changes.
 type Ramp struct {
 	current float64
 	target  float64
@@ -36,12 +36,12 @@ type Ramp struct {
 	left    int
 }
 
-// NewRamp crea una rampa ferma sul valore indicato.
+// NewRamp creates a ramp resting on the given value.
 func NewRamp(value float64) Ramp {
 	return Ramp{current: value, target: value}
 }
 
-// Set imposta un nuovo obiettivo da raggiungere in frames frame (0 = subito).
+// Set sets a new target to reach in frames frames (0 = immediately).
 func (r *Ramp) Set(target float64, frames int) {
 	r.target = target
 	if frames <= 0 {
@@ -54,7 +54,7 @@ func (r *Ramp) Set(target float64, frames int) {
 	r.step = (target - r.current) / float64(frames)
 }
 
-// Next restituisce il guadagno per il frame corrente e avanza di un frame.
+// Next returns the gain for the current frame and advances by one frame.
 func (r *Ramp) Next() float64 {
 	if r.left > 0 {
 		r.current += r.step
@@ -66,14 +66,14 @@ func (r *Ramp) Next() float64 {
 	return r.current
 }
 
-// Value restituisce il guadagno corrente senza avanzare.
+// Value returns the current gain without advancing.
 func (r *Ramp) Value() float64 { return r.current }
 
-// Target restituisce l'obiettivo della rampa.
+// Target returns the ramp's target.
 func (r *Ramp) Target() float64 { return r.target }
 
-// Remaining restituisce i frame che mancano all'obiettivo.
+// Remaining returns the frames left to the target.
 func (r *Ramp) Remaining() int { return r.left }
 
-// Done indica se la rampa ha raggiunto l'obiettivo.
+// Done reports whether the ramp has reached its target.
 func (r *Ramp) Done() bool { return r.left == 0 }

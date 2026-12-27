@@ -21,7 +21,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		}
 		lastErr = err
 	}
-	return 0, "", fmt.Errorf("libVLC non trovata: %w", lastErr)
+	return 0, "", fmt.Errorf("libVLC not found: %w", lastErr)
 }
 
 func platformSymbols(v *vlc) []struct {
@@ -37,7 +37,7 @@ func platformSymbols(v *vlc) []struct {
 func (p *player) attach(ctx any) error {
 	xc, ok := ctx.(driver.X11WindowContext)
 	if !ok || xc.WindowHandle == 0 {
-		return fmt.Errorf("serve X11 (anche XWayland): contesto %T", ctx)
+		return fmt.Errorf("X11 is required (XWayland too): context %T", ctx)
 	}
 	p.lib.SetXWindow(p.mp, uint32(xc.WindowHandle))
 	return nil

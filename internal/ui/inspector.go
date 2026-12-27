@@ -15,21 +15,21 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 	"github.com/azzlabs/cue-blaster/internal/waveform"
 )
 
 const (
-	cueVolMinDB = -60.0 // in fondo al cursore = −∞
+	cueVolMinDB = -60.0 // at the bottom of the slider = −∞
 	cueVolMaxDB = 12.0
 )
 
 var curveNames = []string{"equal_power", "linear", "exponential"}
 
-// inspectorPanel modifica le cue selezionate (vedi specs/05-interfaccia.md#inspector).
-// Con più cue selezionate mostra solo i campi comuni; un campo con valori
-// diversi resta vuoto.
+// inspectorPanel edits the selected cues (see specs/05-interface.md#inspector).
+// With several cues selected it shows only the common fields; a field with
+// different values stays empty.
 type inspectorPanel struct {
 	m    *MainWindow
 	ids  []string
@@ -39,7 +39,7 @@ type inspectorPanel struct {
 	placeholder fyne.CanvasObject
 	body        *fyne.Container
 
-	// solo cue singola
+	// single cue only
 	single  *fyne.Container
 	name    *fieldEntry
 	number  *fieldEntry
@@ -52,7 +52,7 @@ type inspectorPanel struct {
 	notes   *fieldEntry
 	notesBx *fyne.Container
 
-	// comuni
+	// common
 	volSlider *wheelSlider
 	volEntry  *fieldEntry
 	volDrag   time.Time
@@ -66,24 +66,24 @@ type inspectorPanel struct {
 	overForm  *widget.Form
 	delayForm *widget.Form
 	delay     *fieldEntry
-	stopOther *widget.Check // ferma le altre quando parte
-	stopOnOth *widget.Check // si ferma quando ne parte un'altra
+	stopOther *widget.Check // stop the others when it starts
+	stopOnOth *widget.Check // stops when another one starts
 	overlap   *fieldEntry
 	loudInfo  *widget.Label
 	levelInfo *widget.Label
 	comp      *compSection
 	visual    *visualSection
 	midi      *midiSection
-	fades     fyne.CanvasObject // fade-in, fade-out e curva (non per le cue MIDI)
+	fades     fyne.CanvasObject // fade-in, fade-out and curve (not for MIDI cues)
 	volForm   fyne.CanvasObject
-	audioOnly []fyne.CanvasObject // nascosti se nessuna cue selezionata ha audio
+	audioOnly []fyne.CanvasObject // hidden if no selected cue has audio
 	removeAud *widget.Button
 	swatches  []*swatch
 	entries   []*fieldEntry
-	inputs    []fyne.Disableable // da disattivare in modalità scena
+	inputs    []fyne.Disableable // to disable in show mode
 	replace   *widget.Button
 	listen    []*widget.Button
-	phones    *widget.Button // avvia in cuffia (con il preascolto acceso)
+	phones    *widget.Button // start in phones (with the preview on)
 	trig      *triggerSection
 	eq        *eqSection
 	locked    bool
@@ -102,7 +102,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.title.Truncation = fyne.TextTruncateEllipsis
 	esc := m.escapeFromField
 
-	// --- intestazione (cue singola)
+	// --- header (single cue)
 	p.name = newFieldEntry(false, func(ids []string, s string) bool {
 		return p.update(ids, core.CueFields{Name: &s})
 	})
@@ -130,7 +130,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	)
 	p.single = container.NewVBox(head, p.file, p.info, container.NewHBox(replace, p.removeAud))
 
-	// --- volume e fade (comuni)
+	// --- volume and fades (common)
 	p.volSlider = newWheelSlider(cueVolMinDB, cueVolMaxDB, 0.5, 1)
 	p.volSlider.OnChanged = func(v float64) {
 		if p.syncing {
@@ -221,7 +221,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		p.overForm, p.delayForm,
 		p.stopOther, p.stopOnOth)
 
-	// --- loudness (comune)
+	// --- loudness (common)
 	p.loudInfo = widget.NewLabel("")
 	p.loudInfo.Wrapping = fyne.TextWrapWord
 	p.levelInfo = widget.NewLabel("")
@@ -242,13 +242,13 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		container.NewGridWithColumns(3, analyze, level, clearLevel),
 	).obj
 
-	// --- compressore e visivo (comuni)
+	// --- compressor and visual (common)
 	p.comp = newCompSection(p)
 	p.eq = newEQSection(p)
 	p.visual = newVisualSection(p)
 	p.midi = newMIDISection(p)
 
-	// --- taglio rapido (cue singola)
+	// --- quick trim (single cue)
 	p.wave = newWaveView()
 	p.start = p.timeEntry(false)
 	p.end = p.timeEntry(true)
@@ -262,7 +262,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 	p.wave.onCommit = func(end bool, t float64) {
 		if end {
 			if d := p.duration(); d > 0 && d-t < 0.001 {
-				t = 0 // fino in fondo = fine del file
+				t = 0 // all the way to the end = end of file
 			}
 			p.update(p.ids, core.CueFields{End: &t})
 		} else {
@@ -291,7 +291,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		hint(i18n.T("inspector.trim_hint")),
 	).obj
 
-	// --- colore (comune) e note (cue singola)
+	// --- color (common) and notes (single cue)
 	swatchRow := container.NewHBox()
 	for _, name := range show.CueColors {
 		s := newSwatch(name, func() {
@@ -308,7 +308,7 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		return p.update(ids, core.CueFields{Notes: &s})
 	})
 	p.notes.SetMinRowsVisible(3)
-	// Le note (solo con una cue) stanno nella stessa sezione del colore.
+	// Notes (only with one cue) are in the same section as the color.
 	notesLabel := widget.NewLabelWithStyle(i18n.T("inspector.notes"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	p.notesBx = container.NewVBox(notesLabel, p.notes)
 	p.trig = newTriggerSection(m)
@@ -345,8 +345,8 @@ func newInspectorPanel(m *MainWindow) *inspectorPanel {
 		collapsibleSection(m, "color_notes", i18n.T("inspector.color_notes"), swatchRow, p.notesBx).obj,
 	)
 	p.placeholder = placeholder(i18n.T("inspector.empty"))
-	// Margine a destra: la barra di scorrimento non copre i controlli (e il
-	// marcatore di fine della forma d'onda resta afferrabile).
+	// Right margin: the scroll bar does not cover the controls (and the
+	// waveform end marker stays grabbable).
 	inset := insetLayout{left: 4, top: 4, right: theme.ScrollBarSize() + 8, bottom: 12}
 	p.scroll = container.NewVScroll(container.NewThemeOverride(container.New(inset, p.body), roomyTheme{}))
 	p.root = container.NewBorder(container.NewVBox(m.inspectorHeader(), p.title), nil, nil, nil,
@@ -364,7 +364,7 @@ func hint(text string) fyne.CanvasObject {
 
 func (p *inspectorPanel) object() fyne.CanvasObject { return p.root }
 
-// update applica una modifica; false se il nucleo l'ha rifiutata.
+// update applies an edit; false if the core rejected it.
 func (p *inspectorPanel) update(ids []string, f core.CueFields) bool {
 	if len(ids) == 0 {
 		return false
@@ -410,9 +410,12 @@ func (p *inspectorPanel) audition(end bool) {
 	}
 }
 
-// ---------------------------------------------------------------- aggiornamento
+// ---------------------------------------------------------------- update
 
 func (p *inspectorPanel) refresh() {
+	if p.m.panels != nil {
+		defer p.m.panels.refreshInspRail() // the sections shown may change
+	}
 	ids := p.m.selectedIDs()
 	cues := make([]*show.Cue, 0, len(ids))
 	for _, id := range ids {
@@ -448,7 +451,7 @@ func (p *inspectorPanel) refresh() {
 		} else {
 			p.trim.Hide()
 		}
-		if q.Kind() == show.KindVideo || q.IsMIDI() { // in v1 un video non ha anche un file audio
+		if q.Kind() == show.KindVideo || q.IsMIDI() { // in v1 a video does not also have an audio file
 			p.replace.Hide()
 		} else {
 			p.replace.Show()
@@ -536,8 +539,8 @@ func (p *inspectorPanel) refresh() {
 	p.visual.refresh(cues, ids)
 	p.midi.refresh(cues, ids)
 	p.trig.refresh(cues, ids)
-	// Le cue MIDI non hanno fade né visivo: con una cue MIDI nella selezione
-	// restano solo i campi comuni.
+	// MIDI cues have no fades or visual: with a MIDI cue in the selection
+	// only the common fields remain.
 	anyMIDI := slices.ContainsFunc(cues, func(q *show.Cue) bool { return q.IsMIDI() })
 	showIf(p.fades, !anyMIDI)
 	showIf(p.atEnd, !anyMIDI)
@@ -562,7 +565,7 @@ func (p *inspectorPanel) refresh() {
 	}
 }
 
-// flushEntries applica i campi in modifica prima che spariscano.
+// flushEntries applies the fields being edited before they disappear.
 func (p *inspectorPanel) flushEntries() {
 	for _, e := range p.entries {
 		e.commit()
@@ -617,7 +620,7 @@ func (p *inspectorPanel) refreshTrim(q *show.Cue) {
 	p.updateLive()
 }
 
-// updateLive sposta la posizione di riproduzione sulla forma d'onda (~30 Hz).
+// updateLive moves the playback position on the waveform (~30 Hz).
 func (p *inspectorPanel) updateLive() {
 	if len(p.ids) != 1 {
 		p.comp.graph.setDot(nil)
@@ -629,7 +632,7 @@ func (p *inspectorPanel) updateLive() {
 	} else {
 		p.wave.setPlayhead(-1)
 	}
-	if !ok { // in cuffia
+	if !ok { // in phones
 		a, ok = p.m.livePrev[p.ids[0]]
 	}
 	p.comp.updateLive(a, ok)
@@ -645,7 +648,7 @@ func common[T comparable](cues []*show.Cue, get func(q *show.Cue) T) (T, bool) {
 	return v, true
 }
 
-// followModes sono i valori del menu della concatenazione, nell'ordine.
+// followModes are the values of the chaining menu, in order.
 var followModes = []string{show.FollowNone, show.FollowAfter, show.FollowWith}
 
 func bindCheck(c *widget.Check, cues []*show.Cue, get func(q *show.Cue) bool) {
@@ -658,9 +661,9 @@ func bindCheck(c *widget.Check, cues []*show.Cue, get func(q *show.Cue) bool) {
 	}
 }
 
-// ---------------------------------------------------------------- colori
+// ---------------------------------------------------------------- colors
 
-// swatch è un quadratino di colore cliccabile.
+// swatch is a clickable color square.
 type swatch struct {
 	widget.BaseWidget
 	name     string
@@ -706,7 +709,7 @@ func (s *swatch) MinSize() fyne.Size { return fyne.NewSize(26, 26) }
 
 func (s *swatch) CreateRenderer() fyne.WidgetRenderer {
 	cross := layout.NewSpacer()
-	if s.name == "" { // "nessun colore": una barra diagonale
+	if s.name == "" { // "no color": a diagonal bar
 		l := canvas.NewLine(theme.Color(theme.ColorNameDisabled))
 		l.StrokeWidth = 2
 		l.Position1, l.Position2 = fyne.NewPos(5, 21), fyne.NewPos(21, 5)
@@ -715,7 +718,7 @@ func (s *swatch) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(container.NewStack(s.rect, cross))
 }
 
-// ---------------------------------------------------------------- stato
+// ---------------------------------------------------------------- state
 
 func statusLabel(s core.CueStatus, active bool) string {
 	if active {
@@ -738,7 +741,7 @@ func statusLabel(s core.CueStatus, active bool) string {
 	return "—"
 }
 
-// setLocked disattiva i campi in modalità scena (l'ascolto resta).
+// setLocked disables the fields in show mode (listening stays).
 func (p *inspectorPanel) setLocked(on bool) {
 	if on == p.locked {
 		return

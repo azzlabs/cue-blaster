@@ -9,8 +9,8 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/engine"
 )
 
-// Mixer è la parte del motore audio usata dal nucleo (*engine.Engine la
-// implementa; i test usano un mixer finto).
+// Mixer is the part of the audio engine used by the core (*engine.Engine
+// implements it; tests use a fake mixer).
 type Mixer interface {
 	SampleRate() int
 	PrepareFile(path string, start, end float64) (*engine.Clip, error)
@@ -32,7 +32,7 @@ type Mixer interface {
 	Events() <-chan engine.Event
 }
 
-// Audio è l'uscita audio vista dal nucleo.
+// Audio is the audio output as seen by the core.
 type Audio interface {
 	Mixer() Mixer
 	SetMixerListener(func(Mixer))
@@ -46,7 +46,7 @@ type Audio interface {
 	TestTone() bool
 }
 
-// Prefs è il sottoinsieme di fyne.Preferences usato dall'audio.
+// Prefs is the subset of fyne.Preferences used by the audio.
 type Prefs interface {
 	String(key string) string
 	SetString(key, value string)
@@ -59,10 +59,10 @@ const (
 	prefBuffer   = "audio.buffer_frames"
 )
 
-// DefaultBuffer: 1024 frame (≈ 21 ms a 48 kHz), vedi specs/01-architettura.md#requisiti-non-funzionali.
+// DefaultBuffer: 1024 frames (≈ 21 ms at 48 kHz), see specs/01-architecture.md#non-functional-requirements.
 const DefaultBuffer = 1024
 
-// BufferSizes sono le dimensioni del buffer proposte nel menu.
+// BufferSizes are the buffer sizes offered in the menu.
 var BufferSizes = []int{128, 256, 512, 1024, 2048}
 
 const (
@@ -70,8 +70,8 @@ const (
 	toneLevelDB = -18
 )
 
-// AudioOutput gestisce l'uscita principale: dispositivo, motore multi-voce,
-// tono di prova e volume master.
+// AudioOutput manages the main output: device, multi-voice engine,
+// test tone and master volume.
 type AudioOutput struct {
 	sys   *engine.System
 	prefs Prefs
@@ -86,14 +86,14 @@ type AudioOutput struct {
 	limiter  bool
 	closing  bool
 	listener func(Mixer)
-	tap      *engine.Tap // presa sul mix della sala (sala in cuffia)
+	tap      *engine.Tap // tap on the room mix (room in phones)
 
-	// OnDeviceLost viene chiamato (da un'altra goroutine) quando il
-	// dispositivo scompare.
+	// OnDeviceLost is called (from another goroutine) when the
+	// device disappears.
 	OnDeviceLost func(name string)
 }
 
-// NewAudioOutput inizializza il sistema audio (senza aprire dispositivi).
+// NewAudioOutput initializes the audio system (without opening devices).
 func NewAudioOutput(prefs Prefs) (*AudioOutput, error) {
 	sys, err := engine.NewSystem()
 	if err != nil {
@@ -102,18 +102,18 @@ func NewAudioOutput(prefs Prefs) (*AudioOutput, error) {
 	return &AudioOutput{sys: sys, prefs: prefs, limiter: true}, nil
 }
 
-// Start apre il dispositivo salvato nelle preferenze, o il predefinito.
+// Start opens the device saved in the preferences, or the default.
 func (a *AudioOutput) Start() error {
 	id := a.prefs.String(prefDeviceID)
 	err := a.SelectDevice(id)
 	if errors.Is(err, engine.ErrNoDevice) {
-		slog.Warn("dispositivo salvato non trovato, uso il predefinito", "id", id)
+		slog.Warn("saved device not found, using the default", "id", id)
 		return a.SelectDevice("")
 	}
 	return err
 }
 
-// Mixer restituisce il motore corrente (nil prima di Start).
+// Mixer returns the current engine (nil before Start).
 func (a *AudioOutput) Mixer() Mixer {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -123,26 +123,26 @@ func (a *AudioOutput) Mixer() Mixer {
 	return a.eng
 }
 
-// SetMixerListener registra chi deve sapere quando il motore viene sostituito
-// (cambio di dispositivo con frequenza diversa).
+// SetMixerListener registers who must know when the engine is replaced
+// (device change with a different sample rate).
 func (a *AudioOutput) SetMixerListener(f func(Mixer)) {
 	a.mu.Lock()
 	a.listener = f
 	a.mu.Unlock()
 }
 
-// Devices elenca i dispositivi di uscita.
+// Devices lists the output devices.
 func (a *AudioOutput) Devices() ([]engine.DeviceInfo, error) { return a.sys.PlaybackDevices() }
 
-// DeviceID restituisce l'id del dispositivo scelto ("" = predefinito).
+// DeviceID returns the id of the chosen device ("" = default).
 func (a *AudioOutput) DeviceID() string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.deviceID
 }
 
-// SelectDevice (ri)apre l'uscita. Se la frequenza cambia, il motore viene
-// sostituito (le voci attive si fermano) e il listener avvisato.
+// SelectDevice (re)opens the output. If the sample rate changes, the engine is
+// replaced (active voices stop) and the listener notified.
 func (a *AudioOutput) SelectDevice(id string) error {
 	a.mu.Lock()
 	a.closeOutputLocked()
@@ -172,8 +172,8 @@ func (a *AudioOutput) SelectDevice(id string) error {
 	go a.watch(out)
 	a.mu.Unlock()
 
-	slog.Info("uscita audio aperta", "device", out.Name(), "rate", out.SampleRate(), "buffer", out.BufferFrames(),
-		"interno", out.Internal())
+	slog.Info("audio output opened", "device", out.Name(), "rate", out.SampleRate(), "buffer", out.BufferFrames(),
+		"internal", out.Internal())
 	if replaced {
 		if old != nil {
 			old.CutAll()
@@ -207,16 +207,16 @@ func (a *AudioOutput) closeOutputLocked() {
 	a.closing = false
 }
 
-// BufferFrames restituisce la dimensione del buffer salvata.
+// BufferFrames returns the saved buffer size.
 func (a *AudioOutput) BufferFrames() int { return a.prefs.IntWithFallback(prefBuffer, DefaultBuffer) }
 
-// SetBufferFrames salva la dimensione del buffer e riapre l'uscita.
+// SetBufferFrames saves the buffer size and reopens the output.
 func (a *AudioOutput) SetBufferFrames(n int) error {
 	a.prefs.SetInt(prefBuffer, n)
 	return a.SelectDevice(a.DeviceID())
 }
 
-// SetTestTone accende o spegne il tono di prova.
+// SetTestTone turns the test tone on or off.
 func (a *AudioOutput) SetTestTone(on bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -226,15 +226,15 @@ func (a *AudioOutput) SetTestTone(on bool) {
 	}
 }
 
-// TestTone indica se il tono di prova è acceso.
+// TestTone reports whether the test tone is on.
 func (a *AudioOutput) TestTone() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.toneOn
 }
 
-// setTap collega una presa al mix della sala (nil = la scollega); resta
-// collegata anche cambiando dispositivo.
+// setTap connects a tap to the room mix (nil = disconnects it); it stays
+// connected even when changing device.
 func (a *AudioOutput) setTap(t *engine.Tap) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -244,7 +244,7 @@ func (a *AudioOutput) setTap(t *engine.Tap) {
 	}
 }
 
-// SetMasterDB imposta il volume master della sala.
+// SetMasterDB sets the room master volume.
 func (a *AudioOutput) SetMasterDB(db float64) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -254,7 +254,7 @@ func (a *AudioOutput) SetMasterDB(db float64) {
 	}
 }
 
-// SetLimiter accende o spegne il limiter master della sala.
+// SetLimiter turns the room master limiter on or off.
 func (a *AudioOutput) SetLimiter(on bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -264,8 +264,8 @@ func (a *AudioOutput) SetLimiter(on bool) {
 	}
 }
 
-// TakeLimiterReduction restituisce la riduzione massima del limiter (dB)
-// dall'ultima lettura.
+// TakeLimiterReduction returns the maximum limiter reduction (dB)
+// since the last read.
 func (a *AudioOutput) TakeLimiterReduction() float64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -275,7 +275,7 @@ func (a *AudioOutput) TakeLimiterReduction() float64 {
 	return a.out.Bus().TakeLimiterReduction()
 }
 
-// TakePeak restituisce il picco dell'uscita dall'ultima lettura.
+// TakePeak returns the output peak since the last read.
 func (a *AudioOutput) TakePeak() float64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -285,7 +285,7 @@ func (a *AudioOutput) TakePeak() float64 {
 	return a.out.Bus().TakePeak()
 }
 
-// Status restituisce nome, frequenza e buffer dell'uscita aperta.
+// Status returns name, sample rate and buffer of the open output.
 func (a *AudioOutput) Status() (name string, rate, buffer int, ok bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -295,7 +295,7 @@ func (a *AudioOutput) Status() (name string, rate, buffer int, ok bool) {
 	return a.out.Name(), a.out.SampleRate(), a.out.BufferFrames(), true
 }
 
-// Stats restituisce le statistiche del driver.
+// Stats returns the driver statistics.
 func (a *AudioOutput) Stats() (engine.Stats, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -305,7 +305,7 @@ func (a *AudioOutput) Stats() (engine.Stats, bool) {
 	return a.out.Stats(), true
 }
 
-// Close chiude uscita, motore e sistema audio.
+// Close closes output, engine and audio system.
 func (a *AudioOutput) Close() {
 	a.mu.Lock()
 	a.closeOutputLocked()
@@ -317,7 +317,7 @@ func (a *AudioOutput) Close() {
 	a.sys.Close()
 }
 
-// mixRenderer somma il motore multi-voce e il tono di prova.
+// mixRenderer sums the multi-voice engine and the test tone.
 type mixRenderer struct {
 	eng     *engine.Engine
 	tone    *engine.Tone

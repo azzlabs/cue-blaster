@@ -58,7 +58,7 @@ type displayDevice struct {
 func hwnd(ctx any) (uintptr, error) {
 	wc, ok := ctx.(driver.WindowsWindowContext)
 	if !ok || wc.HWND == 0 {
-		return 0, fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return 0, fmt.Errorf("native window not available (%T)", ctx)
 	}
 	return wc.HWND, nil
 }
@@ -67,8 +67,8 @@ func rectOf(r winRect) Rect {
 	return Rect{X: int(r.Left), Y: int(r.Top), W: int(r.Right - r.Left), H: int(r.Bottom - r.Top)}
 }
 
-// monitorName restituisce il nome leggibile del monitor (es. "DELL U2720Q"),
-// o quello del dispositivo (\\.\DISPLAY1).
+// monitorName returns the readable name of the monitor (e.g. "DELL U2720Q"),
+// or the device one (\\.\DISPLAY1).
 func monitorName(device [32]uint16) string {
 	dd := displayDevice{Size: uint32(unsafe.Sizeof(displayDevice{}))}
 	ok, _, _ := procEnumDisplayDevicesW.Call(uintptr(unsafe.Pointer(&device[0])), 0, uintptr(unsafe.Pointer(&dd)), 0)
@@ -80,7 +80,7 @@ func monitorName(device [32]uint16) string {
 	return syscall.UTF16ToString(device[:])
 }
 
-// Screens elenca i monitor.
+// Screens lists the monitors.
 func Screens() ([]Screen, error) {
 	var out []Screen
 	cb := syscall.NewCallback(func(mon, _ uintptr, _ uintptr, _ uintptr) uintptr {
@@ -97,7 +97,7 @@ func Screens() ([]Screen, error) {
 	return out, nil
 }
 
-// Frame restituisce il rettangolo della finestra.
+// Frame returns the window rectangle.
 func Frame(ctx any) (Rect, error) {
 	h, err := hwnd(ctx)
 	if err != nil {
@@ -110,7 +110,7 @@ func Frame(ctx any) (Rect, error) {
 	return rectOf(r), nil
 }
 
-// SetFrame sposta e ridimensiona la finestra.
+// SetFrame moves and resizes the window.
 func SetFrame(ctx any, r Rect) error {
 	h, err := hwnd(ctx)
 	if err != nil {
@@ -123,7 +123,7 @@ func SetFrame(ctx any, r Rect) error {
 	return nil
 }
 
-// SetBorderless toglie o rimette titolo e bordi.
+// SetBorderless removes or restores title and borders.
 func SetBorderless(ctx any, on bool) error {
 	h, err := hwnd(ctx)
 	if err != nil {
@@ -141,7 +141,7 @@ func SetBorderless(ctx any, on bool) error {
 	return nil
 }
 
-// Raise porta la finestra davanti alle altre.
+// Raise brings the window in front of the others.
 func Raise(ctx any) error {
 	h, err := hwnd(ctx)
 	if err != nil {
@@ -151,9 +151,9 @@ func Raise(ctx any) error {
 	return nil
 }
 
-// SetFullscreen mette la finestra a tutto schermo su screen: senza bordi e
-// grande quanto il monitor (Windows la tratta come tutto schermo e nasconde
-// la barra delle applicazioni). Da off il chiamante rimette bordi e posizione.
+// SetFullscreen makes the window fullscreen on screen: borderless and
+// as large as the monitor (Windows treats it as fullscreen and hides
+// the taskbar). When turning it off the caller restores borders and position.
 func SetFullscreen(ctx any, on bool, screen Rect) error {
 	if !on {
 		return nil
@@ -167,7 +167,7 @@ func SetFullscreen(ctx any, on bool, screen Rect) error {
 	return Raise(ctx)
 }
 
-// ---------------------------------------------------------------- vista del video
+// ---------------------------------------------------------------- video view
 
 var (
 	procCreateWindowExW  = user32.NewProc("CreateWindowExW")
@@ -183,7 +183,7 @@ var (
 const (
 	wsChild        = 0x40000000
 	wsVisible      = 0x10000000
-	wsDisabled     = 0x08000000 // i click passano alla finestra madre
+	wsDisabled     = 0x08000000 // clicks go through to the parent window
 	wsClipSiblings = 0x04000000
 	wsClipChildren = 0x02000000
 	blackBrush     = 4
@@ -191,7 +191,7 @@ const (
 	swShow         = 5
 )
 
-// wndClassEx è WNDCLASSEXW.
+// wndClassEx is WNDCLASSEXW.
 type wndClassEx struct {
 	Size       uint32
 	Style      uint32
@@ -214,8 +214,8 @@ var (
 	videoOnce     sync.Once
 )
 
-// registerVideoClass registra la classe delle viste: sfondo nero, nessuna
-// gestione dei messaggi.
+// registerVideoClass registers the view class: black background, no
+// message handling.
 func registerVideoClass() error {
 	videoOnce.Do(func() {
 		videoInstance, _, _ = procGetModuleHandleW.Call(0)
@@ -239,7 +239,7 @@ func createChild(parent uintptr, style uintptr) (uintptr, error) {
 	return h, nil
 }
 
-// NewVideoView crea la vista del video come finestra figlia.
+// NewVideoView creates the video view as a child window.
 func NewVideoView(ctx any) (*VideoView, error) {
 	parent, err := hwnd(ctx)
 	if err != nil {
@@ -248,7 +248,7 @@ func NewVideoView(ctx any) (*VideoView, error) {
 	if err := registerVideoClass(); err != nil {
 		return nil, err
 	}
-	// La finestra madre (OpenGL di Fyne) non deve disegnare sopra le figlie.
+	// The parent window (Fyne's OpenGL) must not draw over the children.
 	style, _, _ := procGetWindowLongPtrW.Call(parent, gwlStyle)
 	procSetWindowLongPtrW.Call(parent, gwlStyle, style|wsClipChildren)
 	c, err := createChild(parent, 0)
@@ -288,11 +288,11 @@ func (v *VideoView) destroy() {
 	procDestroyWindow.Call(v.container)
 }
 
-// Fades: le finestre figlie di Windows non hanno un'opacità utilizzabile
-// con il video (DirectX): la dissolvenza la fa libVLC.
+// Fades: Windows child windows have no opacity usable
+// with video (DirectX): libVLC does the fade.
 const Fades = false
 
 func (v *VideoView) opacity(float64) {}
 
-// opacity2: la seconda vista non c'è (video2 = 0).
+// opacity2: there is no second view (video2 = 0).
 func (v *VideoView) opacity2(float64) {}

@@ -1,44 +1,45 @@
 package core
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/azzlabs/cue-blaster/internal/mediacache"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Audio dei video: estratto in background nella cache dei media e usato come
-// traccia audio della cue (vedi specs/08-video.md#audio-dei-video).
+// Video audio: extracted in the background into the media cache and used as the
+// cue's audio track (see specs/08-video.md#video-audio).
 
-// ErrVideoUnavailable indica che i video non si possono riprodurre (libVLC
-// non c'è).
-var ErrVideoUnavailable = errors.New("video non disponibile: libVLC non trovata")
+// ErrVideoUnavailable reports that videos cannot be played (libVLC
+// is not there).
+var ErrVideoUnavailable = i18n.NewError("err.video_unavailable")
 
-// extractWorkers è il numero di estrazioni contemporanee.
+// extractWorkers is the number of simultaneous extractions.
 const extractWorkers = 2
 
-// VideoTools sono gli strumenti per i video, disponibili quando libVLC è
-// caricata.
+// VideoTools are the video tools, available when libVLC is
+// loaded.
 type VideoTools struct {
-	// Extract estrae l'audio di un video (vedi mediacache.Extractor).
+	// Extract extracts the audio of a video (see mediacache.Extractor).
 	Extract mediacache.Extractor
-	// Probe restituisce la durata di un video (secondi).
+	// Probe returns the duration of a video (seconds).
 	Probe func(path string) (float64, error)
 }
 
-// videoAudio è l'audio di un file video: estratto, in estrazione o fallito.
+// videoAudio is the audio of a video file: extracted, being extracted or failed.
 type videoAudio struct {
-	key      string // chiave della cache al momento della ricerca
+	key      string // cache key at the time of the lookup
 	entry    *mediacache.Entry
 	running  bool
 	progress float64
 	err      error
 }
 
-// SetMediaCache imposta la cache dei media (all'avvio).
+// SetMediaCache sets the media cache (at startup).
 func (c *Core) SetMediaCache(mc *mediacache.Cache) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -47,28 +48,28 @@ func (c *Core) SetMediaCache(mc *mediacache.Cache) {
 	c.play.prepareVideosLocked("")
 }
 
-// MediaCache restituisce la cache dei media (nil se non c'è).
+// MediaCache returns the media cache (nil if there is none).
 func (c *Core) MediaCache() *mediacache.Cache {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.play.cache
 }
 
-// SetVideoTools rende disponibili i video (libVLC caricata): le cue video
-// che aspettavano vengono preparate e il loro audio estratto.
+// SetVideoTools makes videos available (libVLC loaded): the video cues
+// that were waiting are prepared and their audio extracted.
 func (c *Core) SetVideoTools(t VideoTools) {
 	c.mu.Lock()
 	c.play.tools = t
 	for _, v := range c.play.videos {
-		v.err = nil // si riprova con gli strumenti nuovi
+		v.err = nil // try again with the new tools
 	}
 	c.play.prepareVideosLocked("")
 	c.mu.Unlock()
 	c.emit(Event{Kind: EvCueStatus})
 }
 
-// ClearMediaCache svuota la cache dei media, tenendo l'audio dei video dello
-// show aperto.
+// ClearMediaCache empties the media cache, keeping the video audio of the
+// open show.
 func (c *Core) ClearMediaCache() error {
 	c.mu.Lock()
 	mc := c.play.cache
@@ -89,8 +90,8 @@ func (c *Core) ClearMediaCache() error {
 	return mc.Clear(keep...)
 }
 
-// videoLocked restituisce l'audio del video path, avviando l'estrazione se
-// serve. nil se il file non c'è.
+// videoLocked returns the audio of video path, starting the extraction if
+// needed. nil if the file is not there.
 func (p *player) videoLocked(path string) *videoAudio {
 	key, ok := mediacache.Key(path)
 	if !ok {
@@ -135,7 +136,7 @@ func (p *player) extractLocked(path string, v *videoAudio) {
 		p.c.mu.Lock()
 		v.running = false
 		if err != nil {
-			slog.Error("estrazione audio", "file", path, "err", err)
+			slog.Error("audio extraction", "file", path, "err", err)
 			v.err = err
 		} else {
 			v.entry = &e
@@ -148,7 +149,7 @@ func (p *player) extractLocked(path string, v *videoAudio) {
 	}()
 }
 
-// prepareVideosLocked prepara le cue video del file path ("" = tutte).
+// prepareVideosLocked prepares the video cues of file path ("" = all).
 func (p *player) prepareVideosLocked(path string) {
 	for _, col := range p.c.show.Collections {
 		for _, q := range col.Cues {
@@ -160,9 +161,9 @@ func (p *player) prepareVideosLocked(path string) {
 	}
 }
 
-// videoTrackLocked restituisce la traccia di una cue video: l'audio estratto
-// o, se il video è muto o la cue non ne usa l'audio, un silenzio lungo
-// quanto il video (tagliato).
+// videoTrackLocked returns the track of a video cue: the extracted audio
+// or, if the video is silent or the cue does not use its audio, silence as long
+// as the (trimmed) video.
 func (p *player) videoTrackLocked(q *show.Cue) (track, CueStatus, error) {
 	v := p.videoLocked(q.Visual.File)
 	switch {
@@ -181,9 +182,9 @@ func (p *player) videoTrackLocked(q *show.Cue) (track, CueStatus, error) {
 	return track{}, StatusUnavailable, ErrVideoUnavailable
 }
 
-// trimmedSilence è la durata della traccia silenziosa di un video lungo d
-// secondi, tagliato da inizio e fine (d sconosciuta: finché non viene
-// fermata).
+// trimmedSilence is the duration of the silent track of a video d
+// seconds long, trimmed by start and end (d unknown: until
+// stopped).
 func trimmedSilence(q *show.Cue, d float64) float64 {
 	if d <= 0 {
 		return imageForever
@@ -195,8 +196,8 @@ func trimmedSilence(q *show.Cue, d float64) float64 {
 	return max(end-q.Start, 0.1)
 }
 
-// mutedVideoTrackLocked è la traccia di una cue video avviata mentre il suo
-// audio è ancora in estrazione: un silenzio lungo quanto il video.
+// mutedVideoTrackLocked is the track of a video cue started while its
+// audio is still being extracted: silence as long as the video.
 func (p *player) mutedVideoTrackLocked(q *show.Cue) (track, error) {
 	if p.tools.Probe == nil {
 		return track{}, ErrVideoUnavailable
@@ -208,9 +209,9 @@ func (p *player) mutedVideoTrackLocked(q *show.Cue) (track, error) {
 	return track{silence: trimmedSilence(q, d)}, nil
 }
 
-// audioFileLocked restituisce il file audio da analizzare per la cue (il file
-// audio o l'audio estratto dal video) e il file su cui si basa la cache
-// dell'analisi (dimensione e data). "" se la cue non ha (ancora) audio.
+// audioFileLocked returns the audio file to analyze for the cue (the audio
+// file or the audio extracted from the video) and the file the analysis cache
+// is based on (size and date). "" if the cue has no audio (yet).
 func (p *player) audioFileLocked(q *show.Cue) (path, stamp string) {
 	switch {
 	case q.HasAudioFile():
@@ -223,7 +224,7 @@ func (p *player) audioFileLocked(q *show.Cue) (path, stamp string) {
 	return "", ""
 }
 
-// extractProgress restituisce l'avanzamento delle estrazioni per cue.
+// extractProgress returns the extraction progress per cue.
 func (p *player) extractProgressLocked() map[string]float64 {
 	out := map[string]float64{}
 	for _, col := range p.c.show.Collections {
@@ -239,7 +240,7 @@ func (p *player) extractProgressLocked() map[string]float64 {
 	return out
 }
 
-// trackFileIs dice se path è ancora il file audio analizzabile della cue.
+// trackFileIs reports whether path is still the cue's analyzable audio file.
 func (p *player) trackFileIs(q *show.Cue, path string) bool {
 	cur, _ := p.audioFileLocked(q)
 	return cur != "" && cur == path

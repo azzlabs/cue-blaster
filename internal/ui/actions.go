@@ -8,15 +8,15 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-// Azioni del menu Modifica e della riproduzione su selezione. Le scorciatoie
-// standard (Cmd/Ctrl+Z, X, C, V, A) arrivano qui dal menu anche quando si
-// sta scrivendo in un campo: in quel caso vanno al campo.
+// Edit menu actions and playback on the selection. The standard
+// shortcuts (Cmd/Ctrl+Z, X, C, V, A) arrive here from the menu even while
+// typing in a field: in that case they go to the field.
 
-// focusedEntry restituisce il campo di testo con il focus, se c'è.
+// focusedEntry returns the focused text field, if any.
 func (m *MainWindow) focusedEntry() fyne.Shortcutable {
 	switch f := m.win.Canvas().Focused().(type) {
 	case *fieldEntry, *widget.Entry:
@@ -89,7 +89,7 @@ func (m *MainWindow) paste() {
 	cues := make([]show.Cue, len(m.clipboard))
 	for i := range m.clipboard {
 		q := m.clipboard[i].Clone()
-		q.ID = show.NewID() // il nucleo li tiene se liberi: così sappiamo cosa selezionare
+		q.ID = show.NewID() // the core keeps them if free: this way we know what to select
 		cues[i] = *q
 	}
 	if m.exec(core.PasteCues{CollectionID: m.colID, AfterCueID: after, Cues: cues}) {
@@ -121,7 +121,7 @@ func (m *MainWindow) selectAll() {
 	m.selectionChanged()
 }
 
-// ---------------------------------------------------------------- riproduzione
+// ---------------------------------------------------------------- playback
 
 func (m *MainWindow) pauseSelected() {
 	if m.selCueID != "" {
@@ -129,14 +129,14 @@ func (m *MainWindow) pauseSelected() {
 	}
 }
 
-// setPointHere: I/O sulla cue selezionata in ascolto.
+// setPointHere: I/O on the selected cue while listening.
 func (m *MainWindow) setPointHere(end bool) {
 	if m.selCueID != "" {
 		m.exec(core.SetCuePointHere{ID: m.selCueID, End: end})
 	}
 }
 
-// resetPoint: Alt+I/Alt+O riportano inizio e fine agli estremi del file.
+// resetPoint: Alt+I/Alt+O bring start and end back to the file edges.
 func (m *MainWindow) resetPoint(end bool) {
 	ids := m.selectedIDs()
 	if len(ids) == 0 {
@@ -156,7 +156,7 @@ func (m *MainWindow) audition(end bool) {
 	}
 }
 
-// renameDialog chiede un nuovo nome in un popup (Invio conferma, Esc annulla).
+// renameDialog asks for a new name in a popup (Enter confirms, Esc cancels).
 func (m *MainWindow) renameDialog(title, current string, apply func(name string)) {
 	entry := widget.NewEntry()
 	entry.SetText(current)
@@ -180,10 +180,10 @@ func (m *MainWindow) renameDialog(title, current string, apply func(name string)
 	d.Resize(fyne.NewSize(400, 160))
 	d.Show()
 	m.win.Canvas().Focus(entry)
-	entry.TypedShortcut(&fyne.ShortcutSelectAll{}) // pronto da sostituire
+	entry.TypedShortcut(&fyne.ShortcutSelectAll{}) // ready to be replaced
 }
 
-// renameCue rinomina una cue con un popup.
+// renameCue renames a cue with a popup.
 func (m *MainWindow) renameCue(id string) {
 	q, _, _ := m.snap.Show.FindCue(id)
 	if q == nil || m.snap.SceneMode {

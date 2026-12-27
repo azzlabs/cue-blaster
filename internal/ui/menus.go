@@ -1,15 +1,17 @@
 package ui
 
 import (
-	"log/slog"
+	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 type menuRefs struct {
@@ -33,12 +35,15 @@ type menuRefs struct {
 	pauseCue                                               *fyne.MenuItem
 	prevToggle, prevRoom, prevSettings                     *fyne.MenuItem
 	sidebar, inspector                                     *fyne.MenuItem
-	cueOnly                                                []*fyne.MenuItem // abilitate solo con una cue selezionata
+	cueOnly                                                []*fyne.MenuItem // enabled only with a cue selected
 	scene, light, newOutput                                *fyne.MenuItem
 	autoAnalyze, level, settings, relink                   *fyne.MenuItem
+	tools                                                  *fyne.Menu       // Tools: the web items change (see refreshWebMenu)
+	toolsBase                                              []*fyne.MenuItem // fixed Tools items
+	webSep, webToggle, webStatus                           *fyne.MenuItem
 	newShow, open, recentItem, addFiles, addFolder, newCol *fyne.MenuItem
 	addSlides, addMIDI                                     *fyne.MenuItem
-	edits                                                  []*fyne.MenuItem // disattivate in modalità scena
+	edits                                                  []*fyne.MenuItem // disabled in show mode
 }
 
 var refs menuRefs
@@ -182,7 +187,12 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	refs.level = m.keys.item("level")
 	refs.autoAnalyze = item(i18n.T("menu.tools.auto_analyze"), m.toggleAutoAnalyze)
 	tools := fyne.NewMenu(i18n.T("menu.tools"), analyze, refs.level, fyne.NewMenuItemSeparator(), refs.autoAnalyze)
-	help := fyne.NewMenu(i18n.T("menu.help"), m.keys.item("help"), fyne.NewMenuItemSeparator(), item(i18n.T("menu.help.about"), func() {
+	refs.tools, refs.toolsBase = tools, tools.Items
+	refs.webSep = fyne.NewMenuItemSeparator()
+	refs.webToggle = item("", func() { m.web.toggle() })
+	refs.webStatus = item("", func() { m.openSettingsTab(settingsTabNetwork) })
+	m.refreshWebMenu()
+	help := fyne.NewMenu(i18n.T("menu.help"), m.keys.item("help"), item(i18n.T("menu.help.license"), m.openLicense), fyne.NewMenuItemSeparator(), item(i18n.T("menu.help.about"), func() {
 		dialog.ShowInformation(i18n.T("app.title"), i18n.T("app.about", m.version), m.win)
 	}))
 
@@ -194,7 +204,7 @@ func (m *MainWindow) buildMenu() *fyne.MainMenu {
 	return m.menu
 }
 
-// refreshMenu aggiorna voci abilitate e segni di spunta.
+// refreshMenu updates enabled items and check marks.
 func (m *MainWindow) refreshMenu() {
 	if m.menu == nil {
 		return
@@ -221,26 +231,78 @@ func (m *MainWindow) refreshMenu() {
 		}
 	}
 	refs.renameCol.Disabled = m.colID == "" || m.snap.SceneMode
+	m.refreshWebMenu()
 	refs.prevToggle.Disabled = noCue || !m.snap.PreviewOn
 	refs.prevRoom.Checked = m.prev.Room()
-	m.rebuildDynamicMenus()
-	m.menu.Refresh()
+	ids := m.rebuildDynamicMenus()
+	// Without native menus (Windows, Linux) Refresh rebuilds the whole menu
+	// bar inside the window, closing the open one; with native ones
+	// (macOS) it redoes the system menu. It is done only if something changed:
+	// refreshMenu runs at every core event, even with a menu open.
+	if sig := ids + menuSignature(m.menu); sig != m.menuSig {
+		m.menuSig = sig
+		m.menu.Refresh()
+	}
 	m.refreshSettings()
 }
 
-func (m *MainWindow) rebuildDynamicMenus() {
-	refs.tone.Checked = m.audio.TestTone()
+// refreshWebMenu updates the web interface items in Tools: start or
+// stop the server and, if it is on, an item with state and PIN that opens the
+// Network tab of the settings.
+func (m *MainWindow) refreshWebMenu() {
+	if refs.tools == nil || m.web == nil {
+		return
+	}
+	on := m.app.Preferences().BoolWithFallback(prefWebEnabled, false)
+	refs.webToggle.Label = i18n.T("menu.tools.web_start")
+	if on {
+		refs.webToggle.Label = i18n.T("menu.tools.web_stop")
+	}
+	items := append(slices.Clone(refs.toolsBase), refs.webSep, refs.webToggle)
+	if st := m.web.menuStatus(); st != "" {
+		refs.webStatus.Label = st
+		items = append(items, refs.webStatus)
+	}
+	refs.tools.Items = items
+}
 
-	// Dispositivi.
+// menuSignature summarizes items and state (enabled, checked) of the whole menu,
+// submenus included.
+func menuSignature(mm *fyne.MainMenu) string {
+	var b strings.Builder
+	var walk func(*fyne.Menu)
+	walk = func(menu *fyne.Menu) {
+		b.WriteString(menu.Label)
+		b.WriteByte('{')
+		for _, it := range menu.Items {
+			fmt.Fprintf(&b, "%q%t%t%t", it.Label, it.IsSeparator, it.Disabled, it.Checked)
+			if it.ChildMenu != nil {
+				walk(it.ChildMenu)
+			}
+			b.WriteByte(';')
+		}
+		b.WriteByte('}')
+	}
+	for _, menu := range mm.Items {
+		walk(menu)
+	}
+	return b.String()
+}
+
+// rebuildDynamicMenus redoes the device, buffer and recent items. It returns
+// what their actions use besides the label (device ids,
+// recent paths): together with menuSignature it tells whether the menu must be rebuilt.
+func (m *MainWindow) rebuildDynamicMenus() string {
+	refs.tone.Checked = m.audio.TestTone()
+	var ids strings.Builder
+
+	// Devices (cached list, see watchDevices).
 	current := m.audio.DeviceID()
 	def := item(i18n.T("menu.audio.device_default"), func() { m.exec(core.SetOutputDevice{ID: ""}) })
 	def.Checked = current == ""
 	items := []*fyne.MenuItem{def, fyne.NewMenuItemSeparator()}
-	devs, err := m.audio.Devices()
-	if err != nil {
-		slog.Error("elenco dispositivi", "err", err)
-	}
-	for _, d := range devs {
+	for _, d := range m.devices {
+		fmt.Fprintf(&ids, "%q;", d.ID)
 		it := item(d.Name, func() { m.exec(core.SetOutputDevice{ID: d.ID}) })
 		it.Checked = current != "" && current == d.ID
 		items = append(items, it)
@@ -256,11 +318,14 @@ func (m *MainWindow) rebuildDynamicMenus() {
 		refs.buffer.Items = append(refs.buffer.Items, it)
 	}
 
-	// Recenti.
+	// Recent.
+	refs.recent.Items = refs.recent.Items[:0]
 	for _, p := range m.recentFiles() {
+		fmt.Fprintf(&ids, "%q;", p)
 		refs.recent.Items = append(refs.recent.Items, item(filepath.Base(p), func() { m.askSaveThen(func() { m.openPath(p) }) }))
 	}
 	if len(refs.recent.Items) == 0 {
 		refs.recent.Items = append(refs.recent.Items, disabled(i18n.T("menu.show.recent_empty")))
 	}
+	return ids.String()
 }

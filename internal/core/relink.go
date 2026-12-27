@@ -10,15 +10,17 @@ import (
 	"strings"
 
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Ricollegamento dei file mancanti (vedi specs/02-modello-dati.md#regole).
+// Relinking missing files (see specs/02-data-model.md#show-file).
 
-// relinkMaxEntries limita la scansione di cartelle molto grandi (es. il disco
-// intero scelto per sbaglio).
+// relinkMaxEntries limits the scan of very large folders (e.g. the whole
+// disk chosen by mistake).
 const relinkMaxEntries = 200_000
 
-// MissingFiles restituisce le cue (ID) il cui file non si trova.
+// MissingFiles returns the cues (IDs) whose file cannot be found.
 func (c *Core) MissingFiles() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -35,14 +37,14 @@ func (c *Core) MissingFiles() []string {
 	})
 }
 
-// mediaRef è un media di una cue: il file audio o il visivo.
+// mediaRef is a media of a cue: the audio file or the visual.
 type mediaRef struct {
 	id     string
 	visual bool
 }
 
-// missingLocked restituisce i media che non si trovano, con il percorso
-// salvato.
+// missingLocked returns the media that cannot be found, with the saved
+// path.
 func (c *Core) missingLocked() map[mediaRef]string {
 	out := map[mediaRef]string{}
 	for _, col := range c.show.Collections {
@@ -74,18 +76,18 @@ func mediaPath(q *show.Cue, visual bool) string {
 
 func (c *Core) relinkMissing(folder string) error {
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
-		return fmt.Errorf("%w: %s non è una cartella", ErrInvalid, folder)
+		return i18n.Errorf("err.not_folder", ErrInvalid, folder)
 	}
 	c.mu.Lock()
 	missing := c.missingLocked()
 	if len(missing) == 0 {
 		c.mu.Unlock()
-		c.emit(Event{Kind: EvInfo, Message: "nessun file mancante"})
+		c.emit(Event{Kind: EvInfo, Message: i18n.T("msg.no_missing_files")})
 		return nil
 	}
 
-	// La scansione del disco avviene senza il lock del nucleo. Le cartelle
-	// degli slideshow si cercano tra le cartelle, gli altri tra i file.
+	// The disk scan runs without the core lock. Slideshow folders
+	// are searched among folders, the others among files.
 	wanted, wantedDirs := map[string]bool{}, map[string]bool{}
 	dirRef := map[mediaRef]bool{}
 	for ref, p := range missing {
@@ -105,7 +107,7 @@ func (c *Core) relinkMissing(folder string) error {
 	for ref, old := range missing {
 		q, _, _ := c.show.FindCue(ref.id)
 		if q == nil || mediaPath(q, ref.visual) != old {
-			continue // cambiata nel frattempo
+			continue // changed in the meantime
 		}
 		cands := found[strings.ToLower(baseName(old))]
 		if dirRef[ref] {
@@ -134,15 +136,15 @@ func (c *Core) relinkMissing(folder string) error {
 			return err
 		}
 	}
-	msg := fmt.Sprintf("ricollegati %d file", len(g))
+	msg := i18n.T("msg.relinked", len(g))
 	switch {
 	case len(g) == 0:
-		msg = fmt.Sprintf("nessuno dei %d file mancanti trovato in %s", len(missing), filepath.Base(folder))
+		msg = i18n.T("msg.relink_none", len(missing), filepath.Base(folder))
 	case left > 0:
-		msg += fmt.Sprintf(", %d ancora mancanti", left)
+		msg += i18n.T("msg.relink_left", left)
 	}
 	if truncated {
-		msg += " (cartella troppo grande: ricerca interrotta)"
+		msg += i18n.T("msg.relink_too_big")
 	}
 	kind := EvInfo
 	if left > 0 {
@@ -152,8 +154,8 @@ func (c *Core) relinkMissing(folder string) error {
 	return nil
 }
 
-// baseName è il nome del file anche per percorsi salvati su un altro sistema
-// (separatori / e \).
+// baseName is the file name, also for paths saved on another system
+// (separators / and \).
 func baseName(p string) string {
 	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
 		return p[i+1:]
@@ -161,15 +163,15 @@ func baseName(p string) string {
 	return p
 }
 
-// scanFolder cerca nella cartella (ricorsivamente, saltando quelle nascoste)
-// i file e le cartelle con i nomi indicati (in minuscolo).
+// scanFolder searches the folder (recursively, skipping hidden ones)
+// for the files and folders with the given names (lowercase).
 func scanFolder(root string, wanted, wantedDirs map[string]bool) (found, foundDirs map[string][]string, truncated bool) {
 	found, foundDirs = map[string][]string{}, map[string][]string{}
 	n := 0
 	errStop := errors.New("stop")
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // cartella illeggibile: si va avanti
+			return nil // unreadable folder: move on
 		}
 		if n++; n > relinkMaxEntries {
 			truncated = true
@@ -192,10 +194,10 @@ func scanFolder(root string, wanted, wantedDirs map[string]bool) (found, foundDi
 	return found, foundDirs, truncated
 }
 
-// bestMatch sceglie tra i candidati quello che condivide con il vecchio
-// percorso più cartelle finali (es. "musica/atto1/x.wav" preferisce
-// ".../atto1/x.wav" a ".../atto2/x.wav"); a parità, il primo in ordine
-// alfabetico.
+// bestMatch picks among the candidates the one that shares the most trailing
+// folders with the old path (e.g. "music/act1/x.wav" prefers
+// ".../act1/x.wav" to ".../act2/x.wav"); on a tie, the first in alphabetical
+// order.
 func bestMatch(old string, candidates []string) string {
 	split := func(p string) []string {
 		return strings.FieldsFunc(strings.ToLower(p), func(r rune) bool { return r == '/' || r == '\\' })
@@ -216,8 +218,8 @@ func bestMatch(old string, candidates []string) string {
 	return best
 }
 
-// keptAnalysis conserva l'analisi della cue se il file trovato ha la stessa
-// dimensione (è lo stesso file spostato o copiato): niente nuova analisi.
+// keptAnalysis keeps the cue's analysis if the file found has the same
+// size (it is the same file moved or copied): no new analysis.
 func keptAnalysis(a *show.Analysis, path string) *show.Analysis {
 	size, mtime, ok := fileStamp(path)
 	if a == nil || !ok || a.FileSize != size {
@@ -228,8 +230,8 @@ func keptAnalysis(a *show.Analysis, path string) *show.Analysis {
 	return &b
 }
 
-// opRelink cambia il file di una cue (audio, sostituendone anche l'analisi,
-// o visivo).
+// opRelink changes the file of a cue (audio, also replacing its analysis,
+// or visual).
 type opRelink struct {
 	id       string
 	visual   bool

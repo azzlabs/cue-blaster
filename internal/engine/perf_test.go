@@ -6,7 +6,7 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )
 
-// startMany avvia n voci con dissolvenze e marcatori, tutte servite dal preroll.
+// startMany starts n voices with fades and marks, all served from the preroll.
 func startMany(tb testing.TB, e *Engine, n int) {
 	tb.Helper()
 	c, err := e.PrepareSource(opener(60*48000, constant(0.01)), 0, -1)
@@ -24,22 +24,22 @@ func startMany(tb testing.TB, e *Engine, n int) {
 	}
 }
 
-// TestRenderDoesNotAllocate: il thread audio non deve allocare (vedi
-// specs/01-architettura.md#thread-e-concorrenza).
+// TestRenderDoesNotAllocate: the audio thread must not allocate (see
+// specs/01-architecture.md#threads-and-concurrency).
 func TestRenderDoesNotAllocate(t *testing.T) {
 	e := New(48000)
 	defer e.Close()
 	startMany(t, e, 16)
 	buf := make([]float32, 512*Channels)
-	e.Render(buf) // entra nel mixer
+	e.Render(buf) // enters the mixer
 	allocs := testing.AllocsPerRun(200, func() { e.Render(buf) })
 	if allocs != 0 {
-		t.Fatalf("Render alloca %.1f volte per blocco", allocs)
+		t.Fatalf("Render allocates %.1f times per block", allocs)
 	}
 }
 
-// BenchmarkRender64Voices misura un blocco da 512 frame (10,7 ms a 48 kHz) con
-// 64 voci attive.
+// BenchmarkRender64Voices measures a 512-frame block (10.7 ms at 48 kHz) with
+// 64 active voices.
 func BenchmarkRender64Voices(b *testing.B) {
 	e := New(48000)
 	defer e.Close()

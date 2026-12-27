@@ -2,14 +2,14 @@ package engine
 
 import "sync/atomic"
 
-// ring è un buffer circolare single-producer / single-consumer di campioni
-// float32, senza lock: scrive solo la goroutine di lettura del file, legge
-// solo il thread audio.
+// ring is a lock-free single-producer / single-consumer circular buffer of
+// float32 samples: only the file reader goroutine writes, only the
+// audio thread reads.
 type ring struct {
 	buf  []float32
 	mask uint64
-	w    atomic.Uint64 // campioni scritti in totale
-	r    atomic.Uint64 // campioni letti in totale
+	w    atomic.Uint64 // total samples written
+	r    atomic.Uint64 // total samples read
 }
 
 func newRing(samples int) *ring {
@@ -20,13 +20,13 @@ func newRing(samples int) *ring {
 	return &ring{buf: make([]float32, size), mask: uint64(size - 1)}
 }
 
-// available restituisce i campioni leggibili.
+// available returns the readable samples.
 func (q *ring) available() int { return int(q.w.Load() - q.r.Load()) }
 
-// space restituisce i campioni scrivibili.
+// space returns the writable samples.
 func (q *ring) space() int { return len(q.buf) - q.available() }
 
-// write copia p (o quanto ci sta) e restituisce i campioni scritti. Solo produttore.
+// write copies p (or as much as fits) and returns the samples written. Producer only.
 func (q *ring) write(p []float32) int {
 	w := q.w.Load()
 	n := min(len(p), len(q.buf)-int(w-q.r.Load()))
@@ -37,7 +37,7 @@ func (q *ring) write(p []float32) int {
 	return n
 }
 
-// read copia in p fino a len(p) campioni e restituisce quanti. Solo consumatore.
+// read copies up to len(p) samples into p and returns how many. Consumer only.
 func (q *ring) read(p []float32) int {
 	r := q.r.Load()
 	n := min(len(p), int(q.w.Load()-r))

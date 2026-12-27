@@ -6,7 +6,7 @@ package engine
 #include <pthread.h>
 #include <signal.h>
 
-// Blocca SIGURG sul thread corrente, una volta per thread.
+// Blocks SIGURG on the current thread, once per thread.
 static void cbBlockPreemptSignal(void) {
 	static __thread int done;
 	if (done) return;
@@ -19,9 +19,9 @@ static void cbBlockPreemptSignal(void) {
 */
 import "C"
 
-// blockPreemptSignal blocca sul thread audio del driver il segnale che il
-// runtime Go usa per la prelazione asincrona (SIGURG). Se il segnale colpisce
-// il thread di I/O mentre aspetta il ciclo successivo, CoreAudio perde la
-// sincronia e scarta l'audio per centinaia di millisecondi (scatti). Il
-// callback resta prelazionabile nei punti sicuri, e dura pochi microsecondi.
+// blockPreemptSignal blocks on the driver's audio thread the signal the
+// Go runtime uses for asynchronous preemption (SIGURG). If the signal hits
+// the I/O thread while it waits for the next cycle, CoreAudio loses
+// sync and drops audio for hundreds of milliseconds (glitches). The
+// callback remains preemptible at safe points, and lasts a few microseconds.
 func blockPreemptSignal() { C.cbBlockPreemptSignal() }

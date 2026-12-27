@@ -7,13 +7,13 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/dsp"
 )
 
-// VoiceID identifica una voce in riproduzione.
+// VoiceID identifies a playing voice.
 type VoiceID uint64
 
-// VoiceState è lo stato di una voce, come lo vede chi la osserva.
+// VoiceState is the state of a voice, as seen by an observer.
 type VoiceState uint32
 
-// Stati di una voce.
+// Voice states.
 const (
 	StatePlaying VoiceState = iota
 	StateFadingIn
@@ -29,38 +29,38 @@ func (s VoiceState) String() string {
 	case StateFadingOut:
 		return "fade-out"
 	case StatePaused:
-		return "pausa"
+		return "paused"
 	case StateEnded:
-		return "finita"
+		return "ended"
 	default:
-		return "in riproduzione"
+		return "playing"
 	}
 }
 
-// EndReason dice perché una voce è finita.
+// EndReason tells why a voice ended.
 type EndReason uint8
 
-// Motivi di fine.
+// End reasons.
 const (
-	EndNatural  EndReason = iota // arrivata al punto di fine
-	EndStopped                   // fermata con dissolvenza (anche fade a fine cue)
-	EndCut                       // stop secco
-	EndError                     // errore di lettura
-	EndRejected                  // non avviata (troppe voci)
+	EndNatural  EndReason = iota // reached the end point
+	EndStopped                   // stopped with a fade (fade at end of cue too)
+	EndCut                       // hard stop
+	EndError                     // read error
+	EndRejected                  // not started (too many voices)
 )
 
 func (r EndReason) String() string {
-	return [...]string{"fine", "stop", "stop secco", "errore", "rifiutata"}[r]
+	return [...]string{"end", "stop", "hard stop", "error", "rejected"}[r]
 }
 
-// Durate delle micro-rampe (vedi specs/03-motore-audio.md#comandi).
+// Micro-ramp durations (see specs/03-audio-engine.md#commands).
 const (
 	cutRampSeconds   = 0.005
 	pauseRampSeconds = 0.020
 	gainRampSeconds  = 0.050
 )
 
-// declickAction è cosa fare quando la micro-rampa arriva a zero.
+// declickAction is what to do when the micro-ramp reaches zero.
 type declickAction uint8
 
 const (
@@ -71,21 +71,21 @@ const (
 	actError
 )
 
-// VoiceParams sono i parametri di avvio di una voce.
+// VoiceParams are the start parameters of a voice.
 type VoiceParams struct {
 	GainDB       float64
-	FadeIn       float64 // secondi
-	FadeOut      float64 // secondi, usato da Stop con fade < 0 e dal fade a fine cue
-	FadeOutAtEnd bool    // la dissolvenza di uscita parte da sola FadeOut secondi prima della fine
+	FadeIn       float64 // seconds
+	FadeOut      float64 // seconds, used by Stop with fade < 0 and by the fade at end of cue
+	FadeOutAtEnd bool    // the fade-out starts by itself FadeOut seconds before the end
 	Curve        dsp.Curve
 	Loop         bool
-	Marks        []float64       // secondi dall'inizio della clip: generano EventMark (solo al primo passaggio)
-	Compressor   *dsp.CompParams // nil = nessun compressore
-	EQ           *dsp.EQGains    // nil = nessun EQ (prima del compressore)
+	Marks        []float64       // seconds from the start of the clip: they generate EventMark (only on the first pass)
+	Compressor   *dsp.CompParams // nil = no compressor
+	EQ           *dsp.EQGains    // nil = no EQ (before the compressor)
 }
 
-// voice è lo stato di una voce. I campi non atomici appartengono al thread
-// audio dopo l'avvio; i campi *Pub sono letti dalle altre goroutine.
+// voice is the state of a voice. Non-atomic fields belong to the audio
+// thread after the start; the *Pub fields are read by the other goroutines.
 type voice struct {
 	eng    *Engine
 	rateHz int
@@ -94,44 +94,45 @@ type voice struct {
 	stream *stream
 	length int64
 
-	preIdx int   // campioni già consumati dal preroll
-	pos    int64 // frame dall'inizio della clip
-	passes int   // giri completati (loop)
+	preIdx int   // samples already consumed from the preroll
+	pos    int64 // frames from the start of the clip
+	passes int   // completed passes (loop)
 	loop   bool
 
-	gain     dsp.Ramp // guadagno utente, lineare
+	gain     dsp.Ramp // user gain, linear
 	curve    dsp.Curve
-	env      float64 // posizione nella curva di dissolvenza, 0..1
-	envVel   float64 // variazione per frame (>0 fade-in, <0 fade-out)
-	fadeOut  int64   // frame della dissolvenza di uscita di default
-	atEnd    int64   // frame: inizio del fade a fine cue (0 = disattivato)
+	env      float64 // position in the fade curve, 0..1
+	envVel   float64 // change per frame (>0 fade-in, <0 fade-out)
+	fadeOut  int64   // frames of the default fade-out
+	atEnd    int64   // frame: start of the fade at end of cue (0 = disabled)
 	atEndOn  bool
-	outCause EndReason // motivo quando il fade-out arriva a zero
+	outCause EndReason // reason when the fade-out reaches zero
 
 	declick   dsp.Ramp
 	declickDo declickAction
 	paused    bool
-	pending   *stream // stream che sostituisce l'attuale dopo un seek
+	pending   *stream // stream that replaces the current one after a seek
 	pendPos   int64
 	swapped   bool
 
 	marks    []int64
 	nextMark int
 
-	comp *dsp.Compressor // sempre presente; da spento è neutro e viene saltato
-	eq   *dsp.EQ         // sempre presente; piatto viene saltato
+	comp *dsp.Compressor // always present; when off it is neutral and skipped
+	eq   *dsp.EQ         // always present; when flat it is skipped
 
-	done   bool
-	reason EndReason
-	err    error
+	done    bool
+	reason  EndReason
+	err     error
+	starved int64 // consecutive frames without data from the ring (see noData)
 
 	loopPub     atomic.Bool
 	posPub      atomic.Int64
 	statePub    atomic.Uint32
-	peakPub     atomic.Uint32 // float32 bits, azzerato da chi legge
-	grPub       atomic.Uint32 // riduzione del compressore in dB (float32 bits), azzerata da chi legge
+	peakPub     atomic.Uint32 // float32 bits, reset by the reader
+	grPub       atomic.Uint32 // compressor reduction in dB (float32 bits), reset by the reader
 	underrunPub atomic.Uint64
-	envPub      atomic.Uint32 // posizione nella dissolvenza 0..1 (float32 bits)
+	envPub      atomic.Uint32 // position in the fade 0..1 (float32 bits)
 }
 
 func (v *voice) publishPeak(p float32) {
@@ -167,20 +168,20 @@ func (v *voice) state() VoiceState {
 	}
 }
 
-// startFadeOut avvia (o accelera) la dissolvenza di uscita.
+// startFadeOut starts (or speeds up) the fade-out.
 func (v *voice) startFadeOut(frames int64, cause EndReason) {
 	if frames <= 0 {
 		v.cut(EndCut)
 		return
 	}
 	vel := -1 / float64(frames)
-	if v.envVel >= 0 || vel < v.envVel { // vince il fade che termina prima
+	if v.envVel >= 0 || vel < v.envVel { // the fade that ends first wins
 		v.envVel = vel
 		v.outCause = cause
 	}
 }
 
-// cut avvia la micro-rampa anti-click verso lo zero e poi termina la voce.
+// cut starts the anti-click micro-ramp toward zero and then ends the voice.
 func (v *voice) cut(reason EndReason) {
 	if v.declickDo == actCut {
 		return
@@ -203,7 +204,7 @@ func (v *voice) finish(reason EndReason, err error) {
 	v.statePub.Store(uint32(StateEnded))
 }
 
-// fill legge fino a len(dst)/Channels frame: prima dal preroll, poi dal ring.
+// fill reads up to len(dst)/Channels frames: first from the preroll, then from the ring.
 func (v *voice) fill(dst []float32) int {
 	n := 0
 	if pre := v.clip.preroll; v.preIdx < len(pre) {
@@ -219,12 +220,12 @@ func (v *voice) fill(dst []float32) int {
 	return n / Channels
 }
 
-// process somma in out (interleaved) il contributo della voce. scratch ha
-// almeno len(out) campioni. Thread audio.
+// process adds the voice's contribution into out (interleaved). scratch has
+// at least len(out) samples. Audio thread.
 //
-// Legge a sotto-blocchi: quando è in corso una micro-rampa di pausa o di seek
-// legge solo fino alla fine della rampa, così nessun campione letto va perso
-// e dopo uno scambio di stream il resto del blocco arriva dal nuovo stream.
+// It reads in sub-blocks: when a pause or seek micro-ramp is in progress
+// it reads only up to the end of the ramp, so no sample read is lost
+// and after a stream swap the rest of the block comes from the new stream.
 func (v *voice) process(out, scratch []float32) {
 	if v.done {
 		return
@@ -246,9 +247,15 @@ func (v *voice) process(out, scratch []float32) {
 			continue
 		}
 		if got < want {
+			if got == 0 {
+				v.starved += int64(want)
+			} else {
+				v.starved = 0
+			}
 			v.noData()
 			break
 		}
+		v.starved = 0
 	}
 	v.publishPeak(peak)
 	if gr := v.comp.TakeMaxReduction(); gr > 0 {
@@ -259,9 +266,9 @@ func (v *voice) process(out, scratch []float32) {
 	v.statePub.Store(uint32(v.state()))
 }
 
-// mix applica guadagno, dissolvenze e micro-rampe a src e lo somma in out.
-// Si ferma prima della fine di src se la voce finisce, va in pausa o cambia
-// stream. Restituisce i frame consumati.
+// mix applies gain, fades and micro-ramps to src and adds it into out.
+// It stops before the end of src if the voice ends, pauses or changes
+// stream. It returns the frames consumed.
 func (v *voice) mix(out, src []float32, peak *float32) int {
 	n := len(src) / Channels
 	comp := v.comp
@@ -275,7 +282,7 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 	for i := range n {
 		g := v.gain.Next() * v.curve.Shape(v.env) * v.declick.Next()
 
-		// Dissolvenze.
+		// Fades.
 		if v.envVel != 0 {
 			v.env += v.envVel
 			if v.env >= 1 {
@@ -303,7 +310,7 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 			*peak = a
 		}
 
-		// Posizione, marcatori, fade a fine cue, loop.
+		// Position, marks, fade at end of cue, loop.
 		v.pos++
 		if v.passes == 0 {
 			for v.nextMark < len(v.marks) && v.pos >= v.marks[v.nextMark] {
@@ -324,7 +331,7 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 			v.passes++
 		}
 
-		// Micro-rampe arrivate a zero.
+		// Micro-ramps that reached zero.
 		if v.declickDo != actNone && v.declick.Done() && v.declick.Value() == 0 {
 			act := v.declickDo
 			v.declickDo = actNone
@@ -335,7 +342,7 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 				v.finish(EndError, v.stream.failure())
 			case actPause:
 				v.paused = true
-				if v.pending != nil { // salto arrivato durante la rampa della pausa
+				if v.pending != nil { // jump that arrived during the pause ramp
 					v.swapStream()
 				}
 			case actSwap:
@@ -348,8 +355,8 @@ func (v *voice) mix(out, src []float32, peak *float32) int {
 	return n
 }
 
-// noData gestisce un blocco senza abbastanza dati: fine del file, errore di
-// lettura o disco troppo lento (underrun).
+// noData handles a block without enough data: end of file, read
+// error or disk too slow (underrun).
 func (v *voice) noData() {
 	preDone := v.preIdx >= len(v.clip.preroll)
 	if preDone && v.stream.eof.Load() && v.stream.ring.available() == 0 {
@@ -361,14 +368,20 @@ func (v *voice) noData() {
 		return
 	}
 	v.underrunPub.Add(1)
+	// No data for too long: reading is blocked or much slower than
+	// real time (usually a damaged file). Better to close the voice with
+	// an error than leave it silent and hanging.
+	if v.starved >= int64(StallSeconds*float64(v.rateHz)) {
+		v.finish(EndError, ErrStalled)
+	}
 }
 
-// swapStream sostituisce lo stream dopo un seek (micro-rampa già a zero).
+// swapStream replaces the stream after a seek (micro-ramp already at zero).
 func (v *voice) swapStream() {
 	old := v.stream
 	v.stream = v.pending
 	v.pending = nil
-	v.preIdx = len(v.clip.preroll) // dopo un seek il preroll non vale più
+	v.preIdx = len(v.clip.preroll) // after a seek the preroll is no longer valid
 	v.pos = v.pendPos
 	v.passes = 0
 	v.nextMark = 0

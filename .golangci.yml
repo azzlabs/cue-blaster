@@ -3,27 +3,27 @@ version: "2"
 linters:
   default: standard
   enable:
-    # niente misspell: controlla l'ortografia inglese, e commenti e messaggi
-    # sono in italiano ("comando" → "commando", "momento" → "memento").
+    # misspell is not enabled yet: comments and messages used to be in
+    # Italian ("comando" → "commando", "momento" → "memento").
     - unconvert
     - errorlint
   exclusions:
     rules:
-      # Il prototipo video è codice usa e getta.
+      # The video prototype is throwaway code.
       - path: cmd/spike-video/
         linters: [errcheck, staticcheck]
-      # Close (di solito in un defer) dopo letture, chiusure di rete e
-      # pulizie nei test: l'errore non cambia niente. Dove conta (scrittura
-      # dello show, file della cache) il codice lo controlla già.
+      # Close (usually in a defer) after reads, network closes and
+      # test cleanups: the error changes nothing. Where it matters (writing
+      # the show, cache files) the code already checks it.
       - linters: [errcheck]
         text: "Error return value of `[^`]*\\.Close(Now)?` is not checked"
-      # Funzioni Win32 chiamate con syscall (LazyProc.Call): l'errore
-      # restituito non è mai nil, quello vero è nel primo valore.
+      # Win32 functions called with syscall (LazyProc.Call): the returned
+      # error is never nil, the real one is in the first value.
       - linters: [errcheck]
         text: "Error return value of `proc\\w+\\.Call` is not checked"
 
-# Tutte le segnalazioni, non solo le prime 3 uguali o 50 per linter: con i
-# limiti il CI ne nascondeva una parte e ogni correzione ne scopriva altre.
+# All reports, not just the first 3 identical ones or 50 per linter: with the
+# limits CI hid some of them and every fix uncovered more.
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0

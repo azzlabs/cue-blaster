@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/driver/desktop"
@@ -15,24 +16,24 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-// Finestra delle impostazioni dell'app (vedi specs/05-interfaccia.md#impostazioni).
-// Ogni modifica si applica e si salva subito.
+// App settings window (see specs/05-interface.md#settings).
+// Every change is applied and saved immediately.
 
 type settingsWindow struct {
 	m       *MainWindow
 	win     fyne.Window
 	p       fyne.Preferences
-	refresh []func() // da richiamare quando lo stato cambia da fuori (menu)
+	refresh []func() // to call when the state changes from outside (menu)
 	keyRows []func()
-	poll    []func() // da richiamare periodicamente (ingressi MIDI, monitor)
-	tabs    *container.AppTabs
+	poll    []func() // to call periodically (MIDI inputs, monitor)
+	tabs    *navTabs
 }
 
-// DevOpenSettings apre le impostazioni sulla scheda tab (sviluppo).
+// DevOpenSettings opens the settings on tab tab (development).
 func (m *MainWindow) DevOpenSettings(tab int) fyne.Window {
 	m.openSettings()
 	m.settingsUI.tabs.SelectIndex(tab)
@@ -41,7 +42,7 @@ func (m *MainWindow) DevOpenSettings(tab int) fyne.Window {
 
 var uiScales = []float64{0.9, 1, 1.1, 1.25, 1.5}
 
-// openSettings apre (o porta davanti) la finestra delle impostazioni.
+// openSettings opens (or brings to the front) the settings window.
 func (m *MainWindow) openSettings() {
 	if m.settingsWin != nil {
 		m.settingsWin.Show()
@@ -51,19 +52,18 @@ func (m *MainWindow) openSettings() {
 	s := &settingsWindow{m: m, p: m.app.Preferences(), win: m.app.NewWindow(i18n.T("prefs.title"))}
 	m.settingsWin = s.win
 	m.settingsUI = s
-	tabs := container.NewAppTabs(
-		container.NewTabItemWithIcon(i18n.T("prefs.general"), theme.SettingsIcon(), s.page(s.general())),
-		container.NewTabItemWithIcon(i18n.T("prefs.defaults"), theme.DocumentCreateIcon(), s.page(s.defaults())),
-		container.NewTabItemWithIcon(i18n.T("prefs.audio"), theme.VolumeUpIcon(), s.page(s.audio())),
-		container.NewTabItemWithIcon(i18n.T("prefs.appearance"), theme.ColorPaletteIcon(), s.page(s.appearance())),
-		container.NewTabItemWithIcon(i18n.T("prefs.scene"), theme.MediaPlayIcon(), s.page(s.scene())),
-		container.NewTabItemWithIcon(i18n.T("prefs.keys"), theme.ComputerIcon(), s.page(s.shortcuts())),
-		container.NewTabItemWithIcon(i18n.T("prefs.external"), theme.MediaMusicIcon(), s.page(s.external())),
-		container.NewTabItemWithIcon(i18n.T("prefs.network"), theme.ComputerIcon(), s.page(s.network())),
+	tabs := newNavTabs(
+		navTab{i18n.T("prefs.general"), theme.SettingsIcon(), s.page(s.general())},
+		navTab{i18n.T("prefs.defaults"), theme.DocumentCreateIcon(), s.page(s.defaults())},
+		navTab{i18n.T("prefs.audio"), theme.VolumeUpIcon(), s.page(s.audio())},
+		navTab{i18n.T("prefs.appearance"), theme.ColorPaletteIcon(), s.page(s.appearance())},
+		navTab{i18n.T("prefs.scene"), theme.MediaPlayIcon(), s.page(s.scene())},
+		navTab{i18n.T("prefs.keys"), theme.ComputerIcon(), s.page(s.shortcuts())},
+		navTab{i18n.T("prefs.external"), theme.MediaMusicIcon(), s.page(s.external())},
+		navTab{i18n.T("prefs.network"), networkIcon, s.page(s.network())},
 	)
-	tabs.SetTabLocation(container.TabLocationLeading)
 	s.tabs = tabs
-	s.win.SetContent(tabs)
+	s.win.SetContent(tabs.obj)
 	s.win.Resize(fyne.NewSize(820, 600))
 	stopPoll := make(chan struct{})
 	go func() {
@@ -92,7 +92,7 @@ func (m *MainWindow) openSettings() {
 	s.win.Show()
 }
 
-// Schede della finestra delle impostazioni.
+// Tabs of the settings window.
 const (
 	settingsTabGeneral = iota
 	settingsTabDefaults
@@ -100,13 +100,13 @@ const (
 	settingsTabNetwork = 7
 )
 
-// openSettingsTab apre le impostazioni su una scheda.
+// openSettingsTab opens the settings on a tab.
 func (m *MainWindow) openSettingsTab(tab int) {
 	m.openSettings()
 	m.settingsUI.tabs.SelectIndex(tab)
 }
 
-// refreshSettings riallinea la finestra, se aperta, allo stato corrente.
+// refreshSettings realigns the window, if open, with the current state.
 func (m *MainWindow) refreshSettings() {
 	if m.settingsUI == nil {
 		return
@@ -118,10 +118,34 @@ func (m *MainWindow) refreshSettings() {
 
 func (s *settingsWindow) page(objs ...fyne.CanvasObject) fyne.CanvasObject {
 	inset := insetLayout{left: 12, top: 4, right: theme.ScrollBarSize() + 12, bottom: 16}
-	return container.NewVScroll(container.NewThemeOverride(container.New(inset, container.NewVBox(objs...)), roomyTheme{}))
+	return newTabPage(container.NewVScroll(container.NewThemeOverride(container.New(inset, container.NewVBox(objs...)), roomyTheme{})))
 }
 
-// ---------------------------------------------------------------- controlli
+// tabPage is a settings tab that does not propagate Refresh to its
+// content. Showing a widget refreshes it (Show calls Refresh), and
+// ThemeOverride at every Refresh creates a new theme scope: fonts to
+// reread and texts to remeasure across the whole page, tens of milliseconds
+// per click (with AppTabs, which refreshed all tabs, hundreds). The
+// controls update by themselves when they change value; the theme change
+// arrives anyway, because Fyne applies it by visiting the object tree,
+// not with Refresh.
+type tabPage struct {
+	widget.BaseWidget
+	content fyne.CanvasObject
+}
+
+func newTabPage(content fyne.CanvasObject) *tabPage {
+	p := &tabPage{content: content}
+	p.ExtendBaseWidget(p)
+	return p
+}
+
+func (p *tabPage) CreateRenderer() fyne.WidgetRenderer { return widget.NewSimpleRenderer(p.content) }
+
+// Refresh redraws the tab without refreshing its content.
+func (p *tabPage) Refresh() { canvas.Refresh(p) }
+
+// ---------------------------------------------------------------- controls
 
 func (s *settingsWindow) check(label, key string, def bool, then func(bool)) *widget.Check {
 	c := widget.NewCheck(label, nil)
@@ -135,7 +159,7 @@ func (s *settingsWindow) check(label, key string, def bool, then func(bool)) *wi
 	return c
 }
 
-// number è un campo numerico salvato in key; vuoto = empty (se ammesso).
+// number is a numeric field saved in key; empty = empty (if allowed).
 func (s *settingsWindow) number(key string, def, lo, hi float64, empty bool, parse func(string) (float64, error), format func(float64) string, then func()) *fieldEntry {
 	cur := func() string {
 		v := s.p.FloatWithFallback(key, def)
@@ -175,7 +199,7 @@ func (s *settingsWindow) seconds(key string, def float64, empty bool, then func(
 	return s.number(key, def, 0, 3600, empty, parseSeconds, func(v float64) string { return formatNumber(v, 3) }, then)
 }
 
-// choice è un menu a tendina salvato in key come stringa.
+// choice is a drop-down menu saved in key as a string.
 func (s *settingsWindow) choice(key, def string, values, labels []string, then func()) *widget.Select {
 	sel := widget.NewSelect(labels, nil)
 	if i := slices.Index(values, s.p.StringWithFallback(key, def)); i >= 0 {
@@ -196,7 +220,7 @@ func formItems(items ...*widget.FormItem) *widget.Form { return widget.NewForm(i
 
 func fi(label string, o fyne.CanvasObject) *widget.FormItem { return widget.NewFormItem(label, o) }
 
-// ---------------------------------------------------------------- Generale
+// ---------------------------------------------------------------- General
 
 func (s *settingsWindow) general() fyne.CanvasObject {
 	m := s.m
@@ -237,7 +261,7 @@ func (s *settingsWindow) general() fyne.CanvasObject {
 	)
 }
 
-// ---------------------------------------------------------------- Default
+// ---------------------------------------------------------------- Defaults
 
 func (s *settingsWindow) defaults() fyne.CanvasObject {
 	m := s.m
@@ -326,8 +350,7 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 		defer func() { syncing = false }()
 		ids = []string{""}
 		labels := []string{i18n.T("menu.audio.device_default")}
-		devs, _ := m.audio.Devices()
-		for _, d := range devs {
+		for _, d := range m.devices {
 			ids = append(ids, d.ID)
 			labels = append(labels, d.Name)
 		}
@@ -343,7 +366,10 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 			m.exec(core.SetOutputDevice{ID: ids[i]})
 		}
 	}
-	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), loadDevices)
+	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), func() {
+		m.setDevices(m.scanDevices())
+		loadDevices()
+	})
 
 	bufLabels := make([]string, len(core.BufferSizes))
 	for i, n := range core.BufferSizes {
@@ -393,8 +419,8 @@ func (s *settingsWindow) audio() fyne.CanvasObject {
 	)
 }
 
-// previewGroup è il gruppo del preascolto in cuffia nella scheda Audio (vedi
-// specs/03-motore-audio.md#uscite).
+// previewGroup is the headphone preview group in the Audio tab (see
+// specs/03-audio-engine.md#outputs).
 func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 	m := s.m
 	device := widget.NewSelect(nil, nil)
@@ -416,8 +442,7 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 		defer func() { syncing = false }()
 		ids = []string{""}
 		labels := []string{i18n.T("menu.audio.device_default")}
-		devs, _ := m.audio.Devices()
-		for _, d := range devs {
+		for _, d := range m.devices {
 			ids = append(ids, d.ID)
 			labels = append(labels, d.Name)
 		}
@@ -455,7 +480,7 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 		if !syncing && enable.Checked {
 			apply()
 		} else if !syncing {
-			m.exec(core.SetPreview{Enabled: false, Device: selectedID()}) // ricorda la scelta
+			m.exec(core.SetPreview{Enabled: false, Device: selectedID()}) // remember the choice
 		}
 	}
 	room.OnChanged = func(on bool) {
@@ -468,7 +493,10 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 			m.exec(core.UpdateShowSettings{Fields: core.ShowSettingsFields{PreviewLimiter: &on}})
 		}
 	}
-	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), loadDevices)
+	rescan := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), func() {
+		m.setDevices(m.scanDevices())
+		loadDevices()
+	})
 	loadDevices()
 	sync()
 	s.refresh = append(s.refresh, sync)
@@ -485,7 +513,7 @@ func (s *settingsWindow) previewGroup() fyne.CanvasObject {
 	)
 }
 
-// ---------------------------------------------------------------- Aspetto
+// ---------------------------------------------------------------- Appearance
 
 func (s *settingsWindow) appearance() fyne.CanvasObject {
 	m := s.m
@@ -534,10 +562,49 @@ func (s *settingsWindow) appearance() fyne.CanvasObject {
 		newSectionHeader(i18n.T("prefs.scale")).obj,
 		formItems(fi(i18n.T("prefs.scale_label"), scale)),
 		hint(i18n.T("prefs.scale_hint")),
+		newSectionHeader(i18n.T("prefs.language")).obj,
+		formItems(fi(i18n.T("prefs.language_label"), s.languageSelect())),
+		hint(i18n.T("prefs.language_hint")),
 	)
 }
 
-// ---------------------------------------------------------------- In scena
+// languageSelect chooses the language: automatic (the system's) or one
+// of the available ones. It applies from the next start: texts are read when the
+// interface is built.
+func (s *settingsWindow) languageSelect() *widget.Select {
+	codes := []string{""}
+	sys := i18n.Resolve("", i18n.SystemLanguage())
+	sysName := sys
+	labels := []string{""}
+	for _, l := range i18n.Languages {
+		codes = append(codes, l.Code)
+		labels = append(labels, l.Name)
+		if l.Code == sys {
+			sysName = l.Name
+		}
+	}
+	labels[0] = i18n.T("prefs.language_auto", sysName)
+	sel := widget.NewSelect(labels, nil)
+	cur := s.p.String(i18n.PrefLanguage)
+	if i := slices.Index(codes, cur); i >= 0 {
+		sel.SetSelectedIndex(i)
+	} else {
+		sel.SetSelectedIndex(0)
+	}
+	sel.OnChanged = func(string) {
+		i := sel.SelectedIndex()
+		if i < 0 || codes[i] == s.p.String(i18n.PrefLanguage) {
+			return
+		}
+		s.p.SetString(i18n.PrefLanguage, codes[i])
+		if i18n.Resolve(codes[i], i18n.SystemLanguage()) != i18n.Current() {
+			dialog.ShowInformation(i18n.T("prefs.language"), i18n.T("prefs.language_restart"), s.win)
+		}
+	}
+	return sel
+}
+
+// ---------------------------------------------------------------- On stage
 
 func (s *settingsWindow) scene() fyne.CanvasObject {
 	m := s.m
@@ -567,7 +634,7 @@ func (s *settingsWindow) scene() fyne.CanvasObject {
 	)
 }
 
-// ---------------------------------------------------------------- Scorciatoie
+// ---------------------------------------------------------------- Shortcuts
 
 func (s *settingsWindow) shortcuts() fyne.CanvasObject {
 	k := s.m.keys
@@ -625,7 +692,7 @@ func (s *settingsWindow) updateKeys() {
 	}
 }
 
-// learn aspetta la prossima combinazione e la lega all'azione a.
+// learn waits for the next combination and binds it to action a.
 func (s *settingsWindow) learn(a *keyAction) {
 	k := s.m.keys
 	msg := widget.NewLabel(i18n.T("prefs.learn_prompt", a.label()))
@@ -668,9 +735,9 @@ func (s *settingsWindow) learn(a *keyAction) {
 	s.win.Canvas().Focus(catcher)
 }
 
-// keyCatcher è il riquadro che, con il focus, registra la prossima
-// combinazione di tasti (anche Esc, Tab e quelle con Cmd/Ctrl/Alt). I
-// modificatori si seguono a mano: KeyDown arriva prima delle scorciatoie.
+// keyCatcher is the box that, when focused, records the next
+// key combination (Esc, Tab and those with Cmd/Ctrl/Alt too). The
+// modifiers are tracked by hand: KeyDown arrives before shortcuts.
 type keyCatcher struct {
 	widget.BaseWidget
 	mods    fyne.KeyModifier

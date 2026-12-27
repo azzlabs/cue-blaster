@@ -7,8 +7,8 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// devNativeWindows elenca le NSWindow dell'app e le sottoviste della content
-// view (per vedere se libVLC disegna dentro la finestra di uscita).
+// devNativeWindows lists the app's NSWindows and the subviews of the content
+// view (to see whether libVLC draws inside the output window).
 func devNativeWindows() {
 	sel := objc.RegisterName
 	app := objc.ID(objc.GetClass("NSApplication")).Send(sel("sharedApplication"))
@@ -26,7 +26,7 @@ func devNativeWindows() {
 			sv := subs.Send(sel("objectAtIndex:"), j)
 			classes = append(classes, nsString(sv.Send(sel("className"))))
 		}
-		slog.Info("dev video: NSWindow", "titolo", title, "visibile", visible, "sottoviste", classes)
+		slog.Info("dev video: NSWindow", "title", title, "visible", visible, "subviews", classes)
 	}
 }
 

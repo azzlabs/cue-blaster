@@ -17,8 +17,8 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		if d == "" {
 			continue
 		}
-		// libvlc.dylib cerca libvlccore tramite @rpath senza dichiarare un
-		// LC_RPATH: si carica prima libvlccore, così dyld la trova già in memoria.
+		// libvlc.dylib looks for libvlccore through @rpath without declaring an
+		// LC_RPATH: libvlccore is loaded first, so dyld already finds it in memory.
 		if _, err := purego.Dlopen(filepath.Join(d, "libvlccore.dylib"), purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
 			lastErr = err
 			continue
@@ -34,7 +34,7 @@ func openLibVLC(dir string) (uintptr, string, error) {
 		}
 		return h, d, nil
 	}
-	return 0, "", fmt.Errorf("libVLC non trovata: %w", lastErr)
+	return 0, "", fmt.Errorf("libVLC not found: %w", lastErr)
 }
 
 func platformSymbols(v *vlc) []struct {
@@ -47,15 +47,15 @@ func platformSymbols(v *vlc) []struct {
 	}{{&v.SetNSObject, "libvlc_media_player_set_nsobject"}}
 }
 
-// attach collega il player alla content view della NSWindow.
+// attach binds the player to the NSWindow content view.
 func (p *player) attach(ctx any) error {
 	mc, ok := ctx.(driver.MacWindowContext)
 	if !ok || mc.NSWindow == 0 {
-		return fmt.Errorf("finestra nativa non disponibile (%T)", ctx)
+		return fmt.Errorf("native window not available (%T)", ctx)
 	}
 	view := objc.ID(mc.NSWindow).Send(objc.RegisterName("contentView"))
 	if view == 0 {
-		return fmt.Errorf("contentView nulla")
+		return fmt.Errorf("nil contentView")
 	}
 	p.lib.SetNSObject(p.mp, uintptr(view))
 	return nil

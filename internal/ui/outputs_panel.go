@@ -13,12 +13,12 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/azzlabs/cue-blaster/internal/core"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/show"
-	"github.com/azzlabs/cue-blaster/internal/ui/i18n"
 )
 
-// outputsPanel è la scheda "Uscite video" della barra laterale (vedi
-// specs/08-video.md#pannello-uscite-video).
+// outputsPanel is the "Video outputs" tab of the sidebar (see
+// specs/08-video.md#video-outputs-panel).
 type outputsPanel struct {
 	m     *MainWindow
 	list  *fyne.Container
@@ -49,7 +49,7 @@ func newOutputsPanel(m *MainWindow) *outputsPanel {
 
 func (p *outputsPanel) object() fyne.CanvasObject { return p.root }
 
-// refresh ricostruisce le schede delle finestre.
+// refresh rebuilds the window cards.
 func (p *outputsPanel) refresh() {
 	o := p.m.outputs
 	if o == nil {
@@ -73,9 +73,12 @@ func (p *outputsPanel) refresh() {
 		p.list.Add(p.card(d))
 	}
 	p.list.Refresh()
+	if p.m.panels != nil {
+		p.m.panels.refreshSideRail() // the eyes of the collapsed sidebar
+	}
 }
 
-// updateOnAir aggiorna la riga "in onda" se è cambiata (dal ciclo live).
+// updateOnAir updates the "on air" row if it changed (from the live loop).
 func (p *outputsPanel) updateOnAir() {
 	if p.m.outputs == nil {
 		return
@@ -161,7 +164,7 @@ func (p *outputsPanel) card(d show.VideoOutput) fyne.CanvasObject {
 	return card
 }
 
-// ---------------------------------------------------------------- proprietà
+// ---------------------------------------------------------------- properties
 
 func (o *outputs) propertiesDialog(id string) {
 	d := o.def(id)
@@ -170,7 +173,7 @@ func (o *outputs) propertiesDialog(id string) {
 	}
 	m := o.m
 	sh := m.snap.Show
-	look := sh.RootOutput(d) // uno specchio ha l'aspetto del suo originale
+	look := sh.RootOutput(d) // a mirror has the look of its original
 	name := widget.NewEntry()
 	name.SetText(d.Name)
 	fitLabels := make([]string, len(show.Fits))
@@ -211,7 +214,7 @@ func (o *outputs) propertiesDialog(id string) {
 		fd.Show()
 	})
 	clearBG := widget.NewButtonWithIcon("", theme.ContentClearIcon(), func() { setBG("") })
-	// Inquadratura predefinita delle cue (vedi specs/08-video.md#inquadratura-e-luminosità).
+	// Default framing of the cues (see specs/08-video.md#framing-and-brightness).
 	cur := look.FramingOrDefault()
 	posX, posY, zoom := widget.NewEntry(), widget.NewEntry(), widget.NewEntry()
 	setFraming := func(f show.Framing) {
@@ -224,8 +227,8 @@ func (o *outputs) propertiesDialog(id string) {
 		func() { setFraming(show.DefaultFraming) })
 	center.Importance = widget.LowImportance
 
-	// Specchio di: le altre finestre normali. Una finestra con specchi non
-	// può diventare uno specchio.
+	// Mirror of: the other normal windows. A window with mirrors cannot
+	// become a mirror.
 	mirrorIDs := []string{""}
 	mirrorLabels := []string{i18n.T("outputs.mirror_none")}
 	for _, x := range sh.Settings.VideoOutputs {
@@ -281,10 +284,10 @@ func (o *outputs) propertiesDialog(id string) {
 			if newMirror != oldMirror {
 				f.MirrorOf = &newMirror
 			}
-			// L'aspetto (adattamento, inquadratura, sfondo) si cambia solo su
-			// una finestra che resta o diventa normale; da specchio a normale
-			// il nucleo copia quello dell'originale, qui si applicano le
-			// modifiche dell'utente rispetto a quello.
+			// The look (fit, framing, background) can only be changed on
+			// a window that stays or becomes normal; from mirror to normal
+			// the core copies the original's, here the user's changes
+			// relative to it are applied.
 			ownLook := newMirror == ""
 			var nf show.Framing
 			var errs []error

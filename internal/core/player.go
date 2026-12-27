@@ -10,39 +10,41 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/mediacache"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// CueStatus è lo stato di preparazione di una cue (non salvato nel file).
+// CueStatus is the preparation state of a cue (not saved in the file).
 type CueStatus int
 
-// Stati di preparazione.
+// Preparation states.
 const (
 	StatusUnknown     CueStatus = iota
-	StatusPreparing             // in preparazione (preroll in decodifica)
-	StatusReady                 // pronta a partire subito
-	StatusMissing               // file non trovato
-	StatusError                 // file non decodificabile
-	StatusExtracting            // video: audio in estrazione (vedi Snapshot.Extracting)
-	StatusUnavailable           // video: libVLC non disponibile
+	StatusPreparing             // preparing (preroll being decoded)
+	StatusReady                 // ready to start immediately
+	StatusMissing               // file not found
+	StatusError                 // file cannot be decoded
+	StatusExtracting            // video: audio being extracted (see Snapshot.Extracting)
+	StatusUnavailable           // video: libVLC not available
 )
 
-// ActiveCue è una cue in riproduzione, per la UI.
+// ActiveCue is a playing cue, for the UI.
 type ActiveCue struct {
 	CueID        string
 	CollectionID string
 	Collection   string
 	Number       string
 	Name         string
-	Position     float64 // secondi dall'inizio della voce
+	Position     float64 // seconds from the start of the voice
 	Length       float64
-	FilePos      float64 // posizione nel file (secondi)
+	FilePos      float64 // position in the file (seconds)
 	State        engine.VoiceState
 	Peak         float64
-	Reduction    float64 // riduzione del compressore (dB) dall'ultima lettura; 0 senza compressore
-	Compressor   bool    // la cue ha un compressore acceso
+	Reduction    float64 // compressor reduction (dB) since the last read; 0 without a compressor
+	Compressor   bool    // the cue has a compressor turned on
 	Loop         bool
-	Preview      bool // voce in cuffia (preascolto)
-	Slideshow    bool // slideshow: avanti e indietro a mano
+	Preview      bool // phones voice (preview)
+	Slideshow    bool // slideshow: manual forward and back
 }
 
 const prepWorkers = 3
@@ -52,55 +54,56 @@ type clipEntry struct {
 	clip   *engine.Clip
 	status CueStatus
 	err    error
-	// visualMissing: il file del visivo non si trova (la cue resta
-	// avviabile se ha l'audio, ma è segnalata come mancante).
+	// visualMissing: the visual's file cannot be found (the cue stays
+	// startable if it has audio, but is flagged as missing).
 	visualMissing bool
 }
 
 type prepJob struct {
 	cueID, key, path string
 	start, end       float64
-	silence          float64 // path == "": traccia silenziosa di questa durata
+	silence          float64 // path == "": silent track of this duration
 	gen              int
 	mixer            Mixer
 }
 
-// player collega cue e voci del motore. Tutti i metodi *Locked vanno chiamati
-// con c.mu bloccato.
+// player connects cues and engine voices. All *Locked methods must be called
+// with c.mu locked.
 type player struct {
 	c         *Core
 	mixer     Mixer
 	gen       int
 	stopWatch chan struct{}
-	// Lanci (vedi specs/04-cue-riproduzione.md#esclusività): un avvio da GO,
-	// avvio diretto o controllo esterno più le cue che fa partire per
-	// concatenazione. Le cue dello stesso lancio non si fermano tra loro.
-	launch    uint64                    // lancio in corso (0 = nessuno)
-	launchSeq uint64                    // ultimo lancio assegnato
-	launches  map[string]uint64         // cue attive → loro lancio
-	holds     map[string]engine.VoiceID // trigger "tieni premuto": voce partita alla pressione
+	// Launches (see specs/04-cues-and-playback.md#exclusivity): a start from GO,
+	// direct start or external control plus the cues it starts by
+	// chaining. Cues of the same launch do not stop each other.
+	launch    uint64                    // launch in progress (0 = none)
+	launchSeq uint64                    // last launch assigned
+	launches  map[string]uint64         // active cues → their launch
+	holds     map[string]engine.VoiceID // "hold" triggers: voice started on press
 
 	clips    map[string]*clipEntry
+	damaged  map[string]damage // damaged files (see damaged.go)
 	cueVoice map[string]engine.VoiceID
 	voiceCue map[engine.VoiceID]string
-	offset   map[engine.VoiceID]float64 // secondi del file all'inizio della clip della voce
+	offset   map[engine.VoiceID]float64 // file seconds at the start of the voice's clip
 	stopping map[string]bool
-	follows  map[engine.VoiceID]bool // voci concatenate che non hanno ancora avviato la successiva
+	follows  map[engine.VoiceID]bool // chained voices that have not yet started the next one
 
-	visualSeq map[string]uint64 // cue visive attive → ordine di avvio
+	visualSeq map[string]uint64 // active visual cues → start order
 	seq       uint64
-	// Slideshow (M11f): immagini lette all'avvio della voce, e numero di
-	// immagini della cartella all'ultima lettura (per l'interfaccia).
+	// Slideshow (M11f): images read when the voice starts, and number of
+	// images in the folder at the last read (for the interface).
 	slides     map[string][]string
 	slideCount map[string]int
-	noteOffs   map[engine.VoiceID]pendingNoteOff // Note Off delle cue MIDI in sospeso
-	slideShift map[string]float64                // spostamento dell'immagine a mano (con l'audio)
-	slideFade  map[string]slideFade              // cambio a mano in corso
-	now        func() time.Time                  // orologio delle dissolvenze a mano (finto nei test)
+	noteOffs   map[engine.VoiceID]pendingNoteOff // pending Note Offs of MIDI cues
+	slideShift map[string]float64                // manual image offset (with audio)
+	slideFade  map[string]slideFade              // manual change in progress
+	now        func() time.Time                  // clock of manual crossfades (fake in tests)
 
 	cache  *mediacache.Cache
 	tools  VideoTools
-	videos map[string]*videoAudio // file video → audio estratto
+	videos map[string]*videoAudio // video file → extracted audio
 	xsem   chan struct{}
 
 	waves *waveforms
@@ -114,6 +117,7 @@ func newPlayer(c *Core) *player {
 	p := &player{
 		c:          c,
 		clips:      map[string]*clipEntry{},
+		damaged:    map[string]damage{},
 		cueVoice:   map[string]engine.VoiceID{},
 		voiceCue:   map[engine.VoiceID]string{},
 		offset:     map[engine.VoiceID]float64{},
@@ -155,8 +159,8 @@ func (p *player) close() {
 	p.c.mu.Unlock()
 }
 
-// SetMixer collega il nucleo a un (nuovo) motore: le clip vanno rifatte alla
-// nuova frequenza e le voci del motore precedente non esistono più.
+// SetMixer connects the core to a (new) engine: clips must be redone at the
+// new sample rate and the voices of the previous engine no longer exist.
 func (c *Core) SetMixer(m Mixer) {
 	c.mu.Lock()
 	p := c.play
@@ -167,7 +171,7 @@ func (c *Core) SetMixer(m Mixer) {
 	}
 	p.stopWatch = make(chan struct{})
 	go p.watch(m, p.stopWatch)
-	p.flushAllNoteOffsLocked() // le voci del motore precedente non finiranno con un evento
+	p.flushAllNoteOffsLocked() // the voices of the previous engine will not end with an event
 	clear(p.cueVoice)
 	clear(p.voiceCue)
 	clear(p.offset)
@@ -184,9 +188,10 @@ func (c *Core) SetMixer(m Mixer) {
 	c.emit(Event{Kind: EvCueStatus})
 }
 
-// resetLocked prepara le cue di uno show appena caricato.
+// resetLocked prepares the cues of a just-loaded show.
 func (p *player) resetLocked() {
 	clear(p.clips)
+	clear(p.damaged) // new or reopened show: try again
 	clear(p.slideCount)
 	p.loud.resetLocked()
 	p.prepareAllLocked()
@@ -200,15 +205,15 @@ func (p *player) prepareAllLocked() {
 	}
 }
 
-// track descrive la traccia audio di una cue: un file (audio o estratto da
-// un video), oppure (immagini senza audio, video muti) un silenzio.
+// track describes a cue's audio track: a file (audio or extracted from
+// a video), or (images without audio, silent videos) silence.
 type track struct {
 	path    string
 	silence float64
 }
 
-// trackLocked restituisce la traccia della cue e se è disponibile
-// (StatusReady) o perché no.
+// trackLocked returns the cue's track and whether it is available
+// (StatusReady) or why not.
 func (p *player) trackLocked(q *show.Cue) (track, CueStatus, error) {
 	switch {
 	case q.HasAudioFile():
@@ -234,7 +239,7 @@ func (p *player) trackLocked(q *show.Cue) (track, CueStatus, error) {
 	case q.Kind() == show.KindVideo:
 		return p.videoTrackLocked(q)
 	}
-	return track{}, StatusError, fmt.Errorf("la cue %q non ha né audio né visivo", q.Name)
+	return track{}, StatusError, i18n.Errorf("err.cue_nothing", q.Name)
 }
 
 func clipKey(q *show.Cue, t track) string {
@@ -252,16 +257,16 @@ func (p *player) prepareClip(m Mixer, t track, start, end float64) (*engine.Clip
 	return m.PrepareFile(t.path, start, end)
 }
 
-// visualMissing dice se il visivo della cue non si trova.
+// visualMissing reports whether the cue's visual cannot be found.
 func visualMissing(q *show.Cue) bool {
-	if q.Visual == nil || q.Kind() == show.KindVideo { // il video è la traccia: StatusMissing
+	if q.Visual == nil || q.Kind() == show.KindVideo { // the video is the track: StatusMissing
 		return false
 	}
 	return !visualExists(q.Visual)
 }
 
-// visualExists dice se il file del visivo (la cartella, per uno slideshow)
-// esiste.
+// visualExists reports whether the visual's file (the folder, for a slideshow)
+// exists.
 func visualExists(v *show.Visual) bool {
 	if v.Kind == show.VisualSlideshow {
 		info, err := os.Stat(v.File)
@@ -271,9 +276,9 @@ func visualExists(v *show.Visual) bool {
 	return ok
 }
 
-// readSlidesLocked legge le immagini della cartella di uno slideshow e ne
-// aggiorna il conteggio: StatusMissing se la cartella non c'è, StatusError
-// se non contiene immagini.
+// readSlidesLocked reads the images of a slideshow's folder and
+// updates their count: StatusMissing if the folder is not there, StatusError
+// if it contains no images.
 func (p *player) readSlidesLocked(q *show.Cue) ([]string, CueStatus, error) {
 	slides, err := show.SlideshowImages(q.Visual.File)
 	if err != nil {
@@ -287,8 +292,8 @@ func (p *player) readSlidesLocked(q *show.Cue) ([]string, CueStatus, error) {
 	return slides, StatusReady, nil
 }
 
-// RefreshSlides rilegge la cartella di uno slideshow (es. quando lo si
-// seleziona), per mostrarne numero di immagini e durata aggiornati.
+// RefreshSlides rereads the folder of a slideshow (e.g. when it is
+// selected), to show an up-to-date image count and duration.
 func (c *Core) RefreshSlides(cueID string) {
 	c.mu.Lock()
 	q, _, _ := c.show.FindCue(cueID)
@@ -305,12 +310,12 @@ func (c *Core) RefreshSlides(cueID string) {
 	}
 }
 
-// prepareLocked mette in coda la preparazione della clip di una cue.
+// prepareLocked queues the preparation of a cue's clip.
 func (p *player) prepareLocked(q *show.Cue) {
 	t, st, err := p.trackLocked(q)
 	if st == StatusReady && q.Kind() == show.KindSlideshowAudio && visualExists(q.Visual) {
 		if _, sst, serr := p.readSlidesLocked(q); sst == StatusError {
-			st, err = sst, serr // cartella senza immagini: la cue non parte
+			st, err = sst, serr // folder without images: the cue does not start
 		}
 	}
 	if st != StatusReady {
@@ -327,20 +332,24 @@ func (p *player) prepareLocked(q *show.Cue) {
 			p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: vmiss}
 			return
 		}
-	} else if vmiss { // immagine senza audio: senza file non c'è niente da mostrare
+		if err := p.damagedLocked(t.path); err != nil { // a damaged file is not reread
+			p.clips[q.ID] = &clipEntry{key: key, status: StatusError, err: err, visualMissing: vmiss}
+			return
+		}
+	} else if vmiss { // image without audio: without the file there is nothing to show
 		p.clips[q.ID] = &clipEntry{key: key, status: StatusMissing, err: ErrMissingFile, visualMissing: true}
 		return
 	}
 	p.clips[q.ID] = &clipEntry{key: key, status: StatusPreparing, visualMissing: vmiss}
 	if p.mixer == nil {
-		return // verrà preparata da SetMixer
+		return // it will be prepared by SetMixer
 	}
 	job := prepJob{cueID: q.ID, key: key, path: t.path, silence: t.silence, start: q.Start, end: q.EndSeconds(),
 		gen: p.gen, mixer: p.mixer}
 	select {
 	case p.jobs <- job:
 	default:
-		p.clips[q.ID].status = StatusUnknown // coda piena: si prepara all'avvio
+		p.clips[q.ID].status = StatusUnknown // queue full: it is prepared at start
 	}
 }
 
@@ -350,33 +359,44 @@ func (p *player) worker() {
 		case <-p.quit:
 			return
 		case j := <-p.jobs:
-			clip, err := p.prepareClip(j.mixer, track{path: j.path, silence: j.silence}, j.start, j.end)
+			// With a timeout: a decoder stuck on a damaged file
+			// must not keep the worker busy forever.
+			clip, err, _ := withTimeout(prepareTimeout, func() (*engine.Clip, error) {
+				return p.prepareClip(j.mixer, track{path: j.path, silence: j.silence}, j.start, j.end)
+			}, nil)
 			p.c.mu.Lock()
 			e := p.clips[j.cueID]
 			if e == nil || e.key != j.key || j.gen != p.gen {
 				p.c.mu.Unlock()
 				continue
 			}
-			p.storeClipLocked(j.cueID, e, clip, err)
+			warn := p.storeClipLocked(j.cueID, e, clip, err)
 			p.c.mu.Unlock()
 			p.c.emit(Event{Kind: EvCueStatus})
+			if warn != "" {
+				p.c.emit(Event{Kind: EvWarning, Message: warn})
+			}
 		}
 	}
 }
 
-func (p *player) storeClipLocked(cueID string, e *clipEntry, clip *engine.Clip, err error) {
+// storeClipLocked saves the result of the preparation. If the file turns out
+// to be damaged it marks it and returns the warning to show (after
+// unlocking c.mu).
+func (p *player) storeClipLocked(cueID string, e *clipEntry, clip *engine.Clip, err error) (warn string) {
 	if err != nil {
 		e.status, e.err, e.clip = StatusError, err, nil
-		return
+		return p.markCueDamagedLocked(cueID, err)
 	}
 	e.status, e.err, e.clip = StatusReady, nil, clip
 	p.updateAnalysisLocked(cueID, clip)
 	if q, _, _ := p.c.show.FindCue(cueID); q != nil {
 		p.waves.requestLocked(q)
 	}
+	return ""
 }
 
-// updateAnalysisLocked aggiorna la cache dei dati del file nella cue.
+// updateAnalysisLocked updates the cache of the file data in the cue.
 func (p *player) updateAnalysisLocked(cueID string, clip *engine.Clip) {
 	q, _, _ := p.c.show.FindCue(cueID)
 	if q == nil || clip == nil {
@@ -389,9 +409,9 @@ func (p *player) updateAnalysisLocked(cueID string, clip *engine.Clip) {
 	case q.HasAudioFile():
 		stamp = *q.AudioFile
 	case q.Kind() == show.KindVideo:
-		stamp = q.Visual.File // l'audio estratto dipende dal video
+		stamp = q.Visual.File // the extracted audio depends on the video
 		if _, s := p.audioFileLocked(q); s == "" {
-			// Traccia silenziosa: la durata è quella del video.
+			// Silent track: the duration is that of the video.
 			if v := p.videos[stamp]; v != nil && v.entry != nil && v.entry.Duration > 0 {
 				dur = v.entry.Duration
 			}
@@ -405,7 +425,7 @@ func (p *player) updateAnalysisLocked(cueID string, clip *engine.Clip) {
 	}
 	a := q.Analysis
 	if a == nil || a.FileSize != size || a.FileMtime != mtime {
-		a = &show.Analysis{FileSize: size, FileMtime: mtime} // file cambiato: misure vecchie
+		a = &show.Analysis{FileSize: size, FileMtime: mtime} // file changed: stale measurements
 	}
 	a.Duration, a.SampleRate, a.Channels = dur, info.SampleRate, info.Channels
 	q.Analysis = a
@@ -416,7 +436,7 @@ func (p *player) forgetLocked(cueID string) {
 	delete(p.slideCount, cueID)
 }
 
-// ---------------------------------------------------------------- comandi
+// ---------------------------------------------------------------- commands
 
 func (p *player) toggleLocked(cueID string) error {
 	if _, ok := p.cueVoice[cueID]; ok {
@@ -451,7 +471,7 @@ func (p *player) startLocked(cueID string) error {
 	muted := false
 	switch st {
 	case StatusReady:
-	case StatusExtracting: // si parte con il video muto
+	case StatusExtracting: // start with the video muted
 		if t, err = p.mutedVideoTrackLocked(q); err != nil {
 			return err
 		}
@@ -479,21 +499,32 @@ func (p *player) startLocked(cueID string) error {
 		p.c.emit(Event{Kind: EvCueStatus})
 		return fmt.Errorf("%w: %s", ErrMissingFile, missing)
 	}
+	if err := p.damagedLocked(t.path); err != nil {
+		p.clips[cueID] = &clipEntry{key: key, status: StatusError, err: err, visualMissing: vmiss}
+		p.c.emit(Event{Kind: EvCueStatus})
+		return fmt.Errorf("%s: %w", q.Name, err)
+	}
 
 	e := p.clips[cueID]
 	if muted {
-		// La clip muta non si conserva: quando l'audio è pronto si usa quello.
+		// The muted clip is not kept: when the audio is ready that is used.
 		clip, err := p.prepareClip(p.mixer, t, q.Start, q.EndSeconds())
 		if err != nil {
 			return err
 		}
 		e = &clipEntry{key: key, clip: clip, status: StatusReady}
 	} else if e == nil || e.key != key || e.status != StatusReady {
-		// Non ancora pronta: si prepara adesso (qualche decina di ms).
-		e = &clipEntry{key: key, visualMissing: vmiss}
+		// Not ready yet: prepare it now (usually a few tens of ms).
+		e = &clipEntry{key: key, status: StatusPreparing, visualMissing: vmiss}
 		p.clips[cueID] = e
-		clip, err := p.prepareClip(p.mixer, t, q.Start, q.EndSeconds())
-		p.storeClipLocked(cueID, e, clip, err)
+		clip, err, ok := p.prepareNowLocked(cueID, e, t, q.Start, q.EndSeconds())
+		if !ok {
+			p.c.emit(Event{Kind: EvCueStatus})
+			return i18n.Errorf("err.slow_prepare", q.Name)
+		}
+		if warn := p.storeClipLocked(cueID, e, clip, err); warn != "" {
+			p.c.emit(Event{Kind: EvWarning, Message: warn})
+		}
 		p.c.emit(Event{Kind: EvCueStatus})
 		if err != nil {
 			return err
@@ -502,7 +533,7 @@ func (p *player) startLocked(cueID string) error {
 
 	params := voiceParams(q)
 	if q.SilentVisual() || q.IsMIDI() {
-		params.Loop = false // il silenzio di un'immagine dura quanto l'immagine
+		params.Loop = false // an image's silence lasts as long as the image
 	}
 	params.Marks = followMarks(q, e.clip, p.mixer.SampleRate())
 	noteOffMark := -1
@@ -532,8 +563,8 @@ func (p *player) startLocked(cueID string) error {
 		p.follows[vid] = true
 	}
 	if withNow {
-		// Parte insieme: nello stesso lancio, prima che il motore processi
-		// il prossimo blocco.
+		// Start together: in the same launch, before the engine processes
+		// the next block.
 		defer func() {
 			if warn := p.followNextLocked(q.ID); warn != "" {
 				p.c.emit(Event{Kind: EvWarning, Message: warn})
@@ -545,27 +576,27 @@ func (p *player) startLocked(cueID string) error {
 		if slides != nil {
 			p.slides[q.ID] = slides
 		}
-		delete(p.slideShift, q.ID) // un riavvio riparte dalla prima
+		delete(p.slideShift, q.ID) // a restart starts again from the first
 		delete(p.slideFade, q.ID)
 		if vmiss {
-			what := "immagine non trovata"
+			what := i18n.T("msg.image_missing")
 			if q.IsSlideshow() {
-				what = "cartella dello slideshow non trovata"
+				what = i18n.T("msg.slideshow_missing")
 			}
 			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: %s (%s)", q.Name, what, q.Visual.File)})
 		}
 		if muted {
-			p.c.emit(Event{Kind: EvWarning, Message: fmt.Sprintf("%s: audio del video ancora in estrazione, parte muto", q.Name)})
+			p.c.emit(Event{Kind: EvWarning, Message: i18n.T("msg.video_muted", q.Name)})
 		}
 	}
 	return nil
 }
 
-// exclusiveVictimsLocked restituisce le cue attive da fermare quando parte q
-// (vedi specs/04-cue-riproduzione.md#esclusività): tutte se q ferma le altre,
-// altrimenti quelle che si fermano quando ne parte un'altra. Si fermano con
-// il loro fade-out (e la loro concatenazione è annullata). Le cue dello
-// stesso lancio (concatenazione) sono escluse.
+// exclusiveVictimsLocked returns the active cues to stop when q starts
+// (see specs/04-cues-and-playback.md#exclusivity): all of them if q stops the others,
+// otherwise those that stop when another starts. They stop with
+// their fade-out (and their chaining is cancelled). Cues of the
+// same launch (chaining) are excluded.
 func (p *player) exclusiveVictimsLocked(q *show.Cue) []string {
 	var out []string
 	for id := range p.cueVoice {
@@ -597,8 +628,8 @@ func voiceParams(q *show.Cue) engine.VoiceParams {
 	}
 }
 
-// playLocked avvia una voce per la cue. offset è il punto del file da cui
-// parte la clip.
+// playLocked starts a voice for the cue. offset is the file point the clip
+// starts from.
 func (p *player) playLocked(q *show.Cue, clip *engine.Clip, offset float64, params engine.VoiceParams) (engine.VoiceID, error) {
 	vid, err := p.mixer.Start(clip, params)
 	if err != nil {
@@ -614,9 +645,9 @@ func (p *player) playLocked(q *show.Cue, clip *engine.Clip, offset float64, para
 
 func (p *player) stopCueLocked(cueID string) {
 	if vid, ok := p.cueVoice[cueID]; ok {
-		p.flushNoteOffLocked(vid) // il Note Off non aspetta la dissolvenza
+		p.flushNoteOffLocked(vid) // the Note Off does not wait for the fade
 		p.mixer.Stop(vid, -1)
-		delete(p.follows, vid) // uno stop manuale annulla la concatenazione
+		delete(p.follows, vid) // a manual stop cancels chaining
 		p.stopping[cueID] = true
 		p.c.emit(Event{Kind: EvPlayback})
 	}
@@ -631,9 +662,9 @@ func (p *player) cutCueLocked(cueID string) {
 	}
 }
 
-// seek sposta una cue in riproduzione. Il motore aspetta che il nuovo punto
-// sia pronto (pochi ms), quindi lo si chiama senza il lock del nucleo; il
-// visivo si riallinea da solo all'audio.
+// seek moves a playing cue. The engine waits for the new point
+// to be ready (a few ms), so it is called without the core lock; the
+// visual realigns to the audio by itself.
 func (p *player) seek(cueID string, pos float64) error {
 	p.c.mu.Lock()
 	m := p.mixer
@@ -651,7 +682,7 @@ func (p *player) seek(cueID string, pos float64) error {
 }
 
 func (p *player) stopAllLocked(cut bool) {
-	p.c.prev.stopAllLocked(cut) // stop tutto vale anche per la cuffia
+	p.c.prev.stopAllLocked(cut) // stop all applies to phones too
 	if p.mixer == nil {
 		p.c.emit(Event{Kind: EvPlayback})
 		return
@@ -663,19 +694,19 @@ func (p *player) stopAllLocked(cut bool) {
 	}
 	for id, vid := range p.cueVoice {
 		p.stopping[id] = true
-		p.flushNoteOffLocked(vid) // il Note Off non aspetta il fade di panico
+		p.flushNoteOffLocked(vid) // the Note Off does not wait for the panic fade
 	}
-	clear(p.follows) // il panico annulla sempre la concatenazione
+	clear(p.follows) // panic always cancels chaining
 	p.c.emit(Event{Kind: EvPlayback})
 }
 
-// stopKindLocked ferma, ognuna con il suo fade-out, le cue attive con un
-// visivo (visual) o solo audio, in sala e in cuffia. Le cue già in fade-out
-// non si toccano.
+// stopKindLocked stops, each with its own fade-out, the active cues with a
+// visual (visual) or audio only, in the room and in phones. Cues already fading out
+// are not touched.
 func (p *player) stopKindLocked(visual bool) {
 	match := func(id string) bool {
 		q, _, _ := p.c.show.FindCue(id)
-		return q != nil && !q.IsMIDI() && (q.Visual != nil) == visual // le cue MIDI non sono né l'una né l'altra cosa
+		return q != nil && !q.IsMIDI() && (q.Visual != nil) == visual // MIDI cues are neither one nor the other
 	}
 	for id := range p.cueVoice {
 		if !p.stopping[id] && match(id) {
@@ -691,7 +722,7 @@ func (p *player) stopKindLocked(visual bool) {
 	p.c.emit(Event{Kind: EvPlayback})
 }
 
-// ---------------------------------------------------------------- eventi del motore
+// ---------------------------------------------------------------- engine events
 
 func (p *player) watch(m Mixer, stop chan struct{}) {
 	events := m.Events()
@@ -708,7 +739,7 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 			var warn string
 			switch {
 			case ev.Kind == engine.EventMark && p.noteOffMark(ev.Voice, ev.Mark):
-				p.flushNoteOffLocked(ev.Voice) // Note Off prima della fine (traccia allungata da "with")
+				p.flushNoteOffLocked(ev.Voice) // Note Off before the end (track extended by "with")
 			case ev.Kind == engine.EventMark:
 				warn = p.followLocked(ev.Voice)
 			}
@@ -736,6 +767,11 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 							name = q.Name
 						}
 						warn = fmt.Sprintf("%s: %v", name, ev.Err)
+						// Interrupted by a damaged file or a blocked
+						// read: the file is marked, the cue does not restart.
+						if w := p.markCueDamagedLocked(cueID, ev.Err); w != "" {
+							warn = w
+						}
 					}
 				}
 			}
@@ -748,7 +784,7 @@ func (p *player) watch(m Mixer, stop chan struct{}) {
 	}
 }
 
-// ---------------------------------------------------------------- viste
+// ---------------------------------------------------------------- views
 
 func (p *player) live() []ActiveCue {
 	if p.mixer == nil {
@@ -758,7 +794,7 @@ func (p *player) live() []ActiveCue {
 	out := make([]ActiveCue, 0, len(voices))
 	for _, v := range voices {
 		cueID, ok := p.voiceCue[v.ID]
-		if !ok || p.cueVoice[cueID] != v.ID { // voce vecchia di una cue riavviata
+		if !ok || p.cueVoice[cueID] != v.ID { // old voice of a restarted cue
 			continue
 		}
 		q, col, _ := p.c.show.FindCue(cueID)
@@ -771,11 +807,11 @@ func (p *player) live() []ActiveCue {
 		}
 		length := v.Length
 		if q.ImageOnly() && q.Visual.ImageDuration == nil {
-			length = 0 // finché non viene fermata
+			length = 0 // until stopped
 		}
 		if q.SlideshowOnly() {
 			if _, ok := q.SlideshowDuration(len(p.slides[cueID])); !ok {
-				length = 0 // in loop: finché non viene fermato
+				length = 0 // looping: until stopped
 			}
 		}
 		out = append(out, ActiveCue{

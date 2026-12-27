@@ -14,7 +14,7 @@ import (
 
 const (
 	meterFloorDB   = -60.0
-	meterDecayDBs  = 20.0 // decadimento del picco, dB al secondo
+	meterDecayDBs  = 20.0 // peak decay, dB per second
 	meterClipHold  = 2 * time.Second
 	meterYellowDB  = -12.0
 	meterRedDB     = -3.0
@@ -22,9 +22,9 @@ const (
 	meterMinHeight = 10
 )
 
-// Meter è un indicatore di picco orizzontale con decadimento e indicatore di
-// clip (vedi specs/03-motore-audio.md#meter). Va aggiornato con Push dal
-// thread della UI.
+// Meter is a horizontal peak meter with decay and clip
+// indicator (see specs/03-audio-engine.md#meters). It must be updated with Push from the
+// UI thread.
 type Meter struct {
 	widget.BaseWidget
 
@@ -33,14 +33,14 @@ type Meter struct {
 	clipTill time.Time
 }
 
-// NewMeter crea un meter a riposo.
+// NewMeter creates a meter at rest.
 func NewMeter() *Meter {
 	m := &Meter{levelDB: meterFloorDB}
 	m.ExtendBaseWidget(m)
 	return m
 }
 
-// Push aggiunge una lettura di picco lineare. Da chiamare nel thread della UI.
+// Push adds a linear peak reading. To be called on the UI thread.
 func (m *Meter) Push(peak float64, now time.Time) {
 	db := dsp.LinearToDB(peak)
 	if !m.last.IsZero() {
@@ -74,7 +74,7 @@ func (m *Meter) barColor() color.Color {
 	}
 }
 
-// CreateRenderer implementa fyne.Widget.
+// CreateRenderer implements fyne.Widget.
 func (m *Meter) CreateRenderer() fyne.WidgetRenderer {
 	bg := canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
 	bar := canvas.NewRectangle(ColorPlaying)
@@ -102,7 +102,7 @@ func (r *meterRenderer) Layout(size fyne.Size) {
 func (r *meterRenderer) MinSize() fyne.Size { return fyne.NewSize(meterMinWidth, meterMinHeight) }
 
 func (r *meterRenderer) Refresh() {
-	r.bg.FillColor = theme.Color(theme.ColorNameInputBackground) // anche al cambio di tema
+	r.bg.FillColor = theme.Color(theme.ColorNameInputBackground) // on theme change too
 	r.bar.FillColor = r.m.barColor()
 	if time.Now().Before(r.m.clipTill) {
 		r.clip.FillColor = ColorError

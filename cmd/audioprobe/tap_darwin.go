@@ -11,8 +11,8 @@ package main
 #import <CoreAudio/AudioHardwareTapping.h>
 #include <unistd.h>
 
-// Cattura a valle: un process tap sul nostro processo, letto da un aggregate
-// device privato. Vede l'audio come lo riceve il sistema, dopo l'AUHAL.
+// Downstream capture: a process tap on our own process, read from a private
+// aggregate device. It sees the audio as the system receives it, after the AUHAL.
 
 #define TAP_MAX (48000 * 60)
 static float tapRec[TAP_MAX];
@@ -102,7 +102,7 @@ import (
 	"unsafe"
 )
 
-// tapEnabled attiva la cattura a valle (flag -tap).
+// tapEnabled enables downstream capture (-tap flag).
 var tapEnabled bool
 
 func tapBegin() {
@@ -110,11 +110,11 @@ func tapBegin() {
 		return
 	}
 	if r := C.tapStart(); r < 0 {
-		fmt.Printf("  tap: errore %d (permesso di registrazione audio negato?)\n", int(r))
+		fmt.Printf("  tap: error %d (audio recording permission denied?)\n", int(r))
 		tapEnabled = false
 		return
 	}
-	watchMark("cattura a valle avviata")
+	watchMark("downstream capture started")
 }
 
 func tapEnd() {
@@ -124,16 +124,16 @@ func tapEnd() {
 	C.tapStop()
 	x := unsafe.Slice((*float32)(unsafe.Pointer(C.tapData())), int(C.tapLen()))
 	rate := float64(C.tapGetRate())
-	fmt.Printf("  A VALLE: %d chiamate, %d canali, %.0f Hz, salti del tempo %d (campioni persi %d)\n",
+	fmt.Printf("  DOWNSTREAM: %d calls, %d channels, %.0f Hz, time jumps %d (samples lost %d)\n",
 		int(C.tapGetCalls()), int(C.tapGetChannels()), rate, int(C.tapGetGaps()), int(C.tapGetLost()))
 	analyzeDownstream(x, rate)
 }
 
-// analyzeDownstream cerca nel segnale catturato buchi di silenzio e
-// discontinuità (salti nella derivata seconda del seno a 440 Hz).
+// analyzeDownstream looks in the captured signal for silent gaps and
+// discontinuities (jumps in the second derivative of the 440 Hz sine).
 func analyzeDownstream(x []float32, rate float64) {
 	if len(x) < int(rate/10) || rate == 0 {
-		fmt.Printf("  A VALLE: troppo poco segnale (%d campioni)\n", len(x))
+		fmt.Printf("  DOWNSTREAM: too little signal (%d samples)\n", len(x))
 		return
 	}
 	var amp float64
@@ -141,16 +141,16 @@ func analyzeDownstream(x []float32, rate float64) {
 		amp = max(amp, math.Abs(float64(v)))
 	}
 	if amp < 1e-4 {
-		fmt.Printf("  A VALLE: solo silenzio (picco %.6f): il permesso di registrazione audio potrebbe mancare\n", amp)
+		fmt.Printf("  DOWNSTREAM: silence only (peak %.6f): the audio recording permission may be missing\n", amp)
 		return
 	}
-	// Si salta l'inizio (il suono parte prima o dopo la cattura).
+	// The start is skipped (the sound starts before or after the capture).
 	start := 0
 	for start < len(x) && math.Abs(float64(x[start])) < amp/2 {
 		start++
 	}
 	start += int(rate / 20)
-	x = x[:max(start, len(x)-int(rate/4))] // la fine contiene lo spegnimento
+	x = x[:max(start, len(x)-int(rate/4))] // the end contains the shutdown
 	limit := 1.5*amp*math.Pow(2*math.Pi*440/rate, 2) + 1e-4
 	var disc, silentRuns int
 	secs := len(x)/int(rate) + 1
@@ -165,7 +165,7 @@ func analyzeDownstream(x []float32, rate float64) {
 		if math.Abs(float64(x[i])) < amp/100 {
 			run++
 		} else {
-			if run > 8 { // un seno a 440 Hz non resta vicino a zero per più di pochi campioni
+			if run > 8 { // a 440 Hz sine does not stay near zero for more than a few samples
 				holeSec[(i-run)/int(rate)]++
 				holeMs[(i-run)/int(rate)] += float64(run) * 1000 / rate
 				silentRuns++
@@ -175,9 +175,9 @@ func analyzeDownstream(x []float32, rate float64) {
 	}
 	for k := range secs {
 		if discSec[k] > 0 || holeSec[k] > 0 {
-			fmt.Printf("  A VALLE secondo %2d: buchi %3d (%.0f ms di silenzio), campioni discontinui %d\n", k, holeSec[k], holeMs[k], discSec[k])
+			fmt.Printf("  DOWNSTREAM second %2d: gaps %3d (%.0f ms of silence), discontinuous samples %d\n", k, holeSec[k], holeMs[k], discSec[k])
 		}
 	}
-	fmt.Printf("  A VALLE: %.1f s analizzati, picco %.4f, discontinuità %d, buchi %d\n",
+	fmt.Printf("  DOWNSTREAM: %.1f s analyzed, peak %.4f, discontinuities %d, gaps %d\n",
 		float64(len(x)-start)/rate, amp, disc, silentRuns)
 }

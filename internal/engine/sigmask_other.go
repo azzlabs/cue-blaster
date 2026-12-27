@@ -2,5 +2,5 @@
 
 package engine
 
-// Su questi sistemi la prelazione asincrona non usa segnali.
+// On these systems asynchronous preemption does not use signals.
 func blockPreemptSignal() {}

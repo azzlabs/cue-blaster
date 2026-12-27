@@ -7,14 +7,14 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// Opzioni di libvlc_video_set_adjust_* (libvlc_video_adjust_option_t).
+// Options of libvlc_video_set_adjust_* (libvlc_video_adjust_option_t).
 const (
 	adjustEnable     = 0
 	adjustBrightness = 2
 )
 
-// vlc contiene le poche funzioni di libVLC 3 che servono al prototipo,
-// caricate a runtime con purego (nessun header, nessun cgo).
+// vlc holds the few libVLC 3 functions the prototype needs,
+// loaded at runtime with purego (no headers, no cgo).
 type vlc struct {
 	New            func(argc int32, argv uintptr) uintptr
 	Release        func(inst uintptr)
@@ -35,14 +35,14 @@ type vlc struct {
 	AdjustInt      func(mp uintptr, opt uint32, v int32)
 	AdjustFloat    func(mp uintptr, opt uint32, v float32)
 
-	// Specifiche per piattaforma: solo una è registrata.
+	// Platform-specific: only one is registered.
 	SetNSObject func(mp uintptr, view uintptr)
 	SetHWND     func(mp uintptr, hwnd uintptr)
 	SetXWindow  func(mp uintptr, xid uint32)
 }
 
-// loadVLC trova e carica libVLC. La cartella si può forzare con
-// CUEBLASTER_LIBVLC (vedi specs/08-video.md#motore-video-libvlc).
+// loadVLC finds and loads libVLC. The folder can be forced with
+// CUEBLASTER_LIBVLC (see specs/08-video.md#video-engine-libvlc).
 func loadVLC() (*vlc, string, error) {
 	handle, where, err := openLibVLC(os.Getenv("CUEBLASTER_LIBVLC"))
 	if err != nil {
@@ -52,7 +52,7 @@ func loadVLC() (*vlc, string, error) {
 	reg := func(fptr any, name string) (err error) {
 		defer func() {
 			if r := recover(); r != nil {
-				err = fmt.Errorf("simbolo %s: %v", name, r)
+				err = fmt.Errorf("symbol %s: %v", name, r)
 			}
 		}()
 		purego.RegisterLibFunc(fptr, handle, name)
@@ -90,7 +90,7 @@ func loadVLC() (*vlc, string, error) {
 	return v, where, nil
 }
 
-// player è un MediaPlayer libVLC legato a una finestra.
+// player is a libVLC MediaPlayer bound to a window.
 type player struct {
 	lib  *vlc
 	inst uintptr
@@ -107,13 +107,13 @@ func newPlayer(lib *vlc) (*player, error) {
 		lib.Release(inst)
 		return nil, fmt.Errorf("libvlc_media_player_new: %s", lib.Errmsg())
 	}
-	// Gli eventi di mouse e tastiera li gestisce la finestra Fyne.
+	// Mouse and keyboard events are handled by the Fyne window.
 	lib.SetMouseInput(mp, 0)
 	lib.SetKeyInput(mp, 0)
 	return &player{lib: lib, inst: inst, mp: mp}, nil
 }
 
-// load prepara un file (video o immagine), muto: l'audio lo suona il nostro motore.
+// load prepares a file (video or image), muted: the audio is played by our engine.
 func (p *player) load(path string, image bool) error {
 	m := p.lib.MediaNewPath(p.inst, path)
 	if m == 0 {
@@ -146,7 +146,7 @@ func (p *player) pause(on bool) {
 
 func (p *player) stop() { p.lib.PlayerStop(p.mp) }
 
-// setBrightness: 1 = normale, 0 = nero (filtro adjust di VLC).
+// setBrightness: 1 = normal, 0 = black (VLC adjust filter).
 func (p *player) setBrightness(b float32) {
 	p.lib.AdjustInt(p.mp, adjustEnable, 1)
 	p.lib.AdjustFloat(p.mp, adjustBrightness, b)

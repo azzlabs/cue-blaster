@@ -5,8 +5,8 @@ import (
 	"unsafe"
 )
 
-// fatalDialog mostra un messaggio di errore nativo: serve quando la finestra
-// di fyne non si può aprire, e un exe GUI non ha una console dove scrivere.
+// fatalDialog shows a native error message: it is needed when the fyne
+// window cannot open, and a GUI exe has no console to write to.
 func fatalDialog(title, msg string) {
 	t, err1 := syscall.UTF16PtrFromString(title)
 	m, err2 := syscall.UTF16PtrFromString(msg)

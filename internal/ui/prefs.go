@@ -7,23 +7,23 @@ import (
 	"github.com/azzlabs/cue-blaster/internal/show"
 )
 
-// Impostazioni dell'app (fyne.Preferences), vedi specs/05-interfaccia.md#impostazioni.
+// App settings (fyne.Preferences), see specs/05-interface.md#settings.
 const (
-	// Generale
-	PrefReopenLast   = "general.reopen_last"   // riapre l'ultimo show all'avvio
-	prefConfirmQuit  = "general.confirm_quit"  // conferma alla chiusura con cue attive
-	PrefStartInScene = "scene.start_locked"    // avvio in modalità scena
-	prefDoubleStop   = "scene.double_stop_cut" // stop tutto due volte = stop secco
+	// General
+	PrefReopenLast   = "general.reopen_last"   // reopen the last show at startup
+	prefConfirmQuit  = "general.confirm_quit"  // confirm on quit with active cues
+	PrefStartInScene = "scene.start_locked"    // start in show mode
+	prefDoubleStop   = "scene.double_stop_cut" // stop all twice = hard stop
 	prefDoubleWindow = "scene.double_stop_window"
-	prefBlinkSeconds = "scene.blink_seconds" // lampeggio del tempo rimanente (0 = no)
+	prefBlinkSeconds = "scene.blink_seconds" // remaining-time blinking (0 = no)
 
-	// Nuovi show (PrefDefaultTarget è in loudness.go)
+	// New shows (PrefDefaultTarget is in loudness.go)
 	prefShowPanicFade = "defaults.show.panic_fade"
 	prefShowFadeIn    = "defaults.show.fade_in"
 	prefShowFadeOut   = "defaults.show.fade_out"
 	prefShowLimiter   = "defaults.show.limiter"
 
-	// Nuove cue e finestre
+	// New cues and windows
 	prefCueVolume     = "defaults.cue.volume_db"
 	prefCueCurve      = "defaults.cue.fade_curve"
 	prefCueFadeAtEnd  = "defaults.cue.fade_out_at_end"
@@ -32,20 +32,20 @@ const (
 	prefCueOverlap    = "defaults.cue.follow_overlap"
 	prefCueStopOthers = "defaults.cue.stop_others"
 	prefCueStopOnOth  = "defaults.cue.stop_on_other_start"
-	prefCueImageDur   = "defaults.cue.image_duration" // ≤ 0 = finché non viene fermata
+	prefCueImageDur   = "defaults.cue.image_duration" // ≤ 0 = until stopped
 	prefCueVideoAudio = "defaults.cue.use_video_audio"
-	prefCueFit        = "defaults.cue.fit" // "" = quello della finestra
+	prefCueFit        = "defaults.cue.fit" // "" = the window's
 	prefOutputFit     = "defaults.output.fit"
 
-	// Aspetto
+	// Appearance
 	PrefThemeMode = "ui.theme"   // "dark", "light", "system"
 	PrefUIScale   = "ui.scale"   // 1 = 100%
-	prefKeys      = "ui.keys.v1" // scorciatoie rimappate (JSON)
+	prefKeys      = "ui.keys.v1" // remapped shortcuts (JSON)
 	defaultBlink  = 10.0         // s
 	defaultDouble = 1.0          // s
 )
 
-// LoadDefaults legge dalle preferenze i default per show, cue e finestre nuove.
+// LoadDefaults reads from the preferences the defaults for new shows, cues and windows.
 func LoadDefaults(p fyne.Preferences) core.Defaults {
 	f := core.FactoryDefaults()
 	d := core.Defaults{
@@ -78,8 +78,8 @@ func LoadDefaults(p fyne.Preferences) core.Defaults {
 	return d
 }
 
-// themeMode restituisce la modalità del tema: dark, light o system. Migra la
-// vecchia preferenza booleana del tema chiaro.
+// themeMode returns the theme mode: dark, light or system. It migrates the
+// old boolean light theme preference.
 func themeMode(p fyne.Preferences) string {
 	switch v := p.String(PrefThemeMode); v {
 	case "dark", "light", "system":

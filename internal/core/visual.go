@@ -7,58 +7,60 @@ import (
 
 	"github.com/azzlabs/cue-blaster/internal/engine"
 	"github.com/azzlabs/cue-blaster/internal/show"
+
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
-// Cue visive: modifiche e stato per le finestre di uscita (vedi
+// Visual cues: edits and state for the output windows (see
 // specs/08-video.md).
 
-// imageForever è la durata della traccia silenziosa di un'immagine senza
-// durata ("finché non viene fermata").
+// imageForever is the duration of the silent track of an image without a
+// duration ("until stopped").
 const imageForever = 24 * 3600.0
 
 func validateVisual(f CueFields) error {
 	bad := func(what string) error { return fmt.Errorf("%w: %s", ErrInvalid, what) }
 	if f.VisualFile != nil && show.VisualKindOf(*f.VisualFile) == "" {
-		return bad("il visivo deve essere un'immagine o un video")
+		return bad(i18n.T("err.visual_kind"))
 	}
 	if f.VisualFit != nil && *f.VisualFit != "" && !slices.Contains(show.Fits, *f.VisualFit) {
 		return bad("adattamento")
 	}
 	if d := f.ImageDuration; d != nil && !(*d > 0 && !math.IsInf(*d, 0)) {
-		return bad("la durata dell'immagine deve essere positiva")
+		return bad(i18n.T("err.image_duration"))
 	}
 	if err := validateFraming(f.VisualX, f.VisualY, f.VisualZoom); err != nil {
 		return err
 	}
 	if b := f.Brightness; b != nil && !(*b >= 0 && *b <= 1) {
-		return bad("la luminosità va da 0 a 100 %")
+		return bad(i18n.T("err.brightness"))
 	}
 	if f.SlideshowFolder != nil && *f.SlideshowFolder == "" {
-		return bad("manca la cartella dello slideshow")
+		return bad(i18n.T("err.slide_folder"))
 	}
 	if d := f.SlideDuration; d != nil && !(*d >= show.MinSlideDuration && !math.IsInf(*d, 0)) {
-		return bad(fmt.Sprintf("il tempo per immagine deve essere almeno %g s", show.MinSlideDuration))
+		return bad(i18n.T("err.slide_duration", show.MinSlideDuration))
 	}
 	if d := f.SlideCrossfade; d != nil && !(*d >= 0 && !math.IsInf(*d, 0)) {
-		return bad("la dissolvenza non può essere negativa")
+		return bad(i18n.T("err.crossfade"))
 	}
 	return nil
 }
 
-// validateFraming controlla i campi dell'inquadratura (nil = non cambia).
+// validateFraming checks the framing fields (nil = unchanged).
 func validateFraming(x, y, zoom *float64) error {
 	off := func(v *float64) bool { return v != nil && !(*v >= -show.MaxOffset && *v <= show.MaxOffset) }
 	if off(x) || off(y) {
-		return fmt.Errorf("%w: lo spostamento va da −100 a 100 %%", ErrInvalid)
+		return i18n.Errorf("err.framing_shift", ErrInvalid)
 	}
 	if zoom != nil && !(*zoom >= show.MinZoom && *zoom <= show.MaxZoom) {
-		return fmt.Errorf("%w: lo zoom va da %.0f a %.0f %%", ErrInvalid, show.MinZoom*100, show.MaxZoom*100)
+		return i18n.Errorf("err.framing_zoom", ErrInvalid, show.MinZoom*100, show.MaxZoom*100)
 	}
 	return nil
 }
 
-// editFraming applica i campi dell'inquadratura a base e restituisce la
-// nuova (sempre un valore nuovo: chi annulla tiene il puntatore vecchio).
+// editFraming applies the framing fields to base and returns the
+// new one (always a new value: whoever undoes keeps the old pointer).
 func editFraming(base show.Framing, x, y, zoom *float64) *show.Framing {
 	if x != nil {
 		base.X = *x
@@ -77,23 +79,23 @@ func (f CueFields) framingEdited() bool {
 	return f.VisualX != nil || f.VisualY != nil || f.VisualZoom != nil || f.ClearFraming
 }
 
-// visualMediaEdited dice se la modifica cambia i media o la durata della
-// traccia della cue (da ripreparare).
+// visualMediaEdited reports whether the edit changes the media or the duration of the
+// cue's track (to be prepared again).
 func (f CueFields) visualMediaEdited() bool {
 	return f.VisualFile != nil || f.ClearVisual || f.Visual != nil || f.ImageDuration != nil || f.ClearImageDuration ||
 		f.UseVideoAudio != nil || f.SlideshowFolder != nil || f.SlideDuration != nil || f.SlideLoop != nil
 }
 
-// slideEdited dice se la modifica tocca i tempi dello slideshow.
+// slideEdited reports whether the edit touches the slideshow timing.
 func (f CueFields) slideEdited() bool {
 	return f.SlideDuration != nil || f.SlideCrossfade != nil || f.SlideLoop != nil
 }
 
-// checkMedia controlla che dopo la modifica la cue abbia ancora almeno un
+// checkMedia checks that after the edit the cue still has at least one
 // media.
 func checkMedia(q *show.Cue, f CueFields) error {
 	if q.IsMIDI() {
-		return nil // vedi checkMIDI
+		return nil // see checkMIDI
 	}
 	audio := q.HasAudioFile()
 	if f.AudioFile != nil {
@@ -114,17 +116,17 @@ func checkMedia(q *show.Cue, f CueFields) error {
 		kind = f.Visual.Kind
 	}
 	if !audio && kind == "" {
-		return fmt.Errorf("%w: la cue deve avere almeno un file audio o un visivo", ErrInvalid)
+		return i18n.Errorf("err.cue_needs_media", ErrInvalid)
 	}
 	if audio && kind == show.VisualVideo {
-		return fmt.Errorf("%w: un video non può avere anche un file audio", ErrInvalid)
+		return i18n.Errorf("err.video_with_audio", ErrInvalid)
 	}
 	return nil
 }
 
-// applyVisual applica a q i campi del visivo e restituisce l'inverso.
-// framing è l'inquadratura effettiva prima della modifica (da cui partono i
-// singoli campi su una cue che non ne ha una propria).
+// applyVisual applies the visual fields to q and returns the inverse.
+// framing is the effective framing before the edit (which the
+// individual fields start from on a cue that has no framing of its own).
 func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing) {
 	if !f.visualMediaEdited() && f.VisualOutput == nil && f.VisualFit == nil && f.UseVideoAudio == nil &&
 		!f.framingEdited() && f.Brightness == nil && !f.slideEdited() {
@@ -158,7 +160,7 @@ func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing)
 	}
 	v := q.Visual
 	if v == nil {
-		return // output, fit e durata senza visivo: niente da fare
+		return // output, fit and duration without a visual: nothing to do
 	}
 	if f.VisualOutput != nil {
 		v.Output = nil
@@ -205,48 +207,48 @@ func applyVisual(q *show.Cue, f CueFields, inv *CueFields, framing show.Framing)
 	}
 	if f.UseVideoAudio != nil && *f.UseVideoAudio != v.UseVideoAudio {
 		v.UseVideoAudio = *f.UseVideoAudio
-		q.Analysis = nil // la traccia cambia: misure e forma d'onda vanno rifatte
+		q.Analysis = nil // the track changes: measurements and waveform must be redone
 	}
 	if f.VisualFile != nil && v.Kind == show.VisualVideo {
-		q.Analysis = nil // nuovo video, nuovo audio
+		q.Analysis = nil // new video, new audio
 	}
 }
 
-// ---------------------------------------------------------------- stato per le finestre
+// ---------------------------------------------------------------- state for the windows
 
-// VisualState è una cue visiva attiva, per chi disegna le finestre di uscita.
+// VisualState is an active visual cue, for whoever draws the output windows.
 type VisualState struct {
 	CueID    string
 	Name     string
 	OutputID string
 	Kind     string // show.VisualImage / show.VisualVideo / show.VisualSlideshow
-	// File è il file da mostrare: per uno slideshow l'immagine corrente, con
-	// la successiva in NextFile ("" se non ce n'è) e in Cross l'avanzamento
-	// della dissolvenza verso di lei (0…1, 0 = nessuna).
+	// File is the file to show: for a slideshow the current image, with
+	// the next one in NextFile ("" if there is none) and in Cross the progress
+	// of the crossfade toward it (0…1, 0 = none).
 	File     string
 	NextFile string
 	Cross    float64
 	Fit      string
-	// Envelope è la posizione nella dissolvenza della cue (0 nero, 1 pieno).
+	// Envelope is the position in the cue's fade (0 black, 1 full).
 	Envelope float64
-	FilePos  float64 // secondi nel file (per i video)
+	FilePos  float64 // seconds in the file (for videos)
 	Paused   bool
 	Stopping bool
 	FadeIn   float64
-	// Seq cresce a ogni avvio di una cue visiva: su una finestra vince la più
-	// recente. Lo sfondo della collezione ha Seq 0: perde sempre.
+	// Seq grows at every start of a visual cue: on a window the most
+	// recent wins. The collection background has Seq 0: it always loses.
 	Seq uint64
-	// Backdrop: è lo sfondo della collezione attiva (video in loop, non
-	// sincronizzato con l'audio).
+	// Backdrop: it is the background of the active collection (looping video, not
+	// synced to the audio).
 	Backdrop bool
-	// Framing è l'inquadratura effettiva, Brightness la luminosità massima
-	// (l'inviluppo lavora sotto).
+	// Framing is the effective framing, Brightness the maximum brightness
+	// (the envelope works below it).
 	Framing    show.Framing
 	Brightness float64
 }
 
-// Visuals restituisce le cue visive attive. Non consuma i meter: si può
-// chiamare spesso (60 Hz).
+// Visuals returns the active visual cues. It does not consume the meters: it can be
+// called often (60 Hz).
 func (c *Core) Visuals() []VisualState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -289,9 +291,9 @@ func (p *player) visualsLocked() []VisualState {
 	return out
 }
 
-// startVisualLocked registra l'avvio del visivo di una cue e ferma, con il
-// loro fade-out, le altre cue visive sulla stessa finestra: una finestra
-// mostra un solo visivo alla volta.
+// startVisualLocked records the start of a cue's visual and stops, with their
+// fade-out, the other visual cues on the same window: a window
+// shows one visual at a time.
 func (p *player) startVisualLocked(q *show.Cue) {
 	o := p.c.show.OutputOf(q)
 	if o == nil {
@@ -311,9 +313,9 @@ func (p *player) startVisualLocked(q *show.Cue) {
 	p.visualSeq[q.ID] = p.seq
 }
 
-// NextVisuals restituisce le cue video sotto il playhead delle collezioni
-// (pronte e non in riproduzione): le finestre libere le pre-caricano, così
-// il GO deve solo sbloccarle (vedi specs/08-video.md#sincronizzazione).
+// NextVisuals returns the video cues under the collections' playheads
+// (ready and not playing): free windows preload them, so
+// GO only has to unpause them (see specs/08-video.md#synchronization).
 func (c *Core) NextVisuals() []VisualState {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -344,8 +346,8 @@ func (c *Core) NextVisuals() []VisualState {
 	return out
 }
 
-// setCollectionBackgroundLocked imposta o toglie lo sfondo di una collezione;
-// se lo show non ha finestre di uscita crea la prima.
+// setCollectionBackgroundLocked sets or removes a collection's background;
+// if the show has no output windows it creates the first.
 func (c *Core) setCollectionBackgroundLocked(x SetCollectionBackground) error {
 	col, _ := c.show.Collection(x.ID)
 	if col == nil {
@@ -358,12 +360,12 @@ func (c *Core) setCollectionBackgroundLocked(x SetCollectionBackground) error {
 		return c.doLocked(opSetCollectionBackground{id: x.ID}, "")
 	}
 	if show.VisualKindOf(x.File) == "" {
-		return fmt.Errorf("%w: lo sfondo deve essere un'immagine o un video", ErrInvalid)
+		return i18n.Errorf("err.bg_kind", ErrInvalid)
 	}
 	bg := &show.CollectionBackground{File: x.File}
 	if x.Output != nil && *x.Output != "" {
 		if o, _ := c.show.VideoOutput(*x.Output); o == nil {
-			return fmt.Errorf("%w: finestra di uscita sconosciuta", ErrInvalid)
+			return i18n.Errorf("err.unknown_output", ErrInvalid)
 		}
 		id := *x.Output
 		bg.Output = &id
@@ -376,17 +378,17 @@ func (c *Core) setCollectionBackgroundLocked(x SetCollectionBackground) error {
 	return c.doLocked(g, "")
 }
 
-// Backdrop è lo sfondo di una collezione da mostrare su una finestra.
+// Backdrop is a collection background to show on a window.
 type Backdrop struct {
 	OutputID string
 	File     string
 	Kind     string // show.VisualImage / show.VisualVideo
 	Fit      string
-	Framing  show.Framing // quella predefinita della finestra
+	Framing  show.Framing // the window's default
 }
 
-// BackdropOf restituisce lo sfondo della collezione id (false se non ne ha o
-// se lo show non ha finestre di uscita).
+// BackdropOf returns the background of collection id (false if it has none or
+// if the show has no output windows).
 func (c *Core) BackdropOf(colID string) (Backdrop, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -394,7 +396,7 @@ func (c *Core) BackdropOf(colID string) (Backdrop, bool) {
 	if col == nil || col.Background == nil || col.Background.File == "" || len(c.show.Settings.VideoOutputs) == 0 {
 		return Backdrop{}, false
 	}
-	o := c.show.OutputOrFirst(col.Background.Output) // uno specchio vale il suo originale
+	o := c.show.OutputOrFirst(col.Background.Output) // a mirror counts as its original
 	fit := o.Fit
 	if fit == "" {
 		fit = show.FitContain

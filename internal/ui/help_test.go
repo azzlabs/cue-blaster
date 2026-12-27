@@ -1,40 +1,44 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/azzlabs/cue-blaster/docs"
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 )
 
 func TestHelpDocs(t *testing.T) {
 	docs := loadHelp()
 	if len(docs) < 6 || docs[0].file != "README.md" {
-		t.Fatalf("guide: %d, prima %q", len(docs), docs[0].file)
+		t.Fatalf("guides: %d, first %q", len(docs), docs[0].file)
 	}
 	for _, d := range docs {
-		if d.file == "compilazione.md" {
-			t.Fatal("la guida alla compilazione non va nell'app")
+		if d.file == "building.md" {
+			t.Fatal("the build guide does not go in the app")
 		}
 		if d.title == "" || strings.HasSuffix(d.title, ".md") {
-			t.Fatalf("%s senza titolo", d.file)
+			t.Fatalf("%s without a title", d.file)
 		}
 		for _, s := range d.sections {
-			if strings.Contains(s.text, "compilazione.md") {
-				t.Fatalf("%s rimanda ancora alla compilazione", d.file)
+			if strings.Contains(s.text, "building.md") {
+				t.Fatalf("%s still points to the build guide", d.file)
 			}
 		}
 	}
-	if docs[1].file != "installazione.md" {
-		t.Fatalf("ordine dell'indice: %s", docs[1].file)
+	if docs[1].file != "installation.md" {
+		t.Fatalf("index order: %s", docs[1].file)
 	}
-	if helpSlug("Preascolto in cuffia") != "preascolto-in-cuffia" || helpSlug("L'EQ grafico") != "leq-grafico" {
-		t.Fatal("ancore")
+	if helpSlug("Headphone preview") != "headphone-preview" || helpSlug("The cue's EQ") != "the-cues-eq" {
+		t.Fatal("anchors")
 	}
 }
 
-// TestHelpLinks controlla che i link interni delle guide portino a una guida
-// e a un paragrafo che esistono.
+// TestHelpLinks checks that the internal links of the guides lead to a guide
+// and a section that exist.
 func TestHelpLinks(t *testing.T) {
 	h := &helpWindow{docs: loadHelp()}
 	for _, d := range h.docs {
@@ -49,12 +53,12 @@ func TestHelpLinks(t *testing.T) {
 					file = d.file
 				}
 				if !h.has(file) {
-					t.Errorf("%s: link a %q, guida inesistente", d.file, target)
+					t.Errorf("%s: link to %q, nonexistent guide", d.file, target)
 					continue
 				}
 				if slug != "" {
 					if _, sec := h.node(file + "#" + slug); sec == nil {
-						t.Errorf("%s: link a %q, paragrafo inesistente", d.file, target)
+						t.Errorf("%s: link to %q, nonexistent section", d.file, target)
 					}
 				}
 			}
@@ -64,7 +68,7 @@ func TestHelpLinks(t *testing.T) {
 
 func TestHelpFixLinks(t *testing.T) {
 	h := &helpWindow{docs: loadHelp()}
-	rt := widget.NewRichTextFromMarkdown("Vedi [uso](uso-in-scena.md#preascolto-in-cuffia), le [specifiche](../specs/README.md) e [Fyne](https://fyne.io).\n\n- [Impostazioni](impostazioni.md)")
+	rt := widget.NewRichTextFromMarkdown("See [stage](on-stage.md#headphone-preview), the [specifications](../specs/README.md) and [Fyne](https://fyne.io).\n\n- [Settings](settings.md)")
 	segs := h.fixLinks("README.md", rt.Segments)
 	var links, texts []string
 	var walk func([]widget.RichTextSegment)
@@ -73,9 +77,9 @@ func TestHelpFixLinks(t *testing.T) {
 			switch x := s.(type) {
 			case *widget.HyperlinkSegment:
 				if x.OnTapped != nil {
-					links = append(links, "interno:"+x.Text)
+					links = append(links, "internal:"+x.Text)
 				} else {
-					links = append(links, "esterno:"+x.Text)
+					links = append(links, "external:"+x.Text)
 				}
 			case *widget.TextSegment:
 				texts = append(texts, x.Text)
@@ -88,10 +92,52 @@ func TestHelpFixLinks(t *testing.T) {
 	}
 	walk(segs)
 	got := strings.Join(links, ",")
-	if got != "interno:uso,esterno:Fyne,interno:Impostazioni" {
+	if got != "internal:stage,external:Fyne,internal:Settings" {
 		t.Fatalf("link: %s", got)
 	}
-	if !strings.Contains(strings.Join(texts, "|"), "specifiche") {
-		t.Fatal("il link alle specifiche diventa testo")
+	if !strings.Contains(strings.Join(texts, "|"), "specifications") {
+		t.Fatal("the link to the specifications becomes text")
+	}
+}
+
+// The guides exist in every app language, with the index first, without the
+// build guide and with internal links leading to existing guides and
+// sections (anchors depend on the headings, which differ per language).
+func TestHelpAllLanguages(t *testing.T) {
+	defer i18n.SetLanguage("en")
+	for _, l := range i18n.Languages {
+		if err := i18n.SetLanguage(l.Code); err != nil {
+			t.Fatal(err)
+		}
+		h := &helpWindow{docs: loadHelp()}
+		if len(h.docs) < 7 || h.docs[0].file != "README.md" {
+			t.Fatalf("%s: %d guides, first %q", l.Code, len(h.docs), h.docs[0].file)
+		}
+		for _, d := range h.docs {
+			if slices.Contains(docs.Excluded, d.file) {
+				t.Errorf("%s: %s must not be in the app", l.Code, d.file)
+			}
+			for _, s := range d.sections {
+				for _, m := range helpLinkRe.FindAllStringSubmatch(s.text, -1) {
+					target := m[2]
+					if strings.Contains(target, "://") || strings.HasPrefix(target, "../") {
+						continue
+					}
+					file, slug, _ := strings.Cut(target, "#")
+					if file == "" {
+						file = d.file
+					}
+					if !h.has(file) {
+						t.Errorf("%s/%s: link to %q, nonexistent guide", l.Code, d.file, target)
+						continue
+					}
+					if slug != "" {
+						if _, sec := h.node(file + "#" + slug); sec == nil {
+							t.Errorf("%s/%s: link to %q, nonexistent section", l.Code, d.file, target)
+						}
+					}
+				}
+			}
+		}
 	}
 }

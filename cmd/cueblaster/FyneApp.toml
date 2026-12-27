@@ -1,6 +1,6 @@
-# Version e Build qui sono solo valori di riserva: scripts/package.sh passa a
-# fyne quelli di scripts/version.sh (file VERSION + commit) e rimette questo
-# file com'era dopo il pacchetto. Non serve aggiornarli né committarli.
+# Version and Build here are only fallback values: scripts/package.sh passes
+# fyne those from scripts/version.sh (VERSION file + commits) and restores this
+# file as it was after packaging. They do not need to be updated or committed.
 Website = "https://github.com/azzlabs/cue-blaster"
 
 [Details]
@@ -13,5 +13,5 @@ Build = 21
 [LinuxAndBSD]
 GenericName = "Cue launcher"
 Categories = ["AudioVideo", "Audio"]
-Comment = "Riproduttore di cue audio per spettacoli ed eventi"
-Keywords = ["cue", "teatro", "audio", "show"]
+Comment = "Audio cue player for shows and events"
+Keywords = ["cue", "theatre", "audio", "show"]

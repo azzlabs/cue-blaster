@@ -7,30 +7,32 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/azzlabs/cue-blaster/internal/i18n"
 	"github.com/azzlabs/cue-blaster/internal/web"
 )
 
-// Interfaccia web (vedi specs/09-rete.md#interfaccia-web-m11h).
+// Web interface (see specs/09-network.md#web-interface-m11h).
 
-// Preferenze dell'interfaccia web.
+// Web interface preferences.
 const (
 	prefWebEnabled  = "web.enabled"
-	prefWebHTTP     = "web.http"      // senza cifratura
-	prefWebPort     = "web.port"      // porta HTTPS
-	prefWebHTTPPort = "web.http_port" // porta HTTP
+	prefWebHTTP     = "web.http"      // without encryption
+	prefWebPort     = "web.port"      // HTTPS port
+	prefWebHTTPPort = "web.http_port" // HTTP port
 	prefWebPIN      = "web.pin"
-	prefWebVolume   = "web.volume" // il web può cambiare il volume master
+	prefWebVolume   = "web.volume" // the web can change the master volume
 	prefWebSessions = "web.sessions"
 )
 
-// webCtl tiene il server web e il suo indicatore nella barra di stato.
+// webCtl holds the web server and its indicator in the status bar.
 type webCtl struct {
-	m     *MainWindow
-	s     *web.Server
-	label *tapLabel
+	m        *MainWindow
+	s        *web.Server
+	label    *tapLabel
+	lastMenu string // last menuStatus shown in the menu
 }
 
-// webStore salva le sessioni nelle preferenze (solo gli hash dei token).
+// webStore saves the sessions in the preferences (token hashes only).
 type webStore struct{ p fyne.Preferences }
 
 func (w webStore) LoadSessions() map[string]int64 {
@@ -44,8 +46,8 @@ func (w webStore) SaveSessions(s map[string]int64) {
 	w.p.SetString(prefWebSessions, string(data))
 }
 
-// webHost: come il controllo esterno, le azioni passano dalle scorciatoie
-// (il doppio "stop tutto" vale anche dal web).
+// webHost: as for external control, actions go through the shortcuts
+// (the double "stop all" works from the web too).
 func (m *MainWindow) startWeb() {
 	p := m.app.Preferences()
 	if p.String(prefWebPIN) == "" {
@@ -60,7 +62,7 @@ func (m *MainWindow) startWeb() {
 	w.apply()
 }
 
-// webPort è la porta della modalità scelta (HTTPS o HTTP).
+// webPort is the port of the chosen mode (HTTPS or HTTP).
 func (m *MainWindow) webPort() int {
 	p := m.app.Preferences()
 	if p.BoolWithFallback(prefWebHTTP, false) {
@@ -69,7 +71,7 @@ func (m *MainWindow) webPort() int {
 	return p.IntWithFallback(prefWebPort, web.DefaultPort)
 }
 
-// apply riallinea il server alle preferenze.
+// apply realigns the server with the preferences.
 func (w *webCtl) apply() {
 	p := w.m.app.Preferences()
 	dir := ""
@@ -89,8 +91,13 @@ func (w *webCtl) apply() {
 	w.update()
 }
 
-// update aggiorna l'indicatore (WEB n, rosso se il server non è partito).
+// update updates the indicator (WEB n, red if the server did not start) and,
+// if the state changed (connected clients, error), the menu item.
 func (w *webCtl) update() {
+	if st := w.menuStatus(); st != w.lastMenu {
+		w.lastMenu = st
+		w.m.refreshMenu()
+	}
 	if !w.label.Visible() {
 		return
 	}
@@ -107,16 +114,45 @@ func (w *webCtl) update() {
 	}
 }
 
-// regeneratePIN cambia il PIN e chiude le sessioni.
-func (w *webCtl) regeneratePIN() {
-	w.m.app.Preferences().SetString(prefWebPIN, web.NewPIN())
+// regeneratePIN changes the PIN to a random one and closes the sessions.
+func (w *webCtl) regeneratePIN() { w.setPIN(web.NewPIN()) }
+
+// setPIN changes the PIN (already checked with web.ValidPIN) and closes the
+// sessions. It stays saved in the preferences, the same from one session to the next.
+func (w *webCtl) setPIN(pin string) {
+	w.m.app.Preferences().SetString(prefWebPIN, pin)
 	w.apply()
 	w.s.RevokeSessions()
+	w.m.refreshMenu() // the status item shows the PIN
+}
+
+// toggle starts or stops the server (Tools menu).
+func (w *webCtl) toggle() {
+	p := w.m.app.Preferences()
+	p.SetBool(prefWebEnabled, !p.BoolWithFallback(prefWebEnabled, false))
+	w.apply()
+	w.m.refreshMenu()
+}
+
+// menuStatus is the text of the status item in the Tools menu, empty if the
+// server is off (the item disappears).
+func (w *webCtl) menuStatus() string {
+	p := w.m.app.Preferences()
+	if !p.BoolWithFallback(prefWebEnabled, false) {
+		return ""
+	}
+	if w.s.Err() != nil {
+		return i18n.T("menu.tools.web_status_error")
+	}
+	if !w.s.Running() {
+		return ""
+	}
+	return i18n.T("menu.tools.web_status", p.String(prefWebPIN), w.s.Clients())
 }
 
 func (w *webCtl) close() { w.s.Close() }
 
-// tapLabel è un'etichetta cliccabile (indicatori della barra di stato).
+// tapLabel is a clickable label (status bar indicators).
 type tapLabel struct {
 	widget.Label
 	onTap func()

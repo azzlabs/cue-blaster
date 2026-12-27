@@ -2,6 +2,6 @@
 
 package main
 
-// fatalDialog: fuori da Windows il messaggio resta nel log (stderr è visibile
-// da terminale e nei log di sistema).
+// fatalDialog: outside Windows the message stays in the log (stderr is visible
+// from a terminal and in the system logs).
 func fatalDialog(title, msg string) {}
