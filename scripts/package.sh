@@ -237,10 +237,13 @@ Linux)
 	info "binary: ${bin#"$work/tar/"} ($(size "$bin"))"
 	cp "$bin" "$appdir/usr/bin/cueblaster"
 	# LICENSE and the third-party notices in the tarball (next to Makefile and
-	# usr/) and in the AppImage.
-	cp "$license" "$work/tar/LICENSE"
-	cp "$notices" "$work/tar/THIRD-PARTY-NOTICES.txt"
-	tar -cJf "$out" -C "$work/tar" Makefile usr LICENSE THIRD-PARTY-NOTICES.txt
+	# usr/, which newer fyne versions put in a cueblaster/ folder) and in the
+	# AppImage.
+	makefile=$(find "$work/tar" -maxdepth 2 -type f -name Makefile | head -n1)
+	top=$(dirname "${makefile:-$work/tar/Makefile}")
+	cp "$license" "$top/LICENSE"
+	cp "$notices" "$top/THIRD-PARTY-NOTICES.txt"
+	(cd "$work/tar" && tar -cJf "$out" -- *)
 	info "$out repacked with LICENSE and THIRD-PARTY-NOTICES.txt ($(size "$out"))"
 	mkdir -p "$appdir/usr/share/licenses/cueblaster"
 	cp "$license" "$appdir/usr/share/licenses/cueblaster/LICENSE"

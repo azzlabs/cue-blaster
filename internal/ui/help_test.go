@@ -104,7 +104,7 @@ func TestHelpFixLinks(t *testing.T) {
 // build guide and with internal links leading to existing guides and
 // sections (anchors depend on the headings, which differ per language).
 func TestHelpAllLanguages(t *testing.T) {
-	defer i18n.SetLanguage("en")
+	defer func() { _ = i18n.SetLanguage("en") }()
 	for _, l := range i18n.Languages {
 		if err := i18n.SetLanguage(l.Code); err != nil {
 			t.Fatal(err)

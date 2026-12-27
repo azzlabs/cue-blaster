@@ -272,10 +272,10 @@ func (s *beepSource) Read(dst []float32) (n int, err error) {
 	}
 	if !ok || n < frames {
 		if err := s.stream.Err(); err != nil {
-			return n, fmt.Errorf("%w: %v", ErrCorrupt, err)
+			return n, fmt.Errorf("%w: %w", ErrCorrupt, err)
 		}
 		if err := s.dec.Err(); err != nil {
-			return n, fmt.Errorf("%w: %v", ErrCorrupt, err)
+			return n, fmt.Errorf("%w: %w", ErrCorrupt, err)
 		}
 		return n, io.EOF
 	}
