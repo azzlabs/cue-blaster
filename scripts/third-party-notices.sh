@@ -32,7 +32,7 @@ rule() { printf '%s\n' "========================================================
 # Module folder → folders of its compiled packages, for every system.
 pkgs=$(for os in darwin linux windows; do
 	GOOS=$os CGO_ENABLED=1 go list -deps -f '{{if .Module}}{{if not .Module.Main}}{{.Module.Path}}|{{.Dir}}{{end}}{{end}}' ./cmd/cueblaster
-done | LC_ALL=C sort -u)
+done | tr '\\' '/' | LC_ALL=C sort -u) # Windows: go prints C:\…\… paths
 modules=$(cut -d'|' -f1 <<<"$pkgs" | LC_ALL=C sort -u)
 
 # The Go license: in GOROOT, or one folder up (Homebrew).
@@ -64,7 +64,7 @@ generate() {
 	echo
 
 	for m in $modules; do
-		read -r version dir < <(go list -m -f '{{.Version}} {{.Dir}}' "$m")
+		read -r version dir < <(go list -m -f '{{.Version}} {{.Dir}}' "$m" | tr '\\' '/')
 		rule
 		echo "$m $version"
 		rule
@@ -114,7 +114,8 @@ generate() {
 }
 
 if [[ "${1:-}" == "--check" ]]; then
-	if ! diff -q <(generate) "$out" >/dev/null 2>&1; then
+	# CRs ignored: a Windows checkout (core.autocrlf) may turn LF into CRLF.
+	if ! diff -q <(generate) <(tr -d '\r' <"$out") >/dev/null 2>&1; then
 		echo "THIRD-PARTY-NOTICES.txt is out of date: run scripts/third-party-notices.sh" >&2
 		exit 1
 	fi

@@ -128,7 +128,7 @@ func TestResolve(t *testing.T) {
 // Sentinel errors are translated when they are read.
 func TestErrorFollowsLanguage(t *testing.T) {
 	e := NewError("dialog.cancel")
-	defer SetLanguage("en")
+	defer func() { _ = SetLanguage("en") }()
 	if e.Error() != "Cancel" {
 		t.Fatalf("en: %q", e.Error())
 	}
