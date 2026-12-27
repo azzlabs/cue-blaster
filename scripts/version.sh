@@ -17,7 +17,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 base=$(tr -d ' \t\r\n' <"$root/VERSION")
 if [[ ! "$base" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-	echo "VERSION non valida: '$base' (serve major.minor.patch, es. 1.3.0)" >&2
+	echo "invalid VERSION: '$base' (major.minor.patch required, e.g. 1.3.0)" >&2
 	exit 1
 fi
 major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
@@ -28,7 +28,7 @@ g() { git -C "$root" "$@"; }
 # UCRT64 shell without the Windows PATH): stop, otherwise patch and
 # build would be wrong without anyone noticing.
 if [[ -e "$root/.git" ]] && ! command -v git >/dev/null; then
-	echo "git non trovato: serve per calcolare la versione (MSYS2: pacman -S git, oppure MSYS2_PATH_TYPE=inherit)" >&2
+	echo "git not found: it is needed to compute the version (MSYS2: pacman -S git, or MSYS2_PATH_TYPE=inherit)" >&2
 	exit 1
 fi
 
@@ -36,7 +36,7 @@ ingit=false
 if g rev-parse --verify -q HEAD >/dev/null 2>&1; then
 	ingit=true
 	if [[ "$(g rev-parse --is-shallow-repository)" == true ]]; then
-		echo "clone superficiale: serve la storia completa (git fetch --unshallow, in CI fetch-depth: 0)" >&2
+		echo "shallow clone: the full history is needed (git fetch --unshallow, in CI fetch-depth: 0)" >&2
 		exit 1
 	fi
 fi

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versione (x.y.z); vuoto = calcolata da VERSION e dai commit"
+        description: "Version (x.y.z); empty = computed from VERSION and the commits"
         required: false
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Dipendenze di sistema (Linux)
+      - name: System dependencies (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -47,24 +47,24 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: Strumento fyne
+      - name: fyne tool
         run: go install fyne.io/tools/cmd/fyne@v1.7.5
 
       # Version and build from scripts/version.sh: they depend only on the commit,
       # so they are the same in the three jobs. A tag or the input override them.
-      - name: Versione
+      - name: Version
         run: |
           auto=$(scripts/version.sh)
           v="${{ github.event.inputs.version }}"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             v="${GITHUB_REF_NAME#v}"
             if [[ "$v" != "$auto" ]]; then
-              echo "::warning::il tag dice $v, VERSION e i commit danno $auto"
+              echo "::warning::the tag says $v, VERSION and the commits give $auto"
             fi
           fi
           echo "VERSION=${v:-$auto}" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$(scripts/version.sh --build)" >> "$GITHUB_ENV"
-          echo "versione ${v:-$auto}, build $(scripts/version.sh --build)"
+          echo "version ${v:-$auto}, build $(scripts/version.sh --build)"
 
       # libVLC with the required plugins (scripts/vlc-plugins.txt) inside the
       # package; on Linux the system one is used.
@@ -72,7 +72,7 @@ jobs:
         if: runner.os != 'Linux'
         run: echo "VLC_DIR=$(scripts/fetch-vlc.sh "$RUNNER_TEMP/vlc")" >> "$GITHUB_ENV"
 
-      - name: Pacchetto
+      - name: Package
         run: scripts/package.sh
 
       - uses: actions/upload-artifact@v7
@@ -91,7 +91,7 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Release GitHub
+      - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

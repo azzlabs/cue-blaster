@@ -26,8 +26,8 @@ set -euo pipefail
 start=$SECONDS
 step() { printf '\n==> [%3ds] %s\n' "$((SECONDS - start))" "$*"; }
 info() { printf '    %s\n' "$*"; }
-warn() { printf '    attenzione: %s\n' "$*" >&2; }
-trap 'echo "errore alla riga $LINENO (exit $?): $BASH_COMMAND" >&2' ERR
+warn() { printf '    warning: %s\n' "$*" >&2; }
+trap 'echo "error at line $LINENO (exit $?): $BASH_COMMAND" >&2' ERR
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 src="$root/cmd/cueblaster"
@@ -42,24 +42,24 @@ if [[ -z "$version" ]]; then
 	version=$("$root/scripts/version.sh")
 fi
 if [[ ! "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-	echo "versione non valida: '$version' (serve x.y.z, es. scripts/package.sh 1.2.0)" >&2
+	echo "invalid version: '$version' (x.y.z required, e.g. scripts/package.sh 1.2.0)" >&2
 	exit 1
 fi
 build=${BUILD_NUMBER:-$("$root/scripts/version.sh" --build)}
 
 fyne_bin=$(command -v fyne || echo "$(go env GOPATH)/bin/fyne")
 if [[ ! -x "$fyne_bin" && ! -x "$fyne_bin.exe" ]]; then
-	echo "comando fyne non trovato: go install fyne.io/tools/cmd/fyne@v1.7.5" >&2
+	echo "fyne command not found: go install fyne.io/tools/cmd/fyne@v1.7.5" >&2
 	exit 1
 fi
 
-step "Configurazione"
-info "sistema:    $(uname -s) $(uname -m)"
-info "versione:   $version (build $build)"
-info "sorgenti:   $src"
-info "uscita:     $dist"
+step "Configuration"
+info "system:     $(uname -s) $(uname -m)"
+info "version:    $version (build $build)"
+info "sources:    $src"
+info "output:     $dist"
 info "fyne:       $fyne_bin"
-info "go:         $(go version 2>/dev/null || echo 'non trovato')"
+info "go:         $(go version 2>/dev/null || echo 'not found')"
 
 work=$(mktemp -d)
 # fyne package rewrites FyneApp.toml (increments Build): it is restored as it was,
@@ -77,23 +77,23 @@ if [[ -z "${NO_VLC:-}" ]]; then
 		vlc_dir=/Applications/VLC.app/Contents/MacOS
 	fi
 	if [[ -z "$vlc_dir" && "$(uname -s)" != Linux ]]; then
-		warn "VLC non trovata (VLC_DIR), pacchetto senza video"
+		warn "VLC not found (VLC_DIR), package without video"
 	fi
 fi
 if [[ -n "${NO_VLC:-}" ]]; then
-	info "libVLC:     esclusa (NO_VLC=1)"
+	info "libVLC:     excluded (NO_VLC=1)"
 elif [[ -n "$vlc_dir" ]]; then
 	info "libVLC:     $vlc_dir"
 elif [[ "$(uname -s)" == Linux ]]; then
-	info "libVLC:     quella del sistema (non inclusa)"
+	info "libVLC:     the system one (not included)"
 fi
-info "temporanei: $work"
+info "temporary:  $work"
 
 package() { # $1 = system for fyne
-	step "Compilazione e pacchetto con fyne ($1)"
+	step "Build and package with fyne ($1)"
 	(cd "$work" && "$fyne_bin" package --os "$1" --src "$src" --release \
 		--app-version "$version" --app-build "$build")
-	info "prodotto: $(cd "$work" && ls -d -- * | tr '\n' ' ')"
+	info "product: $(cd "$work" && ls -d -- * | tr '\n' ' ')"
 }
 
 # size FILE: readable size (du is available everywhere, macOS too).
@@ -103,30 +103,30 @@ case "$(uname -s)" in
 Darwin)
 	package darwin
 	app="$work/$name.app"
-	step "Info.plist: categoria musica"
+	step "Info.plist: music category"
 	plutil -replace LSApplicationCategoryType -string public.app-category.music "$app/Contents/Info.plist"
-	info "architetture del binario: $(lipo -archs "$app/Contents/MacOS/"* 2>/dev/null || echo '?')"
+	info "binary architectures: $(lipo -archs "$app/Contents/MacOS/"* 2>/dev/null || echo '?')"
 	if [[ -n "$vlc_dir" ]]; then
 		fw="$app/Contents/Frameworks"
-		step "libVLC in Contents/Frameworks (da $vlc_dir)"
+		step "libVLC in Contents/Frameworks (from $vlc_dir)"
 		"$root/scripts/bundle-vlc.sh" "$vlc_dir" "$fw"
 		archs=$(lipo -archs "$fw/libvlc.dylib")
-		info "architetture di libVLC: $archs"
-		info "plugin: $(find "$fw" -name '*.dylib' | wc -l | tr -d ' ') librerie, $(du -sh "$fw" | cut -f1)"
+		info "libVLC architectures: $archs"
+		info "plugin: $(find "$fw" -name '*.dylib' | wc -l | tr -d ' ') libraries, $(du -sh "$fw" | cut -f1)"
 		if [[ "$archs" != *x86_64* || "$archs" != *arm64* ]]; then
-			warn "libVLC solo $archs (per l'universale: VLC_DIR=\$(scripts/fetch-vlc.sh <dir>))"
+			warn "libVLC $archs only (for the universal one: VLC_DIR=\$(scripts/fetch-vlc.sh <dir>))"
 		fi
 		# Every library must be signed: on Apple Silicon unsigned code does not load.
-		step "Firma ad-hoc delle librerie"
+		step "Ad-hoc signing of the libraries"
 		find "$fw" -name '*.dylib' -print0 | xargs -0 codesign --force --sign - 2>/dev/null
 	fi
 	# Ad-hoc signature of the whole bundle: without it, macOS reports the app as damaged.
-	step "Firma ad-hoc e verifica del bundle"
+	step "Ad-hoc signing and verification of the bundle"
 	codesign --force --deep --sign - "$app"
 	codesign --verify --deep --strict "$app"
-	info "firma verificata"
+	info "signature verified"
 	out="$dist/CueBlaster-$version-macos.zip"
-	step "Archivio $(basename "$out")"
+	step "Archive $(basename "$out")"
 	rm -f "$out"
 	ditto -c -k --keepParent "$app" "$out"
 	info "$out ($(size "$out"))"
@@ -144,35 +144,35 @@ MINGW* | MSYS* | CYGWIN*)
 		[[ -f "$c" ]] && exe=$c && break
 	done
 	if [[ -z "$exe" ]]; then
-		echo "$name.exe non trovato né in $work né in $src" >&2
+		echo "$name.exe found neither in $work nor in $src" >&2
 		exit 1
 	fi
-	info "exe trovato in $(dirname "$exe")"
+	info "exe found in $(dirname "$exe")"
 	mv "$exe" "$dir/"
 	info "$name.exe ($(size "$dir/$name.exe"))"
 
 	# Imported DLLs must be system ones only: a DLL of the MinGW
 	# runtime (libstdc++, libgcc, libwinpthread) is missing on PCs without MSYS2.
 	# The static link is in cmd/cueblaster/link_windows.go.
-	step "Controllo delle DLL importate"
+	step "Checking the imported DLLs"
 	if command -v objdump >/dev/null; then
 		dlls=$(objdump -p "$dir/$name.exe" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr -d '\r' | sort -fu)
 		info "$(echo "$dlls" | tr '\n' ' ')"
 		bad=$(echo "$dlls" | grep -iE '^lib(stdc\+\+|gcc|winpthread)' || true)
 		if [[ -n "$bad" ]]; then
-			echo "l'exe dipende da DLL di MinGW che sugli altri PC non ci sono: $(echo "$bad" | tr '\n' ' ')" >&2
+			echo "the exe depends on MinGW DLLs that other PCs do not have: $(echo "$bad" | tr '\n' ' ')" >&2
 			exit 1
 		fi
-		info "solo DLL di sistema"
+		info "system DLLs only"
 	else
-		warn "objdump non trovato, controllo saltato (pacman -S mingw-w64-ucrt-x86_64-binutils)"
+		warn "objdump not found, check skipped (pacman -S mingw-w64-ucrt-x86_64-binutils)"
 	fi
 	if [[ -n "$vlc_dir" ]]; then
-		step "libVLC in vlc/ (da $vlc_dir)"
+		step "libVLC in vlc/ (from $vlc_dir)"
 		"$root/scripts/bundle-vlc.sh" "$vlc_dir" "$dir/vlc"
-		info "vlc/: $(find "$dir/vlc" -type f | wc -l | tr -d ' ') file, $(du -sh "$dir/vlc" | cut -f1)"
+		info "vlc/: $(find "$dir/vlc" -type f | wc -l | tr -d ' ') files, $(du -sh "$dir/vlc" | cut -f1)"
 	fi
-	step "Archivio $(basename "$out")"
+	step "Archive $(basename "$out")"
 	powershell -NoProfile -Command \
 		"Compress-Archive -Path '$(cygpath -w "$dir")' -DestinationPath '$(cygpath -w "$out")'"
 	info "$out ($(size "$out"))"
@@ -185,17 +185,17 @@ Linux)
 	info "$out ($(size "$out"))"
 
 	# AppImage: binary, icon and .desktop taken from fyne's tarball.
-	step "Preparazione AppDir"
+	step "Preparing the AppDir"
 	appdir="$work/AppDir"
 	mkdir -p "$work/tar" "$appdir/usr/bin"
 	tar -xJf "$out" -C "$work/tar"
 	bin=$(find "$work/tar" -type f -path '*/bin/*' | head -n1)
 	if [[ -z "$bin" ]]; then
-		echo "binario non trovato nel tarball di fyne:" >&2
+		echo "binary not found in fyne's tarball:" >&2
 		tar -tJf "$out" >&2
 		exit 1
 	fi
-	info "binario: ${bin#"$work/tar/"} ($(size "$bin"))"
+	info "binary: ${bin#"$work/tar/"} ($(size "$bin"))"
 	cp "$bin" "$appdir/usr/bin/cueblaster"
 	cp "$src/Icon.png" "$appdir/cueblaster.png"
 	# The .desktop name is the AppStream ID (the same as FyneApp.toml): the
@@ -206,7 +206,10 @@ Linux)
 		Type=Application
 		Name=$name
 		GenericName=Cue launcher
-		Comment=Riproduttore di cue audio per spettacoli ed eventi
+		Comment=Audio cue player for shows and events
+		Comment[it]=Riproduttore di cue audio per spettacoli ed eventi
+		Keywords=cue;theatre;show;audio;
+		Keywords[it]=cue;teatro;spettacolo;audio;
 		Exec=cueblaster %f
 		Icon=cueblaster
 		Categories=AudioVideo;Audio;
@@ -244,7 +247,7 @@ Linux)
 		    <keyword>theatre</keyword>
 		    <keyword>show</keyword>
 		    <keyword>audio</keyword>
-		    <keyword>teatro</keyword>
+		    <keyword xml:lang="it">teatro</keyword>
 		  </keywords>
 		  <provides>
 		    <binary>cueblaster</binary>
@@ -264,15 +267,15 @@ Linux)
 	# they are printed first. No URL in the metadata (the repository is private and
 	# the network check would give url-not-reachable).
 	if command -v appstreamcli >/dev/null; then
-		step "Convalida AppStream"
-		appstreamcli validate-tree --explain "$appdir" || warn "appstreamcli segnala problemi (sopra): appimagetool si fermerà"
+		step "AppStream validation"
+		appstreamcli validate-tree --explain "$appdir" || warn "appstreamcli reports problems (above): appimagetool will stop"
 	fi
 	ln -s usr/bin/cueblaster "$appdir/AppRun"
 	tool=$(command -v appimagetool || true)
 	if [[ -z "$tool" ]]; then
 		tool="$work/appimagetool"
 		url="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"
-		step "Download di appimagetool"
+		step "Downloading appimagetool"
 		info "$url"
 		curl -fsSL -o "$tool" "$url"
 		chmod +x "$tool"
@@ -286,10 +289,10 @@ Linux)
 	info "$appimage ($(size "$appimage"))"
 	;;
 *)
-	echo "sistema non supportato: $(uname -s)" >&2
+	echo "unsupported system: $(uname -s)" >&2
 	exit 1
 	;;
 esac
 
-step "Fatto in $((SECONDS - start)) s, pacchetti in $dist:"
+step "Done in $((SECONDS - start)) s, packages in $dist:"
 ls -lh "$dist"

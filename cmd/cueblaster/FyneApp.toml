@@ -13,5 +13,5 @@ Build = 21
 [LinuxAndBSD]
 GenericName = "Cue launcher"
 Categories = ["AudioVideo", "Audio"]
-Comment = "Riproduttore di cue audio per spettacoli ed eventi"
-Keywords = ["cue", "teatro", "audio", "show"]
+Comment = "Audio cue player for shows and events"
+Keywords = ["cue", "theatre", "audio", "show"]

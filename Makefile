@@ -25,7 +25,7 @@ test:
 
 ## lint: golangci-lint if installed, otherwise go vet
 lint:
-	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "golangci-lint non installato: uso go vet"; $(GO) vet ./...; fi
+	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "golangci-lint not installed: using go vet"; $(GO) vet ./...; fi
 
 ## spike-video: M0 video prototype (FILE=path of the video or image)
 spike-video:

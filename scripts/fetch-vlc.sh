@@ -13,7 +13,7 @@ SHA_MACOS=2c8e89f7f42e53c2fb0e87b6dfa39b49f1364b25080aaa2e476ac74c0d7beb3c
 SHA_WIN64=1ed59c09152e78aff84663fa76efab26057716576db74332858810e5ef54ae1f
 base=https://download.videolan.org/pub/videolan/vlc/$VLC_VERSION
 
-work=${1:?cartella di lavoro}
+work=${1:?work folder}
 if command -v cygpath >/dev/null; then # Windows: Unix-style path for bash and find
 	work=$(cygpath -u "$work")
 fi
@@ -27,7 +27,7 @@ check() { # $1 file, $2 expected sha256
 		got=$(shasum -a 256 "$1" | cut -d' ' -f1)
 	fi
 	if [[ "$got" != "$2" ]]; then
-		echo "checksum errato per $1: $got" >&2
+		echo "wrong checksum for $1: $got" >&2
 		exit 1
 	fi
 }
@@ -54,7 +54,7 @@ MINGW* | MSYS* | CYGWIN*)
 	echo "$work/vlc-$VLC_VERSION"
 	;;
 *)
-	echo "su Linux libVLC viene dal sistema (libvlc5, vlc-plugin-base)" >&2
+	echo "on Linux libVLC comes from the system (libvlc5, vlc-plugin-base)" >&2
 	exit 1
 	;;
 esac

@@ -60,7 +60,7 @@
       kind_slideshow: "Slideshow", kind_slideshow_audio: "Slideshow and audio", kind_midi: "MIDI"
     }
   };
-  var lang = "it";
+  var lang = "en";
 
   function t(key, arg) {
     var s = (TEXTS[lang] && TEXTS[lang][key]) || TEXTS.en[key] || key;

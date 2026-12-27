@@ -157,10 +157,10 @@ Minor e major non cambiano da sole: si modifica `VERSION` (per esempio da `1.3.4
 | --- | --- |
 | `cgo: C compiler "gcc" not found` / `build constraints exclude all Go files` in fyne o malgo | Manca il compilatore C, oppure cgo è disattivato. Installalo come indicato sopra e controlla `go env CGO_ENABLED` (deve essere `1`). |
 | `fatal error: GL/gl.h` o `X11/Xlib.h: No such file` (Linux) | Mancano le librerie di sviluppo: `libgl1-mesa-dev xorg-dev`. |
-| `comando fyne non trovato` | `go install fyne.io/tools/cmd/fyne@v1.7.5`. |
-| `VLC non trovata (VLC_DIR), pacchetto senza video` | Passa `VLC_DIR=$(scripts/fetch-vlc.sh <cartella>)`, oppure su macOS installa VLC in `/Applications`. Con `NO_VLC=1` lo script crea apposta il pacchetto senza video e non mostra l'avviso. |
-| `libVLC solo arm64` (o `x86_64`) su macOS | Il VLC installato non è universale: usa `fetch-vlc.sh` come sopra. |
+| `fyne command not found` (comando fyne non trovato) | `go install fyne.io/tools/cmd/fyne@v1.7.5`. |
+| `VLC not found (VLC_DIR), package without video` (VLC non trovata, pacchetto senza video) | Passa `VLC_DIR=$(scripts/fetch-vlc.sh <cartella>)`, oppure su macOS installa VLC in `/Applications`. Con `NO_VLC=1` lo script crea apposta il pacchetto senza video e non mostra l'avviso. |
+| `libVLC arm64 only` (o `x86_64`) su macOS | Il VLC installato non è universale: usa `fetch-vlc.sh` come sopra. |
 | Fuori da MSYS2 l'exe dice che `libstdc++-6.dll`, `libgcc_s_seh-1.dll` o `libwinpthread-1.dll` non è stato trovato (Windows) | Il runtime di MinGW non è stato collegato staticamente. [`cmd/cueblaster/link_windows.go`](../../cmd/cueblaster/link_windows.go) lo fa con `-static`; `scripts/package.sh` controlla con `objdump` che l'exe importi solo DLL di sistema. Ricompila con il sorgente aggiornato. |
-| `git non trovato: serve per calcolare la versione` (Windows) | La shell UCRT64 di MSYS2 non vede Git for Windows. Installa git in MSYS2 (`pacman -S git`) oppure fai ereditare il `PATH` di Windows (`MSYS2_PATH_TYPE=inherit` in `C:\msys64\ucrt64.ini`). |
+| `git not found: it is needed to compute the version` (git non trovato, Windows) | La shell UCRT64 di MSYS2 non vede Git for Windows. Installa git in MSYS2 (`pacman -S git`) oppure fai ereditare il `PATH` di Windows (`MSYS2_PATH_TYPE=inherit` in `C:\msys64\ucrt64.ini`). |
 | `7z: command not found` (Windows) | `pacman -S p7zip`, oppure installa 7-Zip e aggiungilo al `PATH`. |
 | Le cue video in sviluppo dicono che libVLC non c'è | VLC 3 non è installato nei percorsi standard: indica la cartella che contiene la libreria con `CUEBLASTER_LIBVLC=<cartella> make run`. |

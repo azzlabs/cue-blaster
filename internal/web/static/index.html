@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,29 +17,29 @@
   <form id="login-form" class="login-box" autocomplete="off">
     <img src="icon.svg" alt="" class="login-logo">
     <h1>Cue Blaster</h1>
-    <label for="pin" data-i18n="pin_label">PIN dell'interfaccia web</label>
+    <label for="pin" data-i18n="pin_label">Web interface PIN</label>
     <input id="pin" name="pin" type="password" inputmode="numeric" maxlength="32" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-    <button type="submit" class="btn btn-primary" data-i18n="enter">Entra</button>
+    <button type="submit" class="btn btn-primary" data-i18n="enter">Enter</button>
     <p id="login-error" class="login-error" role="alert"></p>
-    <p class="login-hint" data-i18n="pin_hint">Il PIN è nelle impostazioni dell'app, scheda Rete.</p>
+    <p class="login-hint" data-i18n="pin_hint">The PIN is in the app settings, Network tab.</p>
   </form>
 </section>
 
 <!-- Commands -->
 <section id="app" class="screen" hidden>
   <header class="topbar">
-    <span id="conn" class="conn" title="Connessione" data-i18n-title="connection"></span>
+    <span id="conn" class="conn" title="Connection" data-i18n-title="connection"></span>
     <div class="titles">
       <div id="show-name" class="show-name"></div>
-      <select id="collection" aria-label="Collezione" data-i18n-aria="collection"></select>
+      <select id="collection" aria-label="Collection" data-i18n-aria="collection"></select>
     </div>
-    <span id="scene" class="scene" hidden title="Modalità scena" data-i18n-title="scene_title" data-i18n="scene">🔒 Scena</span>
-    <button id="logout" class="icon-btn" type="button" title="Esci" aria-label="Esci" data-i18n-title="logout" data-i18n-aria="logout">
+    <span id="scene" class="scene" hidden title="Show mode" data-i18n-title="scene_title" data-i18n="scene">🔒 Show mode</span>
+    <button id="logout" class="icon-btn" type="button" title="Log out" aria-label="Log out" data-i18n-title="logout" data-i18n-aria="logout">
       <svg viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5v-2H6V6h4zm5.6 3.4-1.4 1.4 2.2 2.2H9v2h7.4l-2.2 2.2 1.4 1.4L20.2 12z"/></svg>
     </button>
   </header>
 
-  <div id="banner" class="banner" hidden data-i18n="banner">Connessione persa — riconnessione…</div>
+  <div id="banner" class="banner" hidden data-i18n="banner">Connection lost — reconnecting…</div>
   <div id="toast" class="toast" hidden></div>
 
   <main class="layout">
@@ -47,32 +47,32 @@
 
     <aside class="transport">
       <div class="row">
-        <button id="ph-prev" class="btn btn-neutral btn-ph" type="button" title="Playhead sulla cue precedente" aria-label="Playhead sulla cue precedente" data-i18n-title="ph_prev" data-i18n-aria="ph_prev">
+        <button id="ph-prev" class="btn btn-neutral btn-ph" type="button" title="Playhead to the previous cue" aria-label="Playhead to the previous cue" data-i18n-title="ph_prev" data-i18n-aria="ph_prev">
           <svg viewBox="0 0 24 24"><path d="M12 7.6 4.9 14.7l1.4 1.4 5.7-5.7 5.7 5.7 1.4-1.4z"/></svg>
         </button>
         <button id="go" class="btn btn-go" type="button">
           <span class="go-label">GO</span>
           <span id="go-next" class="go-next"></span>
         </button>
-        <button id="ph-next" class="btn btn-neutral btn-ph" type="button" title="Playhead sulla cue successiva" aria-label="Playhead sulla cue successiva" data-i18n-title="ph_next" data-i18n-aria="ph_next">
+        <button id="ph-next" class="btn btn-neutral btn-ph" type="button" title="Playhead to the next cue" aria-label="Playhead to the next cue" data-i18n-title="ph_next" data-i18n-aria="ph_next">
           <svg viewBox="0 0 24 24"><path d="m12 16.4 7.1-7.1-1.4-1.4-5.7 5.7-5.7-5.7-1.4 1.4z"/></svg>
         </button>
       </div>
 
       <div class="row">
-        <button id="stop-all" class="btn btn-stop" type="button" title="Doppio tocco = stop secco" data-i18n-title="stop_all_title">
+        <button id="stop-all" class="btn btn-stop" type="button" title="Double tap = hard stop" data-i18n-title="stop_all_title">
           <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
-          <span data-i18n="stop_all">STOP TUTTO</span>
+          <span data-i18n="stop_all">STOP ALL</span>
         </button>
-        <button id="pause-all" class="btn btn-neutral" type="button" title="Pausa / riprendi tutto" data-i18n-title="pause_all" data-i18n-aria="pause_all">
+        <button id="pause-all" class="btn btn-neutral" type="button" title="Pause / resume all" data-i18n-title="pause_all" data-i18n-aria="pause_all">
           <svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
         </button>
       </div>
 
       <div class="row">
-        <button id="stop-visual" class="btn btn-visual" type="button" title="Stop immagini e video" data-i18n-title="stop_visual_title">
+        <button id="stop-visual" class="btn btn-visual" type="button" title="Stop images and videos" data-i18n-title="stop_visual_title">
           <svg viewBox="0 0 24 24"><path d="m6.592 5.491c-1.628 0 -2.965 1.338 -2.965 2.966v7.116c0 1.628 1.337 2.966 2.965 2.966H10.779v1.998h-1.234c-0.464 0 -0.841 0.377 -0.841 0.841 0 0.464 0.377 0.841 0.841 0.841h4.15c0.464 0 0.841 -0.377 0.841 -0.841 0 -0.464 -0.377 -0.841 -0.841 -0.841h-1.234v-1.998h2.269c-0.005 -0.088 -0.007 -0.177 -0.007 -0.266 0 -0.517 0.08 -1.017 0.228 -1.486h-8.358c-0.688 0 -1.213 -0.526 -1.213 -1.213v-7.116c0 -0.688 0.526 -1.214 1.213 -1.214h10.774c0.688 0 1.215 0.527 1.215 1.214v4.98c0.354 -0.081 0.723 -0.123 1.101 -0.123 0.22 0 0.437 0.016 0.65 0.043v-4.899c0 -1.628 -1.338 -2.966 -2.966 -2.966zm2.64 4.295c-0.212 0 -0.385 0.174 -0.385 0.386v3.854c0 0.212 0.173 0.386 0.385 0.386h4.626c0.212 0 0.385 -0.174 0.385 -0.386v-1.349l1.542 1.542v-4.24l-1.542 1.542v-1.349c0 -0.212 -0.173 -0.386 -0.385 -0.386zm10.45 4.542a3.945 3.945 0 0 0 -3.945 3.945 3.945 3.945 0 0 0 3.945 3.945 3.945 3.945 0 0 0 3.945 -3.945 3.945 3.945 0 0 0 -3.945 -3.945zm-1.262 2.683h2.525v2.525h-2.525z"/></svg>
-          <span data-i18n="visuals">Visivi</span>
+          <span data-i18n="visuals">Visuals</span>
         </button>
         <button id="stop-audio" class="btn btn-audio" type="button" title="Stop audio" data-i18n-title="stop_audio_title">
           <svg viewBox="0 0 24 24"><path d="m6.585 5.491c-1.628 0 -2.965 1.337 -2.965 2.965v7.116c0 1.628 1.337 2.967 2.965 2.967h8.138c-0.005 -0.088 -0.007 -0.177 -0.007 -0.266 0 -0.517 0.08 -1.017 0.228 -1.487H6.585c-0.688 0 -1.212 -0.526 -1.212 -1.214v-7.116c0 -0.688 0.524 -1.214 1.212 -1.214h10.775c0.688 0 1.214 0.526 1.214 1.214v4.981c0.354 -0.081 0.723 -0.123 1.101 -0.123 0.22 0 0.438 0.014 0.65 0.042v-4.899c0 -1.628 -1.337 -2.965 -2.965 -2.965zm5.389 3.309v3.795c-0.212 -0.122 -0.458 -0.197 -0.721 -0.197 -0.795 0 -1.438 0.643 -1.438 1.438 0 0.795 0.643 1.44 1.438 1.44 0.795 0 1.44 -0.645 1.44 -1.44v-3.597h1.438v-1.438zm7.702 5.528a3.945 3.945 0 0 0 -3.945 3.945 3.945 3.945 0 0 0 3.945 3.945 3.945 3.945 0 0 0 3.945 -3.945 3.945 3.945 0 0 0 -3.945 -3.945zm-1.262 2.682h2.525v2.525H18.412Z"/></svg>
@@ -80,7 +80,7 @@
         </button>
       </div>
 
-      <button id="cut-all" class="btn btn-cut" type="button" data-i18n="cut_all">STOP SECCO</button>
+      <button id="cut-all" class="btn btn-cut" type="button" data-i18n="cut_all">HARD STOP</button>
 
       <div id="volume" class="volume">
         <div class="volume-head">
@@ -89,12 +89,12 @@
         </div>
         <div class="volume-row">
           <button id="vol-down" class="btn btn-small" type="button" aria-label="−1 dB">−</button>
-          <input id="vol" type="range" min="-60" max="6" step="0.5" aria-label="Volume master" data-i18n-aria="volume">
+          <input id="vol" type="range" min="-60" max="6" step="0.5" aria-label="Master volume" data-i18n-aria="volume">
           <button id="vol-up" class="btn btn-small" type="button" aria-label="+1 dB">+</button>
         </div>
       </div>
 
-      <div class="meter" title="Meter della sala" data-i18n-title="meter">
+      <div class="meter" title="Room meter" data-i18n-title="meter">
         <div id="meter-bar" class="meter-bar"></div>
       </div>
     </aside>
