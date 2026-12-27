@@ -212,8 +212,10 @@ func newCompSection(p *inspectorPanel) *compSection {
 	})
 	s.preset.PlaceHolder = i18n.T("compressor.preset.custom")
 
-	add := func(label string, decimals int, get func(c *show.Compressor) float64, set func(v float64) core.CueFields) *widget.FormItem {
-		e := newFieldEntry(false, func(ids []string, text string) bool {
+	// Campi con la rotella: step per scatto (×10 con Maiuscole) entro i
+	// limiti del compressore (vedi dsp.CompParams).
+	add := func(label string, decimals int, step, lo, hi float64, get func(c *show.Compressor) float64, set func(v float64) core.CueFields) *widget.FormItem {
+		e := newWheelEntry(step, lo, hi, func(ids []string, text string) bool {
 			v, err := parseDB(text)
 			if err != nil {
 				m.showWarning(i18n.T("warn.bad_number", text))
@@ -221,23 +223,24 @@ func newCompSection(p *inspectorPanel) *compSection {
 			}
 			return p.update(ids, set(v))
 		})
+		e.decimals = decimals
 		e.onEscape = m.escapeFromField
-		s.fields = append(s.fields, compField{entry: e, get: get, set: set, decimals: decimals})
-		s.entries = append(s.entries, e)
+		s.fields = append(s.fields, compField{entry: &e.fieldEntry, get: get, set: set, decimals: decimals})
+		s.entries = append(s.entries, &e.fieldEntry)
 		return widget.NewFormItem(label, e)
 	}
 	form := widget.NewForm(
-		add(i18n.T("compressor.threshold"), 1, func(c *show.Compressor) float64 { return c.ThresholdDB },
+		add(i18n.T("compressor.threshold"), 1, 1, -60, 0, func(c *show.Compressor) float64 { return c.ThresholdDB },
 			func(v float64) core.CueFields { return core.CueFields{CompThresholdDB: &v} }),
-		add(i18n.T("compressor.ratio"), 1, func(c *show.Compressor) float64 { return c.Ratio },
+		add(i18n.T("compressor.ratio"), 1, 0.5, 1, dsp.MaxRatio, func(c *show.Compressor) float64 { return c.Ratio },
 			func(v float64) core.CueFields { return core.CueFields{CompRatio: &v} }),
-		add(i18n.T("compressor.attack"), 1, func(c *show.Compressor) float64 { return c.AttackMS },
+		add(i18n.T("compressor.attack"), 1, 1, 0.1, 200, func(c *show.Compressor) float64 { return c.AttackMS },
 			func(v float64) core.CueFields { return core.CueFields{CompAttackMS: &v} }),
-		add(i18n.T("compressor.release"), 0, func(c *show.Compressor) float64 { return c.ReleaseMS },
+		add(i18n.T("compressor.release"), 0, 10, 10, 2000, func(c *show.Compressor) float64 { return c.ReleaseMS },
 			func(v float64) core.CueFields { return core.CueFields{CompReleaseMS: &v} }),
-		add(i18n.T("compressor.knee"), 1, func(c *show.Compressor) float64 { return c.KneeDB },
+		add(i18n.T("compressor.knee"), 1, 1, 0, 24, func(c *show.Compressor) float64 { return c.KneeDB },
 			func(v float64) core.CueFields { return core.CueFields{CompKneeDB: &v} }),
-		add(i18n.T("compressor.makeup"), 1, func(c *show.Compressor) float64 { return c.MakeupDB },
+		add(i18n.T("compressor.makeup"), 1, 0.5, 0, 24, func(c *show.Compressor) float64 { return c.MakeupDB },
 			func(v float64) core.CueFields { return core.CueFields{CompMakeupDB: &v} }),
 	)
 	s.relevel = widget.NewButtonWithIcon(i18n.T("compressor.relevel"), theme.ViewRefreshIcon(), func() {

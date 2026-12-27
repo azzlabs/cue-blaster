@@ -50,7 +50,7 @@ Si possono lanciare cue fuori sequenza, anche più insieme: seleziona la cue e p
 | `Esc`                 | **Stop tutto**: tutte le cue sfumano col fade di panico          |
 | `Esc` due volte (entro 1 s) | **Stop secco di tutto**: silenzio immediato               |
 
-Gli stessi comandi sono nella barra in basso, accanto a GO: **■** ferma tutto con il fade di panico, **✕** ferma tutto subito (panico).
+Gli stessi comandi sono nella barra in basso, accanto a GO: **■** ferma tutto con il fade di panico, **✕** ferma tutto subito (panico). Passando sopra un pulsante della barra compare il suo nome con la scorciatoia assegnata.
 
 Subito dopo ci sono due pulsanti azzurri, per fermare solo una parte di quello che va:
 

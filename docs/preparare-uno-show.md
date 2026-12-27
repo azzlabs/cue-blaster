@@ -26,7 +26,14 @@ Le misure di loudness già fatte restano valide se il file ricollegato è lo ste
 
 ## L'inspector
 
-Il pannello a destra mostra le proprietà delle cue selezionate. Ogni sezione si chiude con un click sul titolo: resta chiusa anche passando ad altre cue, così tieni aperte solo quelle che usi. La freccia → in alto chiude tutto l'inspector, e la freccia ← sopra le schede Collezioni / Uscite video chiude la barra di sinistra; per riaprirli c'è la freccia nella striscia che resta (o il menu **Vista**). In scena è utile per dare più spazio alla lista.
+Il pannello a destra mostra le proprietà delle cue selezionate. Ogni sezione si chiude con un click sul titolo: resta chiusa anche passando ad altre cue, così tieni aperte solo quelle che usi. La freccia → in alto chiude tutto l'inspector, e la freccia ← sopra le schede Collezioni / Uscite video chiude la barra di sinistra; per riaprirli c'è la freccia nella striscia che resta (o il menu **Vista**). Anche un **doppio click sul divisore** chiude o riapre il pannello. In scena è utile per dare più spazio alla lista.
+
+Le strisce dei pannelli chiusi hanno delle scorciatoie (passando sopra un'icona compare il nome):
+
+- a sinistra, un **occhio** per ogni finestra di uscita: mostra o nasconde la finestra, come "Mostra" nella scheda Uscite video;
+- a destra, l'icona di ogni **sezione dell'inspector**: un click riapre l'inspector con quella sola sezione aperta.
+
+Nei campi numerici del compressore (soglia, rapporto, attacco, rilascio, ginocchio, guadagno) si può usare la **rotella** del mouse, come negli altri campi numerici: un passo per scatto, dieci con `Maiuscole`.
 
 - **Nome, numero, note, colore**: per riconoscere le cue in scena. Le note sono un promemoria (ad esempio "parte sull'uscita dell'attore").
 - **Volume**: regolazione artistica in dB, anche mentre la cue suona (anche con la rotella sopra il cursore, 1 dB per scatto).

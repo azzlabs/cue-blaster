@@ -15,7 +15,7 @@ func TestTranslate(t *testing.T) {
 	if got := T("transport.go"); got != "GO" {
 		t.Fatalf("T(transport.go) = %q", got)
 	}
-	if got := T("transport.next", "2 · Ingresso"); got != "prossima: 2 · Ingresso" {
+	if got := T("transport.next", "2 · Ingresso"); got != "Prossima: 2 · Ingresso" {
 		t.Fatalf("formattazione: %q", got)
 	}
 	if got := T("chiave.inesistente"); got != "chiave.inesistente" {

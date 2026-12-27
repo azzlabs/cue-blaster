@@ -71,6 +71,13 @@ func newTransportBar(m *MainWindow) *transportBar {
 		m.exec(core.StopAudio{})
 		m.win.Canvas().Unfocus()
 	})
+	// Tooltip con nome e scorciatoia (letti al passaggio del mouse: le
+	// scorciatoie si cambiano nelle impostazioni).
+	goBtn.withTip(m.tips, func() string { return m.keys.tipWith("go", i18n.T("transport.tip_go")) })
+	fadeAll.withTip(m.tips, func() string { return m.keys.tip("stop_all") })
+	cutAll.withTip(m.tips, func() string { return m.keys.tip("cut_all") })
+	stopVisual.withTip(m.tips, func() string { return m.keys.tip("stop_visual") })
+	stopAudio.withTip(m.tips, func() string { return m.keys.tip("stop_audio") })
 	gap := canvas.NewRectangle(color.Transparent)
 	gap.SetMinSize(fyne.NewSize(8, 0))
 
@@ -135,7 +142,9 @@ func newTransportBar(m *MainWindow) *transportBar {
 		t.limiter.root,
 	), layout.NewSpacer())
 	left := container.NewHBox(goBtn, fadeAll, cutAll, gap, stopVisual, stopAudio, container.NewCenter(t.scene))
-	t.root = container.NewBorder(nil, nil, left, master, t.next)
+	// "Prossima: …" centrata in verticale rispetto ai pulsanti.
+	t.root = container.NewBorder(nil, nil, left, master,
+		container.NewVBox(layout.NewSpacer(), t.next, layout.NewSpacer()))
 	return t
 }
 

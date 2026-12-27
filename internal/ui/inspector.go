@@ -413,6 +413,9 @@ func (p *inspectorPanel) audition(end bool) {
 // ---------------------------------------------------------------- aggiornamento
 
 func (p *inspectorPanel) refresh() {
+	if p.m.panels != nil {
+		defer p.m.panels.refreshInspRail() // le sezioni mostrate possono cambiare
+	}
 	ids := p.m.selectedIDs()
 	cues := make([]*show.Cue, 0, len(ids))
 	for _, id := range ids {

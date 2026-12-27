@@ -70,6 +70,7 @@ type MainWindow struct {
 	clipboard []show.Cue                // cue copiate
 	sections  []*collapsible            // sezioni dell'inspector
 	panels    *panels
+	tips      *tooltips // tooltip della finestra principale
 	helpWin   *helpWindow
 	compClip  *show.Compressor // compressore copiato
 	eqClip    *show.EQ         // EQ copiato
@@ -120,7 +121,8 @@ func NewMainWindow(app fyne.App, c *core.Core, audio AudioInfo, prev PreviewInfo
 	m.openMediaCache()
 	m.devices = m.scanDevices()
 	m.snap = c.Snapshot()
-	m.win.SetContent(m.buildContent())
+	m.tips = newTooltips()
+	m.win.SetContent(m.tips.wrap(m.buildContent()))
 	m.outputs = newOutputs(m)
 	m.initKeys()
 	m.startExternal()

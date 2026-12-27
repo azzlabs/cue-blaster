@@ -224,11 +224,12 @@ var wheelNotch = map[bool]float32{true: 10, false: 25}[runtime.GOOS == "darwin"]
 type wheelEntry struct {
 	fieldEntry
 	step, lo, hi float64 // nelle unità mostrate
+	decimals     int     // cifre decimali del valore scritto
 	acc          float32
 }
 
 func newWheelEntry(step, lo, hi float64, onCommit func(ids []string, text string) bool) *wheelEntry {
-	w := &wheelEntry{step: step, lo: lo, hi: hi}
+	w := &wheelEntry{step: step, lo: lo, hi: hi, decimals: 1}
 	// Senza lo scorrimento interno dell'Entry, che altrimenti riceverebbe lui
 	// la rotella (Fyne la dà all'oggetto scorrevole più interno).
 	w.Scroll = fyne.ScrollNone
@@ -252,7 +253,7 @@ func (w *wheelEntry) Scrolled(ev *fyne.ScrollEvent) {
 		return
 	}
 	w.acc -= float32(n) * wheelNotch
-	v, err := parseSeconds(strings.TrimSuffix(strings.TrimSpace(w.Text), "%"))
+	v, err := parseDB(strings.TrimSuffix(strings.TrimSpace(w.Text), "%")) // accetta anche "dB" e "−"
 	if err != nil {
 		return
 	}
@@ -262,7 +263,7 @@ func (w *wheelEntry) Scrolled(ev *fyne.ScrollEvent) {
 	}
 	v = math.Round((v+float64(n)*step)/w.step) * w.step
 	w.syncing = true
-	w.SetText(formatNumber(min(max(v, w.lo), w.hi), 1))
+	w.SetText(formatNumber(min(max(v, w.lo), w.hi), w.decimals))
 	w.syncing = false
 	w.dirty = true
 	w.commit()

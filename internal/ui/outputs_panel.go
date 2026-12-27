@@ -73,6 +73,9 @@ func (p *outputsPanel) refresh() {
 		p.list.Add(p.card(d))
 	}
 	p.list.Refresh()
+	if p.m.panels != nil {
+		p.m.panels.refreshSideRail() // gli occhi della barra laterale chiusa
+	}
 }
 
 // updateOnAir aggiorna la riga "in onda" se è cambiata (dal ciclo live).

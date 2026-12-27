@@ -33,6 +33,11 @@ Ispirata a VLC: finestra unica, menu in alto, lista al centro, barra di trasport
 
 La barra laterale (Collezioni / Uscite video) e l'inspector si chiudono con il pulsante a freccia nel loro angolo in alto (← sopra le schede, → accanto al titolo "Inspector"), o da **Vista → Collezioni e uscite video** / **Vista → Inspector** (azioni rimappabili, senza scorciatoia di default). Chiusi, resta una striscia sottile con la freccia per riaprirli; lo spazio va alla lista e al pannello "In riproduzione". Lo stato si ricorda tra le sessioni; riaprendo, i divisori tornano dov'erano. Le azioni che mostrano una scheda della barra laterale (es. `Cmd/Ctrl+Shift+V`, Uscite video) la riaprono.
 
+- **Doppio click sul divisore** chiude il pannello, o lo riapre se è chiuso (divisore proprio, `panelSplit`: quello di Fyne non permette di intercettare il doppio click).
+- Nella **striscia della barra laterale**: un occhio per ogni finestra di uscita, che fa come "Mostra" nella scheda Uscite video (apre o nasconde la finestra); in basso "Collezioni e uscite" in verticale.
+- Nella **striscia dell'inspector**: l'icona di ogni sezione mostrata per la selezione attuale, nell'ordine dell'inspector. Un click apre l'inspector con quella sola sezione aperta (le altre si chiudono). In basso "Inspector" in verticale.
+- Ogni icona delle strisce ha un **tooltip** con il nome della funzione. I tooltip stanno in uno strato sopra il contenuto che non risponde al mouse (un overlay di Fyne intercetterebbe il passaggio del mouse).
+
 ### Collezioni (barra laterale)
 
 - Elenco delle collezioni dello show; un pallino con il numero di voci attive per collezione.
@@ -65,7 +70,7 @@ Una riga per voce attiva, da qualsiasi collezione: nome e collezione, avanzament
 
 I flag di esclusività ("Ferma le altre cue quando parte", "Si ferma quando parte un'altra cue") sono nella sezione Riproduzione (vedi [04](04-cue-riproduzione.md#esclusività)).
 
-Modifica della cue selezionata, in sezioni con titolo (Riproduzione, Immagine/Video, Loudness, EQ grafico, Compressore, Taglio rapido, Controllo esterno, Colore e note) e spaziatura più ampia del resto dell'interfaccia. Ogni sezione si chiude e si riapre con un click sul titolo (▾ aperta, ▸ chiusa): lo stato è per sezione, resta uguale passando da una cue all'altra e si ricorda tra le sessioni (preferenze dell'app); un margine a destra tiene i controlli (e il marcatore di fine della forma d'onda) fuori dalla barra di scorrimento. Contenuto: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsanti "Ascolta inizio" e "Ascolta fine" per provare i punti di taglio.
+Modifica della cue selezionata, in sezioni con titolo (Riproduzione, Immagine/Video, Loudness, EQ grafico, Compressore, Taglio rapido, Controllo esterno, Colore e note) e spaziatura più ampia del resto dell'interfaccia. Ogni sezione ha un'icona accanto al titolo (la stessa della striscia dell'inspector chiuso) e si chiude e si riapre con un click sul titolo (▾ aperta, ▸ chiusa): lo stato è per sezione, resta uguale passando da una cue all'altra e si ricorda tra le sessioni (preferenze dell'app); un margine a destra tiene i controlli (e il marcatore di fine della forma d'onda) fuori dalla barra di scorrimento. Contenuto: nome, numero, note, file (sostituisci), volume, fade-in/out e curva, `fade_out_at_end`, inizio/fine (anche trascinando i marcatori sulla **forma d'onda**), loop, concatenazione e sovrapposizione, compressore, risultati del loudness e guadagno di livellamento. Pulsanti "Ascolta inizio" e "Ascolta fine" per provare i punti di taglio.
 
 - I campi si applicano con `Invio` o uscendo dal campo; i tempi accettano `m:ss.mmm`, `h:mm:ss.mmm` o secondi, con virgola o punto. Un valore non valido torna a quello precedente con un avviso nella barra di stato.
 - Volume, loop e fine valgono subito anche sulla cue in riproduzione; il cursore del volume va da −∞ (in fondo, −60 dB) a +12 dB.

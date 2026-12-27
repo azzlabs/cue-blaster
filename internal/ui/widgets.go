@@ -60,6 +60,14 @@ type transportButton struct {
 	hovered bool
 	pressed bool
 	onTap   func()
+	tips    *tooltips     // tooltip (sopra il pulsante)
+	tip     func() string // testo del tooltip, letto al passaggio (le scorciatoie cambiano)
+}
+
+// withTip aggiunge il tooltip al pulsante.
+func (b *transportButton) withTip(tips *tooltips, tip func() string) *transportButton {
+	b.tips, b.tip = tips, tip
+	return b
 }
 
 func newTransportButton(text, icon string, tone color.NRGBA, size fyne.Size, onTap func()) *transportButton {
@@ -69,17 +77,35 @@ func newTransportButton(text, icon string, tone color.NRGBA, size fyne.Size, onT
 }
 
 func (b *transportButton) Tapped(*fyne.PointEvent) {
+	if b.tips != nil {
+		b.tips.hide(b)
+	}
 	if b.onTap != nil {
 		b.onTap()
 	}
 }
-func (b *transportButton) MouseIn(*desktop.MouseEvent)    { b.hovered = true; b.Refresh() }
+
+func (b *transportButton) MouseIn(*desktop.MouseEvent) {
+	b.hovered = true
+	b.Refresh()
+	if b.tips != nil {
+		b.tips.show(b, b.tip(), tipAbove)
+	}
+}
+
 func (b *transportButton) MouseMoved(*desktop.MouseEvent) {}
-func (b *transportButton) MouseOut()                      { b.hovered, b.pressed = false, false; b.Refresh() }
-func (b *transportButton) MouseDown(*desktop.MouseEvent)  { b.pressed = true; b.Refresh() }
-func (b *transportButton) MouseUp(*desktop.MouseEvent)    { b.pressed = false; b.Refresh() }
-func (b *transportButton) Cursor() desktop.Cursor         { return desktop.PointerCursor }
-func (b *transportButton) MinSize() fyne.Size             { return b.size }
+
+func (b *transportButton) MouseOut() {
+	b.hovered, b.pressed = false, false
+	b.Refresh()
+	if b.tips != nil {
+		b.tips.hide(b)
+	}
+}
+func (b *transportButton) MouseDown(*desktop.MouseEvent) { b.pressed = true; b.Refresh() }
+func (b *transportButton) MouseUp(*desktop.MouseEvent)   { b.pressed = false; b.Refresh() }
+func (b *transportButton) Cursor() desktop.Cursor        { return desktop.PointerCursor }
+func (b *transportButton) MinSize() fyne.Size            { return b.size }
 
 func (b *transportButton) CreateRenderer() fyne.WidgetRenderer {
 	r := &transportRenderer{b: b}

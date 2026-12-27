@@ -310,6 +310,18 @@ func (k *keyMap) decorate(a *keyAction, it *fyne.MenuItem) {
 	it.Label += "  (" + bs[0].String() + ")"
 }
 
+// tip è il testo di un tooltip per l'azione id: nome e prima combinazione
+// assegnata, se c'è (es. "Stop di tutto (Esc)").
+func (k *keyMap) tip(id string) string { return k.tipWith(id, actionLabel(id)) }
+
+// tipWith è come tip ma con un testo a scelta al posto del nome dell'azione.
+func (k *keyMap) tipWith(id, label string) string {
+	if bs := k.cur[id]; len(bs) > 0 {
+		return label + " (" + bs[0].String() + ")"
+	}
+	return label
+}
+
 // apply aggiorna menu e scorciatoie della finestra.
 func (k *keyMap) apply() {
 	c := k.m.win.Canvas()
